@@ -209,6 +209,9 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             spin=std::fmod(spin+std::hypot(vx,vy)*dt/(tau*17*s),1.);
             int alpha=drag?255:int(255*std::min(1.,(.9-t+released)*2));
             yarn.show(atlas,frame(flipped?ballFlip:ball,0,spin),s/2,ballX,ballY,alpha);
+            // Both layers are topmost; keep the cat in front so the yarn ball
+            // never covers the cat when they overlap (e.g. dragging upward).
+            SetWindowPos(cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
             hz=60;
         }else yarn.hide();
         return hz?1/hz:0;
@@ -508,7 +511,7 @@ struct App {
         };
         control=window(0);
         DWORD overlay=WS_EX_NOACTIVATE|WS_EX_TRANSPARENT|WS_EX_LAYERED|WS_EX_TOPMOST;
-        pet.cat.hwnd=window(overlay);pet.yarn.hwnd=window(overlay);
+        pet.yarn.hwnd=window(overlay);pet.cat.hwnd=window(overlay);
         timer=CreateWaitableTimerEx(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
         if(!timer)timer=CreateWaitableTimer(nullptr,FALSE,nullptr);
         check(timer!=nullptr);
@@ -561,7 +564,7 @@ struct App {
     // goes missing, and re-show a layer that should still be visible.
     void keepTopmost(){
         if(paused)return;
-        for(Layer* layer:{&pet.cat,&pet.yarn}){
+        for(Layer* layer:{&pet.yarn,&pet.cat}){
             HWND w=layer->hwnd;
             if(!w)continue;
             if(!(GetWindowLongPtr(w,GWL_EXSTYLE)&WS_EX_TOPMOST))
