@@ -46,7 +46,7 @@ static DWORD integrityLevel(HANDLE process){
     CloseHandle(token);return level;
 }
 struct Pet {
-    Atlas atlas;
+    SpriteSupply supply;
     Layer cat,yarn;
     HMONITOR screen=nullptr;
     RECT area{};
@@ -67,10 +67,6 @@ int coat=0;
     void drop(double t){
         if(!drag)return;
         drag=false; released=t; lastMove=t;
-    }
-    static int frame(Clip c,double yaw,double progress){
-        int d=(int(std::round(yaw*c.dirs/tau))%c.dirs+c.dirs)%c.dirs;
-        return c.first+d*c.count+std::clamp(int(progress*c.count),0,c.count-1);
     }
     double render(POINT p,double t,double dt){
         auto monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
@@ -137,13 +133,15 @@ int coat=0;
         Clip clip=black_idle;
 double progress=std::fmod(t/4,1.),hz=60,speed=0;
         int id=-1;
-        bool movingClip=false;
+        bool movingClip=false,anchored=false;
         double nextPhase=phase;
         for(int pass=0;pass<3;pass++){
             if(!interactive && id>=0){
-                auto& fb=atlas.get(id,s/2);
-                if(!fb.edge.empty())
-                    constrainAnchor(p.x,p.y,ntx,nty,fb.edge.data(),fb.edge.size(),fb.top,radius,minTop);
+                auto fb=supply.sprite(id,s/2);
+                if(!fb->silhouette.empty()){
+                    placement::place(p.x,p.y,ntx,nty,fb->silhouette,radius,minTop);
+                    anchored=true;
+                }
             }
             speed=std::hypot(ntx-x,nty-y)/s;
             clip=black_idle;progress=std::fmod(t/4,1.);hz=60;movingClip=false;
@@ -168,14 +166,14 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
                 nextPhase=std::fmod(phase+dt*(speed>20?2.27:1.39),1.);
                 progress=nextPhase;
             }else if(quiet>.85)hz=15;
-            int nid=frame(clip,angle,progress)+coat*coatOffset;
+            int nid=clip.at(angle,progress)+coat*coatOffset;
             if(nid==id)break;
-            id=nid;
+            id=nid;anchored=false;
         }
         if(movingClip)phase=nextPhase;
-        auto& fb=atlas.get(id,s/2);
-        if(!interactive && !fb.edge.empty()){
-            constrainAnchor(p.x,p.y,ntx,nty,fb.edge.data(),fb.edge.size(),fb.top,radius,minTop);
+        auto fb=supply.sprite(id,s/2);
+        if(!interactive && !anchored && !fb->silhouette.empty()){
+            placement::place(p.x,p.y,ntx,nty,fb->silhouette,radius,minTop);
             speed=std::hypot(ntx-x,nty-y)/s;
         }
         double follow=1-std::exp(-dt*(drag?28:15));
@@ -184,9 +182,9 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             x+=(ntx-x)*follow;y+=(nty-y)*follow;
             if(speed<.3){x=ntx;y=nty;}
         }
-        if(!interactive && !fb.edge.empty())
-            constrainAnchor(p.x,p.y,x,y,fb.edge.data(),fb.edge.size(),fb.top,radius,minTop);
-        cat.show(atlas,id,s/2,x,y);
+        if(!interactive && !fb->silhouette.empty())
+            placement::place(p.x,p.y,x,y,fb->silhouette,radius,minTop);
+        cat.show(*fb,x,y);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);
@@ -208,10 +206,13 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             }
             spin=std::fmod(spin+std::hypot(vx,vy)*dt/(tau*17*s),1.);
             int alpha=drag?255:int(255*std::min(1.,(.9-t+released)*2));
-            yarn.show(atlas,frame(flipped?ballFlip:ball,0,spin),s/2,ballX,ballY,alpha);
-            // Both layers are topmost; keep the cat in front so the yarn ball
-            // never covers the cat when they overlap (e.g. dragging upward).
-            SetWindowPos(cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+            const Clip& ballClip=flipped?ballFlip:ball;
+            auto bs=supply.sprite(ballClip.at(0,spin),s/2);
+            bool yarnWasHidden=yarn.last==-1;
+            yarn.show(*bs,ballX,ballY,alpha);
+            // Both layers are topmost; raise the cat above the yarn once when
+            // the ball appears instead of reordering every frame.
+            if(yarnWasHidden) SetWindowPos(cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
             hz=60;
         }else yarn.hide();
         return hz?1/hz:0;
@@ -227,6 +228,12 @@ struct App {
     NOTIFYICONDATA tray{};
     HWND control=nullptr;
     HANDLE timer=nullptr;
+    HWINEVENTHOOK foregroundHook=nullptr;
+    static constexpr UINT repairMessage=WM_APP+2;
+    static inline App* activeInstance=nullptr;
+    static void CALLBACK onForegroundChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD){
+        if(activeInstance && activeInstance->control) PostMessageW(activeInstance->control,repairMessage,0,0);
+    }
     UINT taskbar=RegisterWindowMessage(L"TaskbarCreated");
     bool paused=false,held=false,dirty=true,quit=false,benchmark=false,failed=false;
     bool elevated=false,hinted=false;
@@ -271,7 +278,7 @@ struct App {
             Shell_NotifyIcon(NIM_MODIFY,&tray);
             laser.set(0);pet.cat.hide();pet.yarn.hide();
             CancelWaitableTimer(timer);
-            pet.atlas.clear();
+            pet.supply.clear();
         }else{
             pet.screen=nullptr;dirty=true;
         }
@@ -490,6 +497,7 @@ struct App {
                 if(lp==WM_LBUTTONDBLCLK)self->pause();
             }
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
+            if(msg==self->repairMessage && !self->benchmark)self->repairOverlay();
             if(msg==WM_CLOSE||msg==WM_ENDSESSION){
                 ccLog(msg==WM_CLOSE?L"quit: WM_CLOSE":L"quit: WM_ENDSESSION");
                 self->quit=true;return 0;
@@ -498,7 +506,7 @@ struct App {
         return DefWindowProc(w,msg,wp,lp);
     }
     void init(HINSTANCE instance){
-        pet.atlas.init();
+        pet.supply.init();
         WNDCLASS cls{};
         cls.lpfnWndProc=proc;cls.hInstance=instance;cls.lpszClassName=L"CatCursor.Native";
         check(RegisterClass(&cls)!=0);
@@ -519,6 +527,10 @@ struct App {
         // unset for the whole benchmark, so neither process changes the cursor.
         laser.init();
         if(benchmark)return;
+        activeInstance=this;
+        foregroundHook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
+            onForegroundChanged,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
+        if(!foregroundHook)ccLog(L"SetWinEventHook failed err=%lu",GetLastError());
         wchar_t folder[MAX_PATH]{};
         GetEnvironmentVariable(L"LOCALAPPDATA",folder,MAX_PATH);
         prefs=std::wstring(folder)+L"\\CatCursor";
@@ -539,6 +551,8 @@ struct App {
     }
     ~App(){
         ccLog(L"exit: destructor, restoring cursor");
+        if(foregroundHook){UnhookWinEvent(foregroundHook);foregroundHook=nullptr;}
+        if(activeInstance==this)activeInstance=nullptr;
         laser.set(0);
         if(tray.hWnd)Shell_NotifyIcon(NIM_DELETE,&tray);
         if(timer)CloseHandle(timer);
@@ -572,16 +586,19 @@ struct App {
             if(layer->last!=-1 && !IsWindowVisible(w))
                 ShowWindow(w,SW_SHOWNOACTIVATE);
         }
+        // Keep the cat above the yarn when both layers are on screen.
+        if(pet.yarn.last!=-1 && pet.cat.hwnd)
+            SetWindowPos(pet.cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING);
     }
+    void repairOverlay(){ keepTopmost(); }
     void run(){
-        double last=-1,deadline=0,armed=-1,report=0,shortest=1;
+        double last=-1,deadline=0,armed=-1,report=0,shortest=1,lastHealth=-10;
         int frames=0,total=0;
         double nextProbe=0;
         int sleepFrames=0;
         HANDLE waits[]{timer,laser.guard};
         double start=now();
         while(!quit){
-            keepTopmost();
             MSG msg;
             for(int i=0;i<64 && PeekMessage(&msg,nullptr,0,0,PM_REMOVE);++i){
                 TranslateMessage(&msg);DispatchMessage(&msg);
@@ -589,6 +606,10 @@ struct App {
             if(quit)break;
             double t=now();
             if(!paused){
+                // Window-manager z-order/style can be changed without any
+                // notification we subscribe to; a cheap 2 s fallback covers the
+                // gaps while the foreground hook handles the common case.
+                if(t-lastHealth>=2){ repairOverlay(); lastHealth=t; }
                 const double interval=economy?1./30:1./60;
                 // WM_INPUT normally wakes us immediately. Also detect remote
                 // or programmatic cursor moves without scheduling new frames.
@@ -642,7 +663,7 @@ struct App {
                     if(period==0){
                         sleeping=true;
                         nextProbe=t+1;
-                        pet.atlas.clear();
+                        pet.supply.clear();
                         if(armed>=0)CancelWaitableTimer(timer);
                         armed=-1;
                         if(!benchmark){
@@ -679,10 +700,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     // --elevated: started from the tray menu's "restart as administrator"; the
     // previous instance is still exiting, so give its mutex time to vanish.
     int tries=wcsstr(args,L"--elevated")?150:1;
+    // Benchmarks never install cursors or listen to input, so they get their
+    // own mutex and can run while a real CatCursor instance is in the tray.
+    bool benchmark=!wcscmp(args,L"--benchmark")||!wcscmp(args,L"--benchmark-30")||!wcscmp(args,L"--benchmark-idle");
     HANDLE single=nullptr;
     bool taken=false;
     for(int i=0;i<tries;i++){
-        single=CreateMutex(nullptr,FALSE,L"Local\\CatCursor.Windows");
+        single=CreateMutex(nullptr,FALSE,benchmark?L"Local\\CatCursor.Windows.Bench":L"Local\\CatCursor.Windows");
         if(!single)return 2;
         taken=GetLastError()==ERROR_ALREADY_EXISTS;
         if(!taken)break;
