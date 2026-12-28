@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace cursors {
 
@@ -44,6 +45,88 @@ inline double sdTriangle(double px, double py, double ax, double ay, double bx, 
     double d = std::min(d0, std::min(d1, d2));
     double sg = std::min(s0, std::min(s1, s2));
     return -std::sqrt(d) * (sg < 0 ? -1.0 : 1.0);
+}
+
+// HAND (link select): outline-only hand-drawn figure-8 doodle fish pointing to
+// the upper-left. Red outline stroke with a thin white-hot core down the middle
+// (no eye, no fill), matching the other laser pointers' white-core glow look.
+// Coordinates use a 32x32 canvas with origin at the top-left pixel corner; the
+// white-hot mouth dot at the snout tip is the click hotspot.
+inline constexpr double HAND_HOTSPOT_X = 2.6;
+inline constexpr double HAND_HOTSPOT_Y = 2.6;
+
+struct Point {
+    double x, y;
+};
+
+// Local fish coordinates: mouth at (0,0), +u runs along the body toward the
+// tail (down-right on screen at 45 degrees), +v is perpendicular.
+inline Point handScreen(double u, double v) {
+    constexpr double k = 0.7071067811865476;
+    return { HAND_HOTSPOT_X + (u - v) * k, HAND_HOTSPOT_Y + (u + v) * k };
+}
+
+// Sampled outline: two separate closed strokes (elongated body loop, shorter
+// and narrower flat-cut tail loop) meeting at the waist. Catmull-Rom smoothing
+// gives the loose one-stroke doodle feel.
+using Outline = std::vector<std::vector<Point>>;
+inline const Outline& handOutline() {
+    static const Outline outline = [] {
+        auto addCatmull = [](std::vector<Point>& pts, const double (*c)[2], int count) {
+            for (int i = 0; i + 1 < count; ++i) {
+                const double* p0 = c[i > 0 ? i - 1 : i];
+                const double* p1 = c[i];
+                const double* p2 = c[i + 1];
+                const double* p3 = c[i + 2 < count ? i + 2 : i + 1];
+                for (int k = 0; k < 14; ++k) {
+                    double t = k / 14.0, t2 = t * t, t3 = t2 * t;
+                    auto cr = [&](int d) {
+                        return 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t +
+                                      (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 +
+                                      (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3);
+                    };
+                    pts.push_back(handScreen(cr(0), cr(1)));
+                }
+            }
+            pts.push_back(handScreen(c[count - 1][0], c[count - 1][1]));
+        };
+        static constexpr double bodyUp[][2] = {
+            {0, 0}, {4.8, -1.9}, {10.6, -4.7}, {15.4, -4.0}, {19.2, 0}
+        };
+        static constexpr double bodyDn[][2] = {
+            {19.2, 0}, {16.6, 3.3}, {11.2, 4.9}, {5.4, 2.6}, {0, 0}
+        };
+        static constexpr double tailUp[][2] = {
+            {19.2, 0}, {21.2, -2.1}, {23.7, -3.5}, {25.8, -3.9}, {27.8, -3.9}
+        };
+        static constexpr double tailDn[][2] = {
+            {27.8, 3.9}, {25.8, 3.9}, {23.7, 3.5}, {21.2, 2.1}, {19.2, 0}
+        };
+        Outline paths;
+        std::vector<Point> body;
+        addCatmull(body, bodyUp, 5);
+        addCatmull(body, bodyDn, 5);
+        paths.push_back(std::move(body));
+        std::vector<Point> tail;
+        addCatmull(tail, tailUp, 5);
+        tail.push_back(handScreen(27.8, -3.9));  // flat tail end
+        tail.push_back(handScreen(27.8, 3.9));
+        addCatmull(tail, tailDn, 5);
+        paths.push_back(std::move(tail));
+        return paths;
+    }();
+    return outline;
+}
+
+// Distance to the outline stroke and to the white-hot core (thin centre line
+// plus the mouth dot).
+inline void handSdf(double x, double y, double& body, double& core) {
+    double d = 1e9;
+    for (const auto& path : handOutline())
+        for (size_t i = 0; i + 1 < path.size(); ++i)
+            d = std::min(d, sdSegment(x, y, path[i].x, path[i].y, path[i + 1].x, path[i + 1].y));
+    body = d - 1.0;  // ~2px red outline stroke
+    core = std::min(d - 0.30, std::hypot(x - HAND_HOTSPOT_X, y - HAND_HOTSPOT_Y) - 0.88);
 }
 
 // Body and white-hot centre-line signed distances for one shape, in a 32-unit grid
@@ -105,48 +188,19 @@ inline void shapeSdf(Shape shape, double x, double y, double& body, double& core
         cap(-5.9, -5.9, 5.9, 5.9, 1.55, 0.5);
         break;
     }
-    case HAND: {
-        // Simple side-view mouse (link select), rotated so its sharp snout tip
-        // sits exactly on the cursor hotspot (0,0). The body extends down-right
-        // so the click point is the visible tip of the nose.
-        constexpr double k = 0.7071067811865476;
-        double u = (x + y) * k;   // along the mouse, nose tip -> body
-        double v = (x - y) * k;   // toward the ears/back (up-right on screen)
-        auto lseg = [&](double au, double av, double bu, double bv, double r) {
-            B(sdSegment(u, v, au, av, bu, bv) - r);
-        };
-        auto lcore = [&](double au, double av, double bu, double bv, double r) {
-            C(sdSegment(u, v, au, av, bu, bv) - r);
-        };
-        auto ltri = [&](double au, double av, double bu, double bv, double cu, double cv) {
-            B(sdTriangle(u, v, au, av, bu, bv, cu, cv));
-        };
-        auto lcircle = [&](double cu, double cv, double r) {
-            B(std::hypot(u - cu, v - cv) - r);
-        };
-        // pointed snout: apex exactly at the hotspot
-        ltri(0, 0, 6.2, -1.25, 6.2, 3.15);
-        // head, oval body, and two round ears
-        lcircle(7.6, 1.0, 3.0);
-        lseg(9.0, 1.0, 13.2, 1.1, 3.5);
-        lcircle(8.4, 4.8, 2.15);
-        lcircle(11.0, 4.7, 2.05);
-        // inner ears
-        C(std::fabs(std::hypot(u - 8.4, v - 4.8) - 0.9) - 0.32);
-        C(std::fabs(std::hypot(u - 11.0, v - 4.7) - 0.84) - 0.3);
-        // thin curled tail
-        lseg(15.6, -0.3, 17.4, 0.4, 0.62);
-        lcore(15.6, -0.3, 17.4, 0.4, 0.28);
-        lseg(17.4, 0.4, 17.9, 2.0, 0.62);
-        lcore(17.4, 0.4, 17.9, 2.0, 0.28);
-        lseg(17.9, 2.0, 17.2, 3.6, 0.62);
-        lcore(17.9, 2.0, 17.2, 3.6, 0.28);
-        // white-hot spine and a bright tip reaching the hotspot
-        lcore(12.6, 1.0, 7.6, 0.9, 0.5);
-        lcore(7.6, 0.9, 0.85, 0.0, 0.44);
-        break;
-    }
     default: break;
+    }
+}
+
+// Hotspot of a shape in n-pixel bitmap coordinates. All symmetrical shapes use
+// the centre; HAND puts it on the white-hot mouth dot at the snout tip.
+inline void hotspot(Shape shape, int n, int& hotX, int& hotY) {
+    if (shape == HAND) {
+        hotX = int(std::lround(HAND_HOTSPOT_X * n / 32.0));
+        hotY = int(std::lround(HAND_HOTSPOT_Y * n / 32.0));
+    } else {
+        hotX = n / 2;
+        hotY = n / 2;
     }
 }
 
@@ -159,6 +213,27 @@ inline void rasterize(Shape shape, int n, uint32_t* out) {
                 double r = std::hypot(x - n / 2.0, y - n / 2.0) * 32.0 / n;
                 int a = r <= 5 ? 255 : int(std::max(0.0, 12 - r) * 17);
                 int w = (r < 1.1 || (r > 3.5 && r <= 5)) ? a : 0;
+                out[y * n + x] = (uint32_t(a) << 24) | (uint32_t(a) << 16) | (uint32_t(w) << 8) | uint32_t(w);
+            }
+        return;
+    }
+    if (shape == HAND) {
+        // Top-left-origin 32-unit canvas: outline-only doodle fish with a thin
+        // white-hot core line down the red stroke, a soft red glow and a white
+        // mouth dot.
+        double px = 32.0 / n;
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x) {
+                double lx = (x + 0.5) * px, ly = (y + 0.5) * px;
+                double body, core;
+                handSdf(lx, ly, body, core);
+                double covBody = clamp01(0.5 - body / px);
+                double covCore = clamp01(0.5 - core / px);
+                double glow = clamp01(1.0 - std::max(body, 0.0) / 4.5) * 0.42;
+                // Keep the hotspot dot fully opaque at the snout tip.
+                double A = std::max(std::max(covBody, glow), covCore);
+                double W = std::min(covCore, A);
+                int a = int(std::lround(A * 255)), w = int(std::lround(W * 255));
                 out[y * n + x] = (uint32_t(a) << 24) | (uint32_t(a) << 16) | (uint32_t(w) << 8) | uint32_t(w);
             }
         return;

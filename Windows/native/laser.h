@@ -35,7 +35,8 @@ struct Laser {
     bool adaptive=true;
     int mode=0;
     // All cursor bitmaps are built from the same rasterizer as the preview sheet.
-    static HCURSOR fromPixels(const uint32_t* pixels,int n){
+    static HCURSOR fromPixels(const uint32_t* pixels,int n,int hotX=-1,int hotY=-1){
+        if(hotX<0||hotY<0){hotX=n/2;hotY=n/2;}
         BITMAPINFO bi{};
         bi.bmiHeader={sizeof(BITMAPINFOHEADER),n,-n,1,32,BI_RGB};
         void* data=nullptr;
@@ -47,7 +48,7 @@ struct Laser {
         PatBlt(dc,0,0,n,n,BLACKNESS);
         SelectObject(dc,old);DeleteDC(dc);
         memcpy(data,pixels,size_t(n)*n*4);
-        ICONINFO icon{FALSE,DWORD(n/2),DWORD(n/2),mask,color};
+        ICONINFO icon{FALSE,DWORD(hotX),DWORD(hotY),mask,color};
         auto c=CreateIconIndirect(&icon);
         DeleteObject(color);DeleteObject(mask);check(c!=nullptr);
         return c;
@@ -62,7 +63,9 @@ struct Laser {
         int n=GetSystemMetrics(SM_CXCURSOR);
         std::vector<uint32_t> pixels(size_t(n)*n,0);
         cursors::rasterize(shape,n,pixels.data());
-        return fromPixels(pixels.data(),n);
+        int hotX=0,hotY=0;
+        cursors::hotspot(shape,n,hotX,hotY);
+        return fromPixels(pixels.data(),n,hotX,hotY);
     }
     void init(){
         dot=make();
