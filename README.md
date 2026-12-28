@@ -4,7 +4,7 @@
 
 本仓库是独立的 Windows 原生版本，只包含 Windows 相关代码，基于上游 [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor) 的 Windows 实现继续维护，采用 [MIT 许可证](LICENSE)。
 
-![熊喵喵和耄耋的拍爪和坐姿动画](Assets/windows-skins.gif)
+![六款皮肤：黑猫、橘猫、三花猫、金渐层、熊喵喵、耄耋](Assets/skins-preview.png)
 
 ## 主要特性
 
