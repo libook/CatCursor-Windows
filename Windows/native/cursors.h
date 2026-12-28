@@ -106,30 +106,44 @@ inline void shapeSdf(Shape shape, double x, double y, double& body, double& core
         break;
     }
     case HAND: {
-        // Simple side-view mouse (link select): oval body, two round ears, pointed snout, thin curled tail.
-        double d = sdSegment(x, y, -5.0, 2.6, 2.4, 1.8);
-        B(d - 4.2);
-        d = sdSegment(x, y, 6.6, 1.4, 6.6, 1.4);
-        B(d - 3.5);
-        d = sdSegment(x, y, 8.2, 2.0, 11.0, 2.6);
-        B(d - 1.7);
-        d = sdSegment(x, y, 5.8, -3.4, 5.8, -3.4);
-        B(d - 2.6);
-        d = sdSegment(x, y, 1.6, -4.0, 1.6, -4.0);
-        B(d - 2.5);
+        // Simple side-view mouse (link select), rotated so its sharp snout tip
+        // sits exactly on the cursor hotspot (0,0). The body extends down-right
+        // so the click point is the visible tip of the nose.
+        constexpr double k = 0.7071067811865476;
+        double u = (x + y) * k;   // along the mouse, nose tip -> body
+        double v = (x - y) * k;   // toward the ears/back (up-right on screen)
+        auto lseg = [&](double au, double av, double bu, double bv, double r) {
+            B(sdSegment(u, v, au, av, bu, bv) - r);
+        };
+        auto lcore = [&](double au, double av, double bu, double bv, double r) {
+            C(sdSegment(u, v, au, av, bu, bv) - r);
+        };
+        auto ltri = [&](double au, double av, double bu, double bv, double cu, double cv) {
+            B(sdTriangle(u, v, au, av, bu, bv, cu, cv));
+        };
+        auto lcircle = [&](double cu, double cv, double r) {
+            B(std::hypot(u - cu, v - cv) - r);
+        };
+        // pointed snout: apex exactly at the hotspot
+        ltri(0, 0, 6.2, -1.25, 6.2, 3.15);
+        // head, oval body, and two round ears
+        lcircle(7.6, 1.0, 3.0);
+        lseg(9.0, 1.0, 13.2, 1.1, 3.5);
+        lcircle(8.4, 4.8, 2.15);
+        lcircle(11.0, 4.7, 2.05);
         // inner ears
-        C(std::fabs(std::hypot(x - 5.8, y + 3.4) - 1.15) - 0.35);
-        C(std::fabs(std::hypot(x - 1.6, y + 4.0) - 1.05) - 0.32);
-        // tail
-        d = sdSegment(x, y, -8.4, 4.0, -11.4, 2.6);
-        B(d - 0.95); C(d - 0.42);
-        d = sdSegment(x, y, -11.4, 2.6, -12.4, -0.4);
-        B(d - 0.95); C(d - 0.42);
-        d = sdSegment(x, y, -12.4, -0.4, -11.2, -3.4);
-        B(d - 0.95); C(d - 0.42);
-        // white-hot spine from back through head to snout
-        C(sdSegment(x, y, -5.6, 2.9, 3.6, 2.0) - 0.5);
-        C(sdSegment(x, y, 3.6, 2.0, 10.8, 2.7) - 0.45);
+        C(std::fabs(std::hypot(u - 8.4, v - 4.8) - 0.9) - 0.32);
+        C(std::fabs(std::hypot(u - 11.0, v - 4.7) - 0.84) - 0.3);
+        // thin curled tail
+        lseg(15.6, -0.3, 17.4, 0.4, 0.62);
+        lcore(15.6, -0.3, 17.4, 0.4, 0.28);
+        lseg(17.4, 0.4, 17.9, 2.0, 0.62);
+        lcore(17.4, 0.4, 17.9, 2.0, 0.28);
+        lseg(17.9, 2.0, 17.2, 3.6, 0.62);
+        lcore(17.9, 2.0, 17.2, 3.6, 0.28);
+        // white-hot spine and a bright tip reaching the hotspot
+        lcore(12.6, 1.0, 7.6, 0.9, 0.5);
+        lcore(7.6, 0.9, 0.85, 0.0, 0.44);
         break;
     }
     default: break;
