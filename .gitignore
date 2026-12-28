@@ -1,0 +1,6 @@
+# Build outputs
+dist/
+*.zip
+Windows/bin/
+Windows/obj/
+Windows/native/node_modules/
