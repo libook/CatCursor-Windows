@@ -131,10 +131,10 @@ struct CanineHooks final : AnimalHooks {
 | `rabbit` | rabbit | face/ears/skull/lumps/paint/pose | 精确移植（长耳、尾球、门牙/粉鼻贴花、浅色胸腹、动作曲线） |
 
 说明：12 款皮肤现在全部由 `rig_test --list-skins` 标记为 `renderable=1`，并通过
-全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。`Windows/native/main.cpp`
-与发布构建链目前仍走预烘焙 `frames.bin` 流程，尚未切到实时 C++ 渲染；`rig/` 作为独立
-模块可用 `rig_test` 和 `golden_regress.cjs` 单独构建与验证。后续切换实时渲染时，重点
-保持 `AnimalSpec` 导出字段、家族适配器和黄金帧回归不变。
+全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。桌面程序 `Windows/native/main.cpp`
+现已默认使用该 C++ 实时矢量渲染器（`graphics.h` 调用 `rig_renderer.h` + `rig_engine.h`），
+发行包不内嵌预烘焙帧；低占用模式按需把帧写入 `%LOCALAPPDATA%\CatCursor\frame-cache` 复用。
+`rig_test` 与 `golden_regress.cjs` 继续用于验证视觉一致性和新动物移植。
 `golden_regress.cjs --artifacts <dir>` 会同时写出 `<sample>.truth.png`，便于人工核对差异。
 
 ## 给后续开发者的提示
@@ -147,6 +147,7 @@ struct CanineHooks final : AnimalHooks {
   加到 `pose_clips.h` 并在 `makePose` 中按 `styleCoat` 分派。
 - 上游更新 JS 动物数据时，先跑 `export_animals.cjs --check`，再按家族回归，
   不要手工抄写数值。
-- 等实时渲染接入桌面窗口后，再把 `Windows/native/main.cpp` / `build.cmd`
-  从烘焙 `frames.bin` 切到默认实时渲染 + 低 CPU 运行时烘焙缓存；切换前保持
-  现有发布构建链不变。
+- 桌面程序已接入实时渲染；修改渲染器或动物数据后请重跑对应皮肤的 golden
+  回归与 `rig_test`，再运行 `Windows\native\measure.ps1` 确认性能没有明显退化。
+  新增或更新皮肤后还需检查 `Windows/native/clips.h` 的皮肤顺序与 `skins.json`
+  一致、`graphics.h` 中的 `styleName` 映射完整。

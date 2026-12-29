@@ -82,7 +82,7 @@ struct Pet {
     void silenceHappy(){sound.stopHappy();turnSound=false;}
     void resetGesture(){shake.reset();gestureSeen=false;gestureReady=-10;}
     void play(Clip clip,double seconds,double t){
-        if(turnSound && clip.first!=black_purr360.first){
+        if(turnSound && clip.kind!=black_purr360.kind){
             sound.stopHappy();turnSound=false;
         }
         action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;
@@ -121,9 +121,9 @@ struct Pet {
                 if(shake.add(lx,ly,ms)){
                     auto r=shake.read(ms);
                     if(r.kind!=ShakeDetector::Kind::None && t>=gestureReady &&
-                       !(action.first==black_spinFall.first && t-actionTime<duration) &&
+                       !(action.kind==black_spinFall.kind && t-actionTime<duration) &&
                        !(r.kind==ShakeDetector::Kind::Soft &&
-                         action.first==black_purr360.first && t-actionTime<duration)){
+                         action.kind==black_purr360.kind && t-actionTime<duration)){
                         gestureReady=t+1.2;
                         if(r.kind==ShakeDetector::Kind::Hard){
                             play(black_spinFall,2.2,t);
@@ -167,7 +167,7 @@ struct Pet {
         // hover; resting/travelling frames keep the pointer circle (12 logical
         // px x DPI) and the top strip (44 logical px x DPI) clear of the sprite.
         bool interactive=drag || t-actionTime<duration;
-        if(turnSound && !(t-actionTime<duration && action.first==black_purr360.first))silenceHappy();
+        if(turnSound && !(t-actionTime<duration && action.kind==black_purr360.kind))silenceHappy();
         if(interactive) ty=std::clamp(ty,area.top+80*s,area.bottom-12*s);
         else ty=std::min(ty,area.bottom-12*s);
         double radius=12*dpi+0.5,minTop=area.top+44*dpi;
@@ -208,7 +208,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
                 nextPhase=std::fmod(phase+dt*(speed>20?2.27:1.39),1.);
                 progress=nextPhase;
             }else if(quiet>.85)hz=15;
-            int nid=clip.at(angle,progress)+coat*coatOffset;
+            int nid=spriteId(coat,clip,clip.at(angle,progress));
             if(nid==id)break;
             id=nid;anchored=false;
         }
@@ -249,7 +249,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             spin=std::fmod(spin+std::hypot(vx,vy)*dt/(tau*17*s),1.);
             int alpha=drag?255:int(255*std::min(1.,(.9-t+released)*2));
             const Clip& ballClip=flipped?ballFlip:ball;
-            auto bs=supply.sprite(ballClip.at(0,spin),s/2);
+            auto bs=supply.sprite(spriteId(0,ballClip,ballClip.at(0,spin)),s/2);
             bool yarnWasHidden=yarn.last==-1;
             yarn.show(*bs,ballX,ballY,alpha);
             // Both layers are topmost; raise the cat above the yarn once when
@@ -262,7 +262,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
 };
 
 constexpr int numCoats=sizeof(coats)/sizeof(coats[0]);
-static_assert(ball.first==numCoats*coatOffset);
+static_assert(numCoats==kNumCoats);
 
 struct App {
     Pet pet;
@@ -413,6 +413,7 @@ struct App {
         if(id==55||id==78||id==116)pet.size=id;
         if(id==5){pet.shapes=!pet.shapes;if(pointer==0)applyPointer();}
         if(id==7)economy=!economy;
+        if(id==7)pet.supply.setBakeMode(economy);
         if(id){
             settings(true);
             dirty=true;
@@ -486,6 +487,7 @@ struct App {
                 settings(true);
             }else if(id==CtlEconomy){
                 economy=IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED;
+                pet.supply.setBakeMode(economy);
                 settings(true);
             }else if(id==CtlStartup){
                 startup::toggle(dialog,startup::command());
@@ -651,7 +653,7 @@ struct App {
             constexpr double threshold=.04;
             if(std::fabs(ptpAccY)>=threshold||std::fabs(ptpAccX)>=threshold){
                 ptpAccX=ptpAccY=0;ptpAccT=t;
-                if(pet.action.first!=black_roll.first||t-pet.actionTime>=.64){
+                if(pet.action.kind!=black_roll.kind||t-pet.actionTime>=.64){
                     pet.play(black_roll,.64,t);dirty=true;
                 }
             }
@@ -693,7 +695,7 @@ struct App {
         if(f&RI_MOUSE_RIGHT_BUTTON_DOWN)pet.play(black_pawRight,.42,t);
         if(f&RI_MOUSE_MIDDLE_BUTTON_DOWN)pet.play(black_pawBoth,.52,t);
         if(f&(RI_MOUSE_WHEEL|RI_MOUSE_HWHEEL)){
-            if(pet.action.first!=black_roll.first || t-pet.actionTime>=.64)
+            if(pet.action.kind!=black_roll.kind || t-pet.actionTime>=.64)
                 pet.play(black_roll,.64,t);
         }
     }
@@ -731,6 +733,7 @@ struct App {
     void init(HINSTANCE hinst){
         instance=hinst;
         pet.supply.init();
+        pet.supply.setBakeMode(economy);
         WNDCLASS cls{};
         cls.lpfnWndProc=proc;cls.hInstance=hinst;cls.lpszClassName=L"CatCursor.Native";
         check(RegisterClass(&cls)!=0);
@@ -763,6 +766,7 @@ struct App {
         prefs=std::wstring(folder)+L"\\CatCursor";
         CreateDirectory(prefs.c_str(),nullptr);prefs+=L"\\preferences.txt";
         settings(false);
+        pet.supply.setBakeMode(economy);
         elevated=isElevated();
         selfIL=integrityLevel(GetCurrentProcess());
         ccLog(L"start: args=[%ls] elevated=%d",GetCommandLineW(),elevated?1:0);
