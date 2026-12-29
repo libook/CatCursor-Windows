@@ -78,9 +78,9 @@ BEGIN
     COMBOBOX        1005, 66, 88, 160, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "指针形状随场景变化", 1006, 66, 112, 150, 10, WS_TABSTOP
     AUTOCHECKBOX    "动物音效", 1007, 66, 130, 150, 10, WS_TABSTOP
-    AUTOCHECKBOX    "低占用模式（30 帧）", 1008, 66, 148, 150, 10, WS_TABSTOP
+    AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 148, 160, 10, WS_TABSTOP
     AUTOCHECKBOX    "开机静默自启", 1009, 66, 166, 150, 10, WS_TABSTOP
     PUSHBUTTON      "暂停", 1010, 114, 184, 50, 14
     DEFPUSHBUTTON   "关闭", 1011, 176, 184, 50, 14
-    LTEXT           "更改即时生效并自动保存", -1, 12, 186, 96, 10
+    LTEXT           "更改即时生效并自动保存", 1012, 12, 186, 100, 10
 END

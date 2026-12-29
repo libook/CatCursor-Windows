@@ -7,7 +7,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <atomic>
 #include <string>
+#include <thread>
 #include <vector>
 #include <fstream>
 #include <memory>
@@ -25,7 +27,7 @@ extern "C"{
 constexpr int kSettingsDialog=300;
 enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
-    CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose
+    CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint
 };
 
 constexpr double pi=3.141592653589793, tau=2*pi;
@@ -276,6 +278,19 @@ struct App {
     HANDLE timer=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr;
     static constexpr UINT repairMessage=WM_APP+2;
+    static constexpr UINT bakeDoneMessage=WM_APP+3;
+    struct BakeJob {
+        std::thread thread;
+        std::atomic<bool> cancel{false};
+        std::atomic<int> done{0};
+        std::atomic<bool> ok{false};
+        std::vector<int> ids;
+        int total=0,coat=0;
+        double scale=0;
+        uint64_t generation=0,key=0;
+    };
+    std::shared_ptr<BakeJob> bake;
+    uint64_t bakeGeneration=0,bakeReadyKey=0,bakeFailedKey=0;
     static inline App* activeInstance=nullptr;
     static void CALLBACK onForegroundChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD){
         if(activeInstance && activeInstance->control) PostMessageW(activeInstance->control,repairMessage,0,0);
@@ -285,7 +300,7 @@ struct App {
     bool elevated=false,hinted=false;
     double hintTime=-10;
     DWORD selfIL=0;
-    bool economy=false,sounds=true,idleTest=false,sleeping=false;
+    bool baked=false,sounds=true,idleTest=false,sleeping=false;
     int opacity=100,pointer=0; // pointer: 0 laser cursor, 1 system pointer, 2 system pointer + red dot
     bool suppress=false;
     POINT down{};
@@ -295,10 +310,11 @@ struct App {
         if(save){
             std::ofstream file(prefs.c_str());
             file<<coats[pet.coat].key<<"\n"<<pet.size<<"\n"<<(pet.shapes?1:0)<<"\n"
-                <<(economy?"fps=30":"fps=60")<<"\n"
+                <<"fps=60\n"
                 <<"sounds="<<(sounds?1:0)<<"\n"
                 <<"opacity="<<opacity<<"\n"
-                <<"pointer="<<pointer<<"\n";
+                <<"pointer="<<pointer<<"\n"
+                <<"baked="<<(baked?1:0)<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -307,9 +323,10 @@ struct App {
                 if(s==55||s==78||s==116)pet.size=s;
                 if(file>>sh)pet.shapes=sh!=0;
                 std::string option;
-                if(file>>option)economy=option=="fps=30";
+                if(file>>option)baked=option=="fps=30"; // legacy 30-frame low-CPU setting
                 while(file>>option){
-                    if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
+                    if(option.rfind("baked=",0)==0)baked=std::atoi(option.c_str()+6)!=0;
+                    else if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
                     else if(option.rfind("opacity=",0)==0)opacity=std::clamp(std::atoi(option.c_str()+8),10,100);
                     else if(option.rfind("pointer=",0)==0)pointer=std::clamp(std::atoi(option.c_str()+8),0,2);
                 }
@@ -317,6 +334,166 @@ struct App {
         }
         pet.opacity=opacity;
         pet.voice=sounds;
+    }
+    double spriteScale() const { return pet.dpi*pet.size/200.0; }
+    static uint64_t targetKey(int coat,double scale) {
+        return (uint64_t(uint32_t(coat))<<32)|uint32_t(std::llround(scale*10000.0));
+    }
+    static void bakeThreadProc(HWND control,BakeJob* job) {
+        HRESULT co=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+        bool ok=false;
+        try{
+            SpriteSupply worker;
+            worker.init(true);
+            worker.setWriteDisk(true);
+            worker.setRetain(false);
+            const double scale=job->scale;
+            for(int id:job->ids){
+                if(job->cancel.load(std::memory_order_relaxed)) break;
+                worker.sprite(id,scale);
+                job->done.fetch_add(1,std::memory_order_relaxed);
+                if(worker.writeFailureCount()>0) break;
+            }
+            ok=!job->cancel.load() && worker.writeFailureCount()==0 &&
+               job->done.load()==int(job->ids.size());
+        }catch(const std::exception& e){
+            ccLog(L"bake worker exception: %hs",e.what());
+        }catch(...){ ccLog(L"bake worker exception"); }
+        job->ok.store(ok);
+        if(SUCCEEDED(co))CoUninitialize();
+        if(control)PostMessageW(control,bakeDoneMessage,WPARAM(job->generation),0);
+    }
+    std::wstring bakeHint() const {
+        if(bake){
+            int total=bake->total,done=bake->done.load();
+            wchar_t buf[48];swprintf_s(buf,L"本地烘焙 %d%%",total>0?done*100/total:0);
+            return buf;
+        }
+        return L"更改即时生效并自动保存";
+    }
+    void removeStaging() {
+        std::wstring dir=pet.supply.diskDirectory();
+        if(dir.empty())return;
+        std::wstring staging=dir+L"staging\\";
+        WIN32_FIND_DATAW fd{};
+        HANDLE h=FindFirstFileW((staging+L"*").c_str(),&fd);
+        if(h!=INVALID_HANDLE_VALUE){
+            do{
+                if(fd.cFileName[0]==L'.'&&(!fd.cFileName[1]||(fd.cFileName[1]==L'.'&&!fd.cFileName[2])))continue;
+                if(!(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY))
+                    DeleteFileW((staging+fd.cFileName).c_str());
+            }while(FindNextFileW(h,&fd));
+            FindClose(h);
+        }
+        RemoveDirectoryW((dir+L"staging").c_str());
+    }
+    void cancelBake() {
+        if(!bake)return;
+        bake->cancel.store(true);
+        if(bake->thread.joinable())bake->thread.join();
+        bake.reset();
+    }
+    void startBake(int coat,double scale,uint64_t key) {
+        cancelBake();
+        auto job=std::make_shared<BakeJob>();
+        job->coat=coat;job->scale=scale;job->key=key;
+        job->generation=++bakeGeneration;
+        job->ids=SpriteSupply::frameIds(coat);
+        job->total=int(job->ids.size());
+        HWND w=control;BakeJob* raw=job.get();
+        bake=job;
+        bake->thread=std::thread([w,raw]{ bakeThreadProc(w,raw); });
+        ccLog(L"bake start coat=%d scale=%.4f frames=%d",coat,scale,job->total);
+    }
+    bool finalizeBake() {
+        std::wstring dir=pet.supply.diskDirectory();
+        if(dir.empty())return false;
+        std::wstring staging=dir+L"staging\\";
+        pet.supply.closeDiskFiles();
+        std::vector<std::wstring> keep;
+        bool ok=true;
+        WIN32_FIND_DATAW fd{};
+        HANDLE h=FindFirstFileW((staging+L"*.bin").c_str(),&fd);
+        if(h!=INVALID_HANDLE_VALUE){
+            do{
+                std::wstring name=fd.cFileName;
+                if(MoveFileExW((staging+name).c_str(),(dir+name).c_str(),
+                               MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+                    keep.push_back(name);
+                }else{
+                    ccLog(L"bake move failed name=%ls err=%lu",name.c_str(),GetLastError());
+                    ok=false;
+                }
+            }while(FindNextFileW(h,&fd));
+            FindClose(h);
+        }else ok=false;
+        if(!ok||keep.size()<2)return false;
+        pet.supply.pruneDisk(keep);
+        removeStaging();
+        return true;
+    }
+    void finishBake(uint64_t generation) {
+        if(!bake||bake->generation!=generation)return;
+        if(bake->thread.joinable())bake->thread.join();
+        const int coat=bake->coat;const double scale=bake->scale;const uint64_t key=bake->key;
+        const bool ok=bake->ok.load();
+        bake.reset();
+        if(!baked){ removeStaging(); return; }
+        const double cur=spriteScale();
+        if(coat!=pet.coat||targetKey(coat,scale)!=targetKey(pet.coat,cur)){
+            removeStaging();
+            return;
+        }
+        if(!ok){
+            bakeFailedKey=key;
+            ccLog(L"bake failed coat=%d scale=%.4f",coat,scale);
+        }else if(finalizeBake()){
+            bakeReadyKey=key;
+            pet.supply.reloadBaked();
+            dirty=true;
+            ccLog(L"bake ready coat=%d scale=%.4f",coat,scale);
+        }else{
+            bakeFailedKey=key;
+            ccLog(L"bake finalize failed coat=%d scale=%.4f",coat,scale);
+        }
+        refreshSettings();
+    }
+    void ensureBake() {
+        if(benchmark)return;
+        if(!baked){ cancelBake(); bakeReadyKey=0; return; }
+        if(paused||!pet.screen)return;
+        const double scale=spriteScale();
+        const uint64_t key=targetKey(pet.coat,scale);
+        if(bake&&bake->key==key&&!bake->cancel)return;
+        if(bake){ cancelBake(); bakeReadyKey=0; }
+        if(key==bakeReadyKey||key==bakeFailedKey)return;
+        if(pet.supply.hasBakedSet(pet.coat,scale)){
+            bakeReadyKey=key;
+            pet.supply.reloadBaked();
+            dirty=true;
+            ccLog(L"bake reuse coat=%d scale=%.4f",pet.coat,scale);
+            return;
+        }
+        startBake(pet.coat,scale,key);
+    }
+    void onBakeTargetChanged() {
+        if(!baked)return;
+        cancelBake();
+        bakeReadyKey=0;bakeFailedKey=0;
+        pet.supply.clearMemory();
+        ensureBake();
+        refreshSettings();
+    }
+    void setBaked(bool on) {
+        if(baked==on)return;
+        baked=on;
+        bakeFailedKey=0;bakeReadyKey=0;
+        if(!on){ cancelBake(); removeStaging(); }
+        pet.supply.setBakedMode(on);
+        dirty=true;
+        if(on)ensureBake();
+        refreshSettings();
     }
     void initDotSprite(){
         int n=GetSystemMetrics(SM_CXCURSOR);
@@ -392,7 +569,7 @@ struct App {
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         add(5,L"指针形状随场景变化",pet.shapes);
         add(2,L"动物音效",sounds);
-        add(7,L"低占用模式（30 帧）",economy);
+        add(7,L"使用本地烘焙数据（低 CPU）",baked);
         add(8,L"开机静默自启",startup::state(startup::command())==startup::State::on);
         if(!elevated){
             AppendMenu(m,MF_SEPARATOR,0,nullptr);
@@ -409,11 +586,10 @@ struct App {
         if(id==2){sounds=!sounds;pet.voice=sounds;if(!sounds)pet.stopSounds();}
         if(id==3)pause();
         if(id==4)quit=true;
-        if(id>=10&&id<10+numCoats){pet.coat=id-10;pet.stopSounds();pet.resetGesture();}
-        if(id==55||id==78||id==116)pet.size=id;
+        if(id>=10&&id<10+numCoats){pet.coat=id-10;pet.stopSounds();pet.resetGesture();onBakeTargetChanged();}
+        if(id==55||id==78||id==116){pet.size=id;onBakeTargetChanged();}
         if(id==5){pet.shapes=!pet.shapes;if(pointer==0)applyPointer();}
-        if(id==7)economy=!economy;
-        if(id==7)pet.supply.setBakeMode(economy);
+        if(id==7)setBaked(!baked);
         if(id){
             settings(true);
             dirty=true;
@@ -440,9 +616,10 @@ struct App {
         CheckDlgButton(dialog,CtlShapes,pet.shapes?BST_CHECKED:BST_UNCHECKED);
         EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
         CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
-        CheckDlgButton(dialog,CtlEconomy,economy?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlEconomy,baked?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
         SetDlgItemTextW(dialog,CtlPause,paused?L"恢复":L"暂停");
+        SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
         suppress=false;
     }
     void onOpacityScroll(HWND bar){
@@ -462,12 +639,12 @@ struct App {
             int i=int(SendDlgItemMessageW(dialog,CtlCoat,CB_GETCURSEL,0,0));
             if(i>=0&&i<numCoats&&i!=pet.coat){
                 pet.coat=i;pet.stopSounds();pet.resetGesture();
-                dirty=true;settings(true);
+                dirty=true;settings(true);onBakeTargetChanged();
             }
         }else if(code==CBN_SELCHANGE&&id==CtlSize){
             static constexpr int sizes[3]={55,78,116};
             int i=int(SendDlgItemMessageW(dialog,CtlSize,CB_GETCURSEL,0,0));
-            if(i>=0&&i<3&&pet.size!=sizes[i]){pet.size=sizes[i];dirty=true;settings(true);}
+            if(i>=0&&i<3&&pet.size!=sizes[i]){pet.size=sizes[i];dirty=true;settings(true);onBakeTargetChanged();}
         }else if(code==CBN_SELCHANGE&&id==CtlPointer){
             int i=int(SendDlgItemMessageW(dialog,CtlPointer,CB_GETCURSEL,0,0));
             if(i>=0&&i<3&&i!=pointer){
@@ -486,8 +663,7 @@ struct App {
                 if(!sounds)pet.stopSounds();
                 settings(true);
             }else if(id==CtlEconomy){
-                economy=IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED;
-                pet.supply.setBakeMode(economy);
+                setBaked(IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED);
                 settings(true);
             }else if(id==CtlStartup){
                 startup::toggle(dialog,startup::command());
@@ -506,14 +682,19 @@ struct App {
             SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(self));
             self->dialog=w;
             self->refreshSettings();
+            SetTimer(w,1,300,nullptr);
             return TRUE;
         }
         if(!self)return FALSE;
         try{
             if(msg==WM_COMMAND){self->onSettingsCommand(wp);return TRUE;}
             if(msg==WM_HSCROLL){self->onOpacityScroll(reinterpret_cast<HWND>(lp));return TRUE;}
+            if(msg==WM_TIMER&&wp==1){
+                SetDlgItemTextW(w,CtlHint,self->bakeHint().c_str());
+                return TRUE;
+            }
             if(msg==WM_CLOSE){DestroyWindow(w);return TRUE;}
-            if(msg==WM_DESTROY){if(self->dialog==w)self->dialog=nullptr;return TRUE;}
+            if(msg==WM_DESTROY){KillTimer(w,1);if(self->dialog==w)self->dialog=nullptr;return TRUE;}
         }catch(...){ccLog(L"exception in settings dialog msg=0x%04X",msg);}
         return FALSE;
     }
@@ -720,9 +901,10 @@ struct App {
             }
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
             if(msg==self->repairMessage && !self->benchmark)self->repairOverlay();
+            if(msg==self->bakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kVolumeMessage&&!self->benchmark)self->onVolume(wp!=0);
             if(msg==kDeviceMessage&&!self->benchmark)self->volume.reattach();
-            if(msg==kMuteMessage&&!self->benchmark)self->pet.silenceHappy();
+            if(msg==kMuteMessage&&!self->benchmark)self->pet.stopSounds();
             if(msg==WM_CLOSE||msg==WM_ENDSESSION){
                 ccLog(msg==WM_CLOSE?L"quit: WM_CLOSE":L"quit: WM_ENDSESSION");
                 self->quit=true;return 0;
@@ -733,7 +915,7 @@ struct App {
     void init(HINSTANCE hinst){
         instance=hinst;
         pet.supply.init();
-        pet.supply.setBakeMode(economy);
+        pet.supply.setBakedMode(baked);
         WNDCLASS cls{};
         cls.lpfnWndProc=proc;cls.hInstance=hinst;cls.lpszClassName=L"CatCursor.Native";
         check(RegisterClass(&cls)!=0);
@@ -766,7 +948,7 @@ struct App {
         prefs=std::wstring(folder)+L"\\CatCursor";
         CreateDirectory(prefs.c_str(),nullptr);prefs+=L"\\preferences.txt";
         settings(false);
-        pet.supply.setBakeMode(economy);
+        pet.supply.setBakedMode(baked);
         elevated=isElevated();
         selfIL=integrityLevel(GetCurrentProcess());
         ccLog(L"start: args=[%ls] elevated=%d",GetCommandLineW(),elevated?1:0);
@@ -784,6 +966,7 @@ struct App {
     }
     ~App(){
         ccLog(L"exit: destructor, restoring cursor");
+        cancelBake();
         pet.stopSounds();
         if(foregroundHook){UnhookWinEvent(foregroundHook);foregroundHook=nullptr;}
         if(activeInstance==this)activeInstance=nullptr;
@@ -854,7 +1037,7 @@ struct App {
                 // notification we subscribe to; a cheap 2 s fallback covers the
                 // gaps while the foreground hook handles the common case.
                 if(t-lastHealth>=2){ repairOverlay(); lastHealth=t; }
-                const double interval=economy?1./30:1./60;
+                const double interval=1./60;
                 // WM_INPUT normally wakes us immediately. Also detect remote
                 // or programmatic cursor moves without scheduling new frames.
                 if(sleeping && t>=nextProbe){
@@ -889,7 +1072,6 @@ struct App {
                             p={LONG(700+350*sin(u*4)),LONG(600+210*sin(u*6))};
                             pet.drag=u>=3&&u<6;
                             if(u>=6&&pet.released<0)pet.released=t;
-                            pet.coat=u>=8.5?2:u>=7?1:0;
                             if(u>=8&&pet.actionTime<0)pet.play(black_roll,.64,t);
                         }
                     }else{
@@ -900,6 +1082,7 @@ struct App {
                     }
                     double dt=std::clamp(t-last,.001,.1);
                     double period=pet.render(p,t,dt);
+                    if(!benchmark)ensureBake();
                     if(!benchmark){
                         if(pointer==0)laser.set(1);
                         updateDot(p,!pet.drag);
@@ -923,7 +1106,13 @@ struct App {
                         }
                     }else if(!benchmark&&t-report>=2){
                         fps=frames/(t-report);frames=0;report=t;
-                        swprintf_s(tray.szTip,elevated?L"猫猫光标（管理员） · %.1f FPS · 最长帧间隔 %.0f ms":L"猫猫光标 · %.1f FPS · 最长帧间隔 %.0f ms",fps,worst*1000);
+                        if(bake){
+                            int bt=bake->total,bd=bake->done.load();
+                            swprintf_s(tray.szTip,L"猫猫光标 · 本地烘焙 %d%% (%d/%d)",
+                                bt>0?bd*100/bt:0,bd,bt);
+                        }else{
+                            swprintf_s(tray.szTip,elevated?L"猫猫光标（管理员） · %.1f FPS · 最长帧间隔 %.0f ms":L"猫猫光标 · %.1f FPS · 最长帧间隔 %.0f ms",fps,worst*1000);
+                        }
                         worst=0;
                         Shell_NotifyIcon(NIM_MODIFY,&tray);
                     }
@@ -954,7 +1143,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     int tries=wcsstr(args,L"--elevated")?150:1;
     // Benchmarks never install cursors or listen to input, so they get their
     // own mutex and can run while a real CatCursor instance is in the tray.
-    bool benchmark=!wcscmp(args,L"--benchmark")||!wcscmp(args,L"--benchmark-30")||!wcscmp(args,L"--benchmark-idle");
+    bool benchmark=!wcscmp(args,L"--benchmark")||!wcscmp(args,L"--benchmark-30")||
+                   !wcscmp(args,L"--benchmark-baked")||!wcscmp(args,L"--benchmark-idle");
     HANDLE single=nullptr;
     bool taken=false;
     for(int i=0;i<tries;i++){
@@ -971,8 +1161,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     try{
         App app;
         app.idleTest=!wcscmp(args,L"--benchmark-idle");
-        app.economy=!wcscmp(args,L"--benchmark-30");
-        app.benchmark=app.idleTest||app.economy||!wcscmp(args,L"--benchmark");
+        app.baked=!wcscmp(args,L"--benchmark-30")||!wcscmp(args,L"--benchmark-baked");
+        app.benchmark=app.idleTest||app.baked||!wcscmp(args,L"--benchmark");
         app.init(instance);app.run();
     }catch(...){
         code=1;

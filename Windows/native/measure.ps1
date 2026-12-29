@@ -62,5 +62,5 @@ function Measure-CatCursor {
 }
 
 Measure-CatCursor '--benchmark'      2   9.5
-Measure-CatCursor '--benchmark-30'   2   9.5
+Measure-CatCursor '--benchmark-baked' 2   9.5
 Measure-CatCursor '--benchmark-idle' 9.5 17.5

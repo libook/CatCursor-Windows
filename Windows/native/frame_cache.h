@@ -1,8 +1,8 @@
 #pragma once
-// Append-only persistent cache for runtime-rendered animation frames. Used by
-// the low-CPU ("bake on demand") mode so the next run can reuse frames without
-// touching the C++ vector rig again. Stored under %LOCALAPPDATA%, keyed by the
-// executable's timestamp so rebuilding invalidates stale frames automatically.
+// Append-only persistent store for locally baked animation frames. Each record
+// holds a cropped frame's bounds and a lossless PNG blob (premultiplied BGRA
+// decoded at display size). The desktop app writes frames only in its
+// user-initiated "local bake" mode; the executable itself ships no frames.
 #include <windows.h>
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@ class FrameDiskCache {
 public:
     struct Frame {
         int x = 0, y = 0, w = 0, h = 0;
-        std::vector<uint32_t> pixels;
+        std::vector<uint8_t> blob;
     };
 
 private:
@@ -26,7 +26,7 @@ private:
         std::wstring path;
         FILE* fp = nullptr;
         bool valid = false;
-        std::unordered_map<uint32_t, std::pair<int64_t, std::array<int, 4>>> index;
+        std::unordered_map<uint32_t, std::pair<int64_t, std::array<int, 5>>> index;
         ~File() { if (fp) std::fclose(fp); }
     };
 #pragma pack(push, 1)
@@ -34,7 +34,8 @@ private:
     struct Rec { uint32_t id; int32_t x, y, w, h; uint32_t bytes; };
 #pragma pack(pop)
     static constexpr uint32_t kMagic = 0x43464343; // 'CCFC'
-    static constexpr uint32_t kVersion = 1;
+    static constexpr uint32_t kVersion = 2;
+    static constexpr uint32_t kMaxBlob = 64u * 1024u * 1024u;
     static constexpr size_t kMaxFiles = 8;
     static constexpr unsigned long long kMaxDirBytes = 160ull * 1024 * 1024;
 
@@ -72,6 +73,10 @@ private:
         FindClose(h);
         RemoveDirectoryW(dir.c_str());
     }
+    static bool isKept(const std::vector<std::wstring>& keep, const wchar_t* name) {
+        for (const auto& k : keep) if (_wcsicmp(k.c_str(), name) == 0) return true;
+        return false;
+    }
     void trimOldFiles(const std::wstring& keep) {
         struct Item { uint64_t time; unsigned long long size; std::wstring path; };
         std::vector<Item> items;
@@ -104,6 +109,7 @@ private:
         if (it != files_.end()) return it->second->valid ? it->second.get() : nullptr;
         std::wstring path = dir_ + name;
         FILE* fp = _wfopen(path.c_str(), L"r+b");
+        if (!fp) fp = _wfopen(path.c_str(), L"rb");
         bool created = false;
         if (!fp && allowCreate) {
             trimOldFiles(name);
@@ -114,7 +120,13 @@ private:
                 created = fp != nullptr;
             }
         }
-        if (!fp) return nullptr;
+        if (!fp) {
+            auto f = std::make_unique<File>();
+            f->path = path;
+            f->valid = false;
+            files_[name] = std::move(f); // cache miss so hot paths don't retry fopen
+            return nullptr;
+        }
         auto f = std::make_unique<File>();
         f->path = path; f->fp = fp;
         if (created) {
@@ -127,7 +139,7 @@ private:
             if (size < (int64_t)sizeof(Header) || std::fread(&h, sizeof(h), 1, fp) != 1 ||
                 h.magic != kMagic || h.version != kVersion) {
                 std::fclose(fp); f->fp = nullptr; f->valid = false;
-                files_[name] = std::move(f); // don't reopen the bad file repeatedly
+                files_[name] = std::move(f);
                 return nullptr;
             }
             int64_t pos = (int64_t)sizeof(Header);
@@ -136,9 +148,9 @@ private:
                 _fseeki64(fp, pos, SEEK_SET);
                 if (std::fread(&r, sizeof(r), 1, fp) != 1) break;
                 if (r.w <= 0 || r.h <= 0 || r.w > 2048 || r.h > 2048 ||
-                    r.bytes != uint32_t(r.w) * uint32_t(r.h) * 4 ||
+                    r.bytes == 0 || r.bytes > kMaxBlob ||
                     pos + (int64_t)sizeof(Rec) + (int64_t)r.bytes > size) break;
-                f->index[r.id] = {pos + (int64_t)sizeof(Rec), {r.x, r.y, r.w, r.h}};
+                f->index[r.id] = {pos + (int64_t)sizeof(Rec), {r.x, r.y, r.w, r.h, int(r.bytes)}};
                 pos += (int64_t)sizeof(Rec) + r.bytes;
             }
             if (pos < size) _chsize_s(_fileno(fp), (long)pos);
@@ -150,7 +162,10 @@ private:
     }
 public:
     bool ok() const { return ok_; }
-    bool init() {
+    const std::wstring& directory() const { return dir_; }
+    // Pass subdir=L"staging" for a disposable directory cleared on init; the
+    // main process publishes it into place when a full bake completes.
+    bool init(const wchar_t* subdir = nullptr) {
         wchar_t local[MAX_PATH]{}, exe[MAX_PATH]{};
         if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return false;
         if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return false;
@@ -174,37 +189,77 @@ public:
             } while (FindNextFileW(h, &fd));
             FindClose(h);
         }
-        dir_ = parent + L"\\" + tagName + L"\\";
-        ok_ = ensureDir(parent + L"\\" + tagName);
+        std::wstring root = parent + L"\\" + tagName;
+        if (!ensureDir(root)) return false;
+        dir_ = root + L"\\";
+        if (subdir) {
+            dir_ += subdir;
+            dir_ += L"\\";
+            removeTree(dir_);
+        }
+        ok_ = ensureDir(dir_);
         return ok_;
     }
-    bool read(const std::wstring& name, uint32_t id, Frame& out, bool allowCreate) {
-        File* f = openFile(name, allowCreate);
+    bool has(const std::wstring& name, uint32_t id) {
+        File* f = openFile(name, false);
+        return f && f->index.find(id) != f->index.end();
+    }
+    bool read(const std::wstring& name, uint32_t id, Frame& out) {
+        File* f = openFile(name, false);
         if (!f) return false;
         auto it = f->index.find(id);
         if (it == f->index.end()) return false;
         int64_t off = it->second.first;
         auto dim = it->second.second;
-        const uint32_t bytes = uint32_t(dim[2]) * uint32_t(dim[3]) * 4;
-        out.pixels.resize(size_t(dim[2]) * dim[3]);
+        const uint32_t bytes = uint32_t(dim[4]);
+        if (bytes == 0 || bytes > kMaxBlob) return false;
+        out.blob.resize(bytes);
         _fseeki64(f->fp, off, SEEK_SET);
-        if (std::fread(out.pixels.data(), 1, bytes, f->fp) != bytes) return false;
+        if (std::fread(out.blob.data(), 1, bytes, f->fp) != bytes) return false;
         out.x = dim[0]; out.y = dim[1]; out.w = dim[2]; out.h = dim[3];
         return true;
     }
-    bool write(const std::wstring& name, uint32_t id, int x, int y, int w, int h, const uint32_t* pixels) {
-        if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return false;
+    bool write(const std::wstring& name, uint32_t id, int x, int y, int w, int h,
+               const uint8_t* blob, size_t len) {
+        if (w <= 0 || h <= 0 || w > 2048 || h > 2048 || !blob || len == 0 || len > kMaxBlob) return false;
         File* f = openFile(name, true);
         if (!f) return false;
         if (f->index.find(id) != f->index.end()) return true;
-        const uint32_t bytes = uint32_t(w) * uint32_t(h) * 4;
-        Rec r{id, x, y, w, h, bytes};
+        Rec r{id, x, y, w, h, static_cast<uint32_t>(len)};
         _fseeki64(f->fp, 0, SEEK_END);
         int64_t pos = _ftelli64(f->fp);
         if (std::fwrite(&r, sizeof(r), 1, f->fp) != 1 ||
-            std::fwrite(pixels, 1, bytes, f->fp) != bytes) return false;
+            std::fwrite(blob, 1, len, f->fp) != len) return false;
         std::fflush(f->fp);
-        f->index[id] = {pos + (int64_t)sizeof(Rec), {x, y, w, h}};
+        f->index[id] = {pos + (int64_t)sizeof(Rec), {x, y, w, h, int(len)}};
         return true;
+    }
+    void closeFiles() { files_.clear(); }
+    // After new baked files are moved in, drop oldest non-protected files so
+    // the cache stays within its count and byte budget.
+    void prune(const std::vector<std::wstring>& keepNames) {
+        if (!ok_) return;
+        struct Item { uint64_t time; unsigned long long size; std::wstring path; std::wstring name; };
+        std::vector<Item> items;
+        unsigned long long total = 0;
+        WIN32_FIND_DATAW fd{};
+        HANDLE h = FindFirstFileW((dir_ + L"*.bin").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            unsigned long long sz = (static_cast<unsigned long long>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+            uint64_t tm = (static_cast<uint64_t>(fd.ftLastWriteTime.dwHighDateTime) << 32) | fd.ftLastWriteTime.dwLowDateTime;
+            items.push_back({tm, sz, dir_ + fd.cFileName, fd.cFileName});
+            total += sz;
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+        std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.time < b.time; });
+        size_t alive = items.size();
+        for (const auto& it : items) {
+            if (alive <= kMaxFiles && total <= kMaxDirBytes) break;
+            if (isKept(keepNames, it.name.c_str())) continue;
+            DeleteFileW(it.path.c_str());
+            total = total > it.size ? total - it.size : 0;
+            --alive;
+        }
     }
 };

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@
 #include "placement.h"
 #include "clips.h"
 #include "frame_cache.h"
+#include "frame_png.h"
 #include "rig/pose_clips.h"
 #include "rig/rig_engine.h"
 #include "rig/rig_draw.h"
@@ -35,22 +37,33 @@ struct Sprite {
     ~Sprite(){ if(image) DeleteObject(image); }
 };
 
-// Realtime vector frame generator. Callers still ask for `sprite(id, scale)`;
-// the C++ rig evaluates the pose, emits Direct2D commands, rasterizes straight
-// at the target display size, crops the transparent margin and scans the
-// silhouette. No pre-baked animation atlas is embedded in the executable.
+// Realtime vector frame generator plus optional local-bake playback. Callers
+// ask for `sprite(id, scale)`:
+//  - default: evaluate the C++ rig pose, emit Direct2D commands and rasterize
+//    straight at the target display size; rendered frames live in an LRU cache.
+//  - local bake mode (readDisk): frames pre-baked on this machine are decoded
+//    from the PNG cache instead (much cheaper than vector rasterization), with
+//    realtime rendering as a fallback for frames that have not been baked yet.
+// The executable embeds no animation frames. A background baker uses a
+// separate SpriteSupply configured with writeDisk=true and retain=false to
+// render every frame of the selected coat/scale into a staging cache.
 class SpriteSupply {
     cc::RigEngine engine;
     RigRenderer renderer;
     cc::DrawSink sink;
     std::unique_ptr<FrameDiskCache> disk;
+    Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
     int currentCoat=-1;
     double canvasScale=0;
     int canvasSize=0;
-    bool bakeMode=false;
+    bool readDisk=false;
+    bool writeDisk=false;
+    bool retain=true;
+    int writeFailures=0;
     // Bound both GDI handles and decoded pixels on high-DPI displays. The cache
-    // is cleared when the pet sleeps or is paused. Low-CPU mode expands the
-    // budget and persists frames to the disk cache as they are rendered.
+    // is dropped when the pet sleeps or is paused. Baked mode keeps a smaller
+    // window because WIC PNG decoding is cheap; realtime keeps more frames so
+    // vector rasterization is not repeated during motion.
     size_t cacheBudget=32*1024*1024;
     size_t cacheMaxEntries=4096;
     struct Entry { std::shared_ptr<Sprite> sprite; uint64_t lastUse=0; };
@@ -74,11 +87,18 @@ class SpriteSupply {
         swprintf_s(tail,L"_%lld.bin",v);
         return name+tail;
     }
+    bool ensureWic(){
+        return frame_png::createFactory(wic);
+    }
     std::shared_ptr<Sprite> loadFromDisk(const std::wstring& name,int id,double scale){
         if(!disk||!disk->ok()) return nullptr;
         FrameDiskCache::Frame f;
-        if(!disk->read(name,uint32_t(id),f,bakeMode)) return nullptr;
-        if(f.w<=0||f.h<=0||f.w>2048||f.h>2048||f.pixels.size()!=size_t(f.w)*f.h) return nullptr;
+        if(!disk->read(name,uint32_t(id),f)) return nullptr;
+        if(f.w<=0||f.h<=0||f.w>2048||f.h>2048) return nullptr;
+        if(!ensureWic()) return nullptr;
+        std::vector<uint8_t> pixels;
+        if(!frame_png::decode(wic.Get(),f.blob.data(),f.blob.size(),f.w,f.h,pixels)) return nullptr;
+        if(pixels.size()!=size_t(f.w)*size_t(f.h)*4) return nullptr;
         auto s=std::make_shared<Sprite>();
         s->width=f.w; s->height=f.h; s->x=f.x; s->y=f.y;
         BITMAPINFO info{};
@@ -86,10 +106,18 @@ class SpriteSupply {
         void* bits=nullptr;
         s->image=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
         if(!s->image||!bits) return nullptr;
-        std::memcpy(bits,f.pixels.data(),f.pixels.size()*sizeof(uint32_t));
+        std::memcpy(bits,pixels.data(),pixels.size());
         s->silhouette.scan(static_cast<const uint8_t*>(bits),f.w,f.h,f.x,f.y);
         s->id=id; s->scale=scale;
         return s;
+    }
+    void writeBaked(const std::wstring& name,int id,int x,int y,int w,int h,const uint32_t* pixels){
+        if(!writeDisk||!disk) return;
+        if(!ensureWic()){ ++writeFailures; return; }
+        std::vector<uint8_t> blob;
+        if(!frame_png::encode(wic.Get(),pixels,w,h,blob) ||
+           !disk->write(name,uint32_t(id),x,y,w,h,blob.data(),blob.size()))
+            ++writeFailures;
     }
 
     std::shared_ptr<const Sprite> find(int id,double scale){
@@ -100,6 +128,7 @@ class SpriteSupply {
         return nullptr;
     }
     std::shared_ptr<const Sprite> insert(std::shared_ptr<Sprite> s){
+        if(!retain) return s;
         const size_t size=s->bytes();
         if(size>cacheBudget) return s;
         used+=size;
@@ -118,7 +147,6 @@ class SpriteSupply {
     }
     template<class Draw>
     std::shared_ptr<Sprite> rasterize(int id,double scale,double k,const std::wstring& cacheName,Draw draw){
-        if(auto hit=loadFromDisk(cacheName,id,scale)) return hit;
         auto s=std::make_shared<Sprite>();
         if(std::fabs(canvasScale-scale)>1e-9 || canvasSize<=0){
             canvasScale=scale;
@@ -149,6 +177,8 @@ class SpriteSupply {
                 check(s->image!=nullptr&&bits!=nullptr);
                 std::memset(bits,0,4);
                 s->id=id; s->scale=scale;
+                uint32_t zero=0;
+                writeBaked(cacheName,id,0,0,1,1,&zero);
                 return s;
             }
             bool clipped=x0<=0||y0<=0||x1>=w-1||y1>=h-1;
@@ -167,8 +197,7 @@ class SpriteSupply {
             s->x=x0-origin; s->y=y0-origin;
             s->silhouette.scan(dst,cw,ch,s->x,s->y);
             s->id=id; s->scale=scale;
-            if(disk&&bakeMode)
-                disk->write(cacheName,uint32_t(id),s->x,s->y,cw,ch,reinterpret_cast<const uint32_t*>(dst));
+            writeBaked(cacheName,id,s->x,s->y,cw,ch,reinterpret_cast<const uint32_t*>(dst));
             return s;
         }
     }
@@ -208,7 +237,23 @@ class SpriteSupply {
             [&](cc::DrawSink& ctx){ engine.draw(ctx,pose,k); });
     }
 public:
-    void init(){
+    static std::vector<int> frameIds(int coat){
+        std::vector<int> ids;
+        const auto& table=cc::clipTable();
+        for(int kind=0;kind<ClipBall;++kind){
+            const auto& ci=table[kind];
+            Clip c{kind,ci.dirs,ci.count};
+            const int n=ci.dirs*ci.count;
+            for(int local=0;local<n;++local) ids.push_back(spriteId(coat,c,local));
+        }
+        const Clip ballC{ClipBall,1,32}, flipC{ClipBallFlip,1,32};
+        for(int f=0;f<32;++f){
+            ids.push_back(spriteId(0,ballC,f));
+            ids.push_back(spriteId(0,flipC,f));
+        }
+        return ids;
+    }
+    void init(bool staging=false){
         check(ccgen::kSkinCount==kNumCoats);
         const auto& skins=ccgen::allSkins();
         for(int i=0;i<kNumCoats;i++){
@@ -216,14 +261,47 @@ public:
             check(cc::skinRenderable(skins[i]));
         }
         disk=std::make_unique<FrameDiskCache>();
-        disk->init(); // optional; falls back to memory-only if unavailable
+        disk->init(staging?L"staging":nullptr); // optional; falls back to memory-only if unavailable
     }
-    void setBakeMode(bool on){
-        bakeMode=on;
-        cacheBudget=on ? 80*1024*1024 : 32*1024*1024;
-        cacheMaxEntries=on ? 8192 : 4096;
-        trimCache();
+    // Playback mode: decode locally baked PNG frames instead of rasterizing.
+    void setBakedMode(bool on){
+        if(readDisk==on) return;
+        readDisk=on;
+        cache.clear(); used=0;
+        cacheBudget=on ? 16*1024*1024 : 32*1024*1024;
+        cacheMaxEntries=on ? 512 : 4096;
+        if(on){
+            if(disk) disk->closeFiles();
+            renderer.shutdown();
+            canvasSize=0; canvasScale=0;
+        }
     }
+    // Worker configuration (separate SpriteSupply on the bake thread).
+    void setWriteDisk(bool on){ writeDisk=on; }
+    void setRetain(bool on){ retain=on; if(!on){ cache.clear(); used=0; } }
+    int writeFailureCount() const { return writeFailures; }
+    bool hasBakedSet(int coat,double scale){
+        if(!disk||!disk->ok()||coat<0||coat>=kNumCoats) return false;
+        const std::wstring catName=cacheFileName(coats[coat].key,scale);
+        const std::wstring ballName=cacheFileName("ball",scale);
+        for(int id:frameIds(coat)){
+            const int kind=(id>>16)&0x1F;
+            if(!disk->has(kind>=ClipBall?ballName:catName,uint32_t(id))) return false;
+        }
+        return true;
+    }
+    std::wstring diskDirectory() const { return disk?disk->directory():L""; }
+    void closeDiskFiles(){ if(disk) disk->closeFiles(); }
+    void pruneDisk(const std::vector<std::wstring>& keep){ if(disk) disk->prune(keep); }
+    // Drop memory cache and reopen cache files after a completed bake was
+    // moved into place; releases Direct2D surfaces until a fallback renders.
+    void reloadBaked(){
+        if(disk) disk->closeFiles();
+        cache.clear(); used=0;
+        renderer.shutdown();
+        canvasSize=0; canvasScale=0;
+    }
+    void clearMemory(){ cache.clear(); used=0; }
     // Free all rendered frames and release Direct2D surfaces (sleep, pause).
     void clear(){
         cache.clear();
@@ -234,6 +312,15 @@ public:
     }
     std::shared_ptr<const Sprite> sprite(int id,double scale){
         if(auto hit=find(id,scale)) return hit;
+        if(readDisk){
+            const int kind=(id>>16)&0x1F;
+            const int coat=(id>>12)&0xF;
+            if(kind>=ClipBall){
+                if(auto s=loadFromDisk(cacheFileName("ball",scale),id,scale)) return insert(s);
+            }else if(coat>=0 && coat<kNumCoats){
+                if(auto s=loadFromDisk(cacheFileName(coats[coat].key,scale),id,scale)) return insert(s);
+            }
+        }
         return insert(decode(id,scale));
     }
 };

@@ -161,6 +161,7 @@ public:
     void stopAll(){
         stopHappy();
         if(voice){voice->Stop(0);voice->FlushSourceBuffers();}
+        lastUp=lastDown=-10;
     }
     bool available()const{return ready;}
 };
