@@ -26,6 +26,8 @@ extern "C" {
 #include "startup.h"
 #include "sounds.h"
 #include "updates.h"
+#include "installation.h"
+#include "updater.h"
 #include "volume.h"
 #include "messages.h"
 #include "gesture.h"
@@ -36,7 +38,9 @@ enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
     CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint,
     CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer,
-    CtlUpdates, CtlRate, CtlLblRate, CtlAutoQuiet
+    CtlUpdates, CtlRate, CtlLblRate, CtlAutoQuiet,
+    CtlTightFollow=1030, CtlTightSit, CtlTightProne, CtlTightWake,
+    CtlTightRest, CtlTightDizzy, CtlTightBoard, CtlCheckUpdates
 };
 enum FpsMode { FpsAuto=0, Fps60=1, Fps30=2 };
 constexpr UINT kRateAuto=140,kRate60=141,kRate30=142;
@@ -94,6 +98,9 @@ struct App {
     DWORD selfIL=0;
     bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false,updatesEnabled=true;
     bool autoQuiet=true,quiet=false,resetLoopStats=false;
+    bool tightFollow=false,tightSit=true,tightProne=true,tightWake=true,
+         tightRest=false,tightDizzy=false,tightBoard=false;
+    std::unique_ptr<updater::Dialog> updateWin;
     double lastQuietCheck=-10;
     bool updateDialogOpen=false;
     std::atomic<bool> updateChecking{false};
@@ -160,6 +167,9 @@ struct App {
     bool moved() const;
     void relaunchElevated();
     void checkForUpdates();
+    void openUpdateWindow(const updates::CheckResult* prefetched=nullptr);
+    bool startupOn() const;
+    void toggleStartup(HWND owner);
     void scheduleUpdates();
     void showUpdateDialog(const updates::CheckResult& result);
     void onUpdateResult(updates::CheckResult* raw);

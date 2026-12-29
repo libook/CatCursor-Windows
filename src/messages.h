@@ -11,11 +11,12 @@ inline constexpr UINT kDeviceMessage=WM_APP+4;      // default render device cha
 inline constexpr UINT kMuteMessage=WM_APP+5;        // output became muted / zero
 inline constexpr UINT kUpdateDoneMessage=WM_APP+6;  // lParam: updates::CheckResult*
 inline constexpr UINT kBakeDoneMessage=WM_APP+7;    // wParam: bake generation
+inline constexpr UINT kUpdateQuitMessage=WM_APP+8;  // updater handed over; quit app
 
 constexpr bool privateMessagesUnique(){
     constexpr UINT ids[]={
         kTrayMessage,kRepairMessage,kVolumeMessage,kDeviceMessage,
-        kMuteMessage,kUpdateDoneMessage,kBakeDoneMessage
+        kMuteMessage,kUpdateDoneMessage,kBakeDoneMessage,kUpdateQuitMessage
     };
     for(std::size_t i=0;i<sizeof(ids)/sizeof(ids[0]);++i)
         for(std::size_t j=i+1;j<sizeof(ids)/sizeof(ids[0]);++j)
