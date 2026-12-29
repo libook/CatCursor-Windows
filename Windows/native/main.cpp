@@ -4,6 +4,7 @@
 #include <shellscalingapi.h>
 #include <wtsapi32.h>
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -31,10 +32,11 @@ enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
     CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint,
     CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer,
-    CtlUpdates, CtlRate, CtlLblRate
+    CtlUpdates, CtlRate, CtlLblRate, CtlAutoQuiet
 };
 enum FpsMode { FpsAuto=0, Fps60=1, Fps30=2 };
 constexpr UINT kRateAuto=140,kRate60=141,kRate30=142;
+constexpr UINT kAutoQuietMenu=9;
 static bool gEnglish=false;
 static inline const wchar_t* tr(const wchar_t* chinese,const wchar_t* english){
     return gEnglish?english:chinese;
@@ -44,6 +46,7 @@ static inline const wchar_t* coatTitle(int i){
 }
 constexpr UINT_PTR kUpdateTimerId=2;
 constexpr UINT kUpdateCheckIntervalMs=24u*60u*60u*1000u;
+constexpr double kQuietPoll=.3;
 
 constexpr double pi=3.141592653589793, tau=2*pi;
 constexpr double sleepAfter=4.4, sleepCycle=3.6;
@@ -395,6 +398,8 @@ struct App {
     double hintTime=-10;
     DWORD selfIL=0;
     bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false,updatesEnabled=true;
+    bool autoQuiet=true,quiet=false,resetLoopStats=false;
+    double lastQuietCheck=-10;
     bool updateDialogOpen=false;
     std::atomic<bool> updateChecking{false};
     int opacity=100,pointer=0; // pointer: 0 laser cursor, 1 system pointer, 2 system pointer + red dot
@@ -460,7 +465,8 @@ struct App {
                 <<"baked="<<(baked?1:0)<<"\n"
                 <<"updates="<<(updatesEnabled?1:0)<<"\n"
                 <<"language="<<(english?"en":"zh-Hans")<<"\n"
-                <<"rate="<<(rateMode==Fps30?"30":rateMode==Fps60?"60":"auto")<<"\n";
+                <<"rate="<<(rateMode==Fps30?"30":rateMode==Fps60?"60":"auto")<<"\n"
+                <<"autoquiet="<<(autoQuiet?1:0)<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -483,6 +489,7 @@ struct App {
                         rateMode=v=="30"?Fps30:v=="60"?Fps60:FpsAuto;
                         rateSet=true;
                     }
+                    else if(option.rfind("autoquiet=",0)==0)autoQuiet=std::atoi(option.c_str()+10)!=0;
                 }
                 if(legacyLowPower&&!rateSet)rateMode=Fps60;
             }
@@ -621,7 +628,7 @@ struct App {
     void ensureBake() {
         if(benchmark)return;
         if(!baked){ cancelBake(); bakeReadyKey=0; return; }
-        if(paused||!pet.screen)return;
+        if(paused||quiet||!pet.screen)return;
         const double scale=spriteScale();
         const uint64_t key=targetKey(pet.coat,scale);
         if(bake&&bake->key==key&&!bake->cancel)return;
@@ -668,7 +675,7 @@ struct App {
         dotSprite.id=0;dotSprite.scale=0;dotSprite.x=dotSprite.y=0;
     }
     void applyPointer(){
-        if(paused||benchmark){laser.set(0);dot.hide();return;}
+        if(paused||quiet||benchmark){laser.set(0);dot.hide();return;}
         if(pointer==0){
             laser.setAdaptive(pet.shapes);
             laser.set(1);
@@ -680,7 +687,7 @@ struct App {
     }
     void updateDot(POINT p,bool visible){
         if(benchmark)return;
-        if(pointer==2&&!paused&&visible&&dotSprite.image){
+        if(pointer==2&&!paused&&!quiet&&visible&&dotSprite.image){
             int n=dotSprite.width;
             dot.show(dotSprite,double(p.x)-n/2.0,double(p.y)-n/2.0,255);
         }else dot.hide();
@@ -694,22 +701,132 @@ struct App {
         RAWINPUTDEVICE touchpad{0x0D,0x05,flags,enabled?control:nullptr};
         RegisterRawInputDevices(&touchpad,1,sizeof(touchpad));
     }
+    // Fullscreen detection for "auto-quiet": SHQueryUserNotificationState only
+    // reports exclusive D3D fullscreen reliably here (QUNS_BUSY also includes
+    // Presentation Settings), and Windows sends no notification when a
+    // fullscreen app starts or exits, so geometry + light polling are required.
+    static bool coversFullMonitor(HWND h){
+        RECT r{};
+        if(FAILED(DwmGetWindowAttribute(h,DWMWA_EXTENDED_FRAME_BOUNDS,&r,sizeof(r))) &&
+           !GetWindowRect(h,&r))return false;
+        if(r.right<=r.left||r.bottom<=r.top)return false;
+        HMONITOR mon=MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi{};mi.cbSize=sizeof(mi);
+        if(!mon||!GetMonitorInfoW(mon,&mi))return false;
+        constexpr LONG tol=2;
+        return r.left<=mi.rcMonitor.left+tol && r.top<=mi.rcMonitor.top+tol &&
+               r.right>=mi.rcMonitor.right-tol && r.bottom>=mi.rcMonitor.bottom-tol;
+    }
+    static bool isFullscreenWindow(HWND h){
+        if(!h||!IsWindow(h)||IsIconic(h)||!IsWindowVisible(h))return false;
+        HWND root=GetAncestor(h,GA_ROOT);
+        if(root)h=root;
+        if(h==GetShellWindow()||h==GetDesktopWindow())return false;
+        DWORD pid=0;GetWindowThreadProcessId(h,&pid);
+        if(!pid||pid==GetCurrentProcessId())return false;
+        wchar_t cls[64]{};
+        if(GetClassNameW(h,cls,64)){
+            if(!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW")||
+               !wcscmp(cls,L"Shell_TrayWnd")||!wcscmp(cls,L"Shell_SecondaryTrayWnd"))
+                return false;
+        }
+        int cloaked=0;
+        if(SUCCEEDED(DwmGetWindowAttribute(h,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked)
+            return false;
+        // A normal maximized window has WS_CAPTION and can reach the monitor
+        // edges (especially with an auto-hidden taskbar); that is not a
+        // fullscreen app.
+        LONG_PTR style=GetWindowLongPtrW(h,GWL_STYLE);
+        if((style&WS_CAPTION)==WS_CAPTION && IsZoomed(h))return false;
+        return coversFullMonitor(h);
+    }
+    static bool isFullscreenForeground(HWND fg){
+        QUERY_USER_NOTIFICATION_STATE qns=QUNS_ACCEPTS_NOTIFICATIONS;
+        if(SUCCEEDED(SHQueryUserNotificationState(&qns)) &&
+           qns==QUNS_RUNNING_D3D_FULL_SCREEN)return true;
+        return isFullscreenWindow(fg);
+    }
+    void updateAutoQuiet(double t,bool force=false){
+        if(benchmark)return;
+        if(!quiet&&(paused||!autoQuiet))return;
+        if(!force&&t-lastQuietCheck<kQuietPoll)return;
+        lastQuietCheck=t;
+        HWND fg=GetForegroundWindow();
+        if(fg){
+            DWORD pid=0;GetWindowThreadProcessId(fg,&pid);
+            // Our tray menu, hidden control or settings dialog: keep the
+            // current state; the underlying app has not changed.
+            if(pid==GetCurrentProcessId())return;
+        }
+        bool fullscreen=isFullscreenForeground(fg);
+        if(quiet){
+            if(!autoQuiet)leaveQuiet(L"auto-quiet disabled");
+            else if(!fullscreen)leaveQuiet(L"no fullscreen foreground");
+        }else if(autoQuiet&&!paused&&fullscreen){
+            enterQuiet(L"fullscreen foreground");
+        }
+    }
+    void enterQuiet(const wchar_t* why){
+        if(quiet)return;
+        quiet=true;
+        listen(false);
+        held=pet.drag=false;
+        laser.set(0);
+        pet.cat.hide();pet.yarn.hide();dot.hide();
+        pet.stopSounds();pet.resetGesture();
+        CancelWaitableTimer(timer);
+        pet.supply.clear();
+        cancelBake();
+        removeStaging();
+        pet.screen=nullptr;
+        refreshTrayText();
+        refreshSettings();
+        ccLog(L"auto-quiet enter (%ls)",why);
+    }
+    void leaveQuiet(const wchar_t* why){
+        if(!quiet)return;
+        quiet=false;
+        if(!paused){
+            listen(true);
+            pet.screen=nullptr;
+            sleeping=false;
+            dirty=true;
+            resetLoopStats=true;
+            applyPointer();
+        }
+        refreshTrayText();
+        refreshSettings();
+        ccLog(L"auto-quiet leave (%ls)",why);
+    }
     void pause(){
         paused=!paused;
+        if(quiet){
+            // Stay hidden while a fullscreen app is in the foreground; manual
+            // pause/resume only affects what happens after leaving quiet.
+            held=pet.drag=false;
+            if(paused){
+                pet.stopSounds();pet.resetGesture();
+                CancelWaitableTimer(timer);
+                pet.supply.clear();
+            }
+            refreshTrayText();
+            refreshSettings();
+            ccLog(paused?L"paused":L"resumed");
+            return;
+        }
         listen(!paused);
         held=pet.drag=false;
         if(paused){
-            swprintf_s(tray.szTip,L"%s · %s",tr(L"猫猫光标",L"CatCursor"),
-                tr(L"已暂停",L"Paused"));
-            Shell_NotifyIcon(NIM_MODIFY,&tray);
             laser.set(0);pet.cat.hide();pet.yarn.hide();dot.hide();
             pet.stopSounds();pet.resetGesture();
             CancelWaitableTimer(timer);
             pet.supply.clear();
         }else{
             pet.screen=nullptr;dirty=true;
+            resetLoopStats=true;
             applyPointer();
         }
+        refreshTrayText();
         refreshSettings();
         ccLog(paused?L"paused":L"resumed");
     }
@@ -741,6 +858,7 @@ struct App {
             tr(L"帧率上限",L"Frame Rate Limit"));
         add(2,tr(L"动物音效",L"Animal Sounds"),sounds);
         add(7,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"),baked);
+        add(kAutoQuietMenu,tr(L"全屏/游戏自动静默",L"Auto-Quiet in Fullscreen/Games"),autoQuiet);
         add(8,tr(L"开机静默自启",L"Launch Silently at Login"),
             startup::state(startup::command())==startup::State::on);
         if(!elevated){
@@ -752,9 +870,13 @@ struct App {
         add(3,paused?tr(L"恢复猫猫光标",L"Resume CatCursor")
                   :tr(L"暂停并恢复系统指针",L"Pause and Restore System Pointer"));
         add(4,tr(L"退出",L"Exit"));
-        POINT p{};GetCursorPos(&p);SetForegroundWindow(control);
+        POINT p{};GetCursorPos(&p);
+        HWND previous=GetForegroundWindow();
+        SetForegroundWindow(control);
         int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,control,nullptr);
         DestroyMenu(m);PostMessage(control,WM_NULL,0,0);
+        if(id&&previous&&previous!=control&&IsWindow(previous))
+            SetForegroundWindow(previous);
         if(id==1){openSettings();return;}
         if(id==8){startup::toggle(control,startup::command());return;}
         if(id==6){relaunchElevated();return;}
@@ -765,6 +887,11 @@ struct App {
         if(id==55||id==78||id==116){pet.size=id;onBakeTargetChanged();}
         if(id==5){pet.shapes=!pet.shapes;if(pointer==0)applyPointer();}
         if(id==7)setBaked(!baked);
+        if(id==kAutoQuietMenu){
+            autoQuiet=!autoQuiet;
+            if(!autoQuiet&&quiet)leaveQuiet(L"auto-quiet disabled");
+            else if(autoQuiet)updateAutoQuiet(now(),true);
+        }
         if(id>=kRateAuto&&id<=kRate30){
             int mode=id==kRate30?Fps30:id==kRate60?Fps60:FpsAuto;
             if(mode!=rateMode){
@@ -786,6 +913,8 @@ struct App {
     void refreshTrayText(){
         if(paused){
             swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),tr(L"已暂停",L"Paused"));
+        }else if(quiet){
+            swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),tr(L"全屏静默中",L"Full-screen Quiet"));
         }else if(sleeping){
             swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),tr(L"熟睡中",L"Sleeping"));
         }else{
@@ -808,6 +937,7 @@ struct App {
         SetDlgItemTextW(dialog,CtlEconomy,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"));
         SetDlgItemTextW(dialog,CtlStartup,tr(L"开机静默自启",L"Launch Silently at Login"));
         SetDlgItemTextW(dialog,CtlUpdates,tr(L"更新提醒",L"Update Notifications"));
+        SetDlgItemTextW(dialog,CtlAutoQuiet,tr(L"全屏/游戏自动静默",L"Auto-Quiet in Fullscreen/Games"));
         SetDlgItemTextW(dialog,CtlClose,tr(L"关闭",L"Close"));
         SendDlgItemMessageW(dialog,CtlLanguage,CB_RESETCONTENT,0,0);
         for(const wchar_t* item:{L"简体中文",L"English"})
@@ -842,6 +972,7 @@ struct App {
         CheckDlgButton(dialog,CtlEconomy,baked?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlUpdates,updatesEnabled?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlAutoQuiet,autoQuiet?BST_CHECKED:BST_UNCHECKED);
         SetDlgItemTextW(dialog,CtlPause,paused?tr(L"恢复",L"Resume"):tr(L"暂停",L"Pause"));
         SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
         suppress=false;
@@ -916,6 +1047,11 @@ struct App {
                 }else if(control){
                     KillTimer(control,kUpdateTimerId);
                 }
+            }else if(id==CtlAutoQuiet){
+                autoQuiet=IsDlgButtonChecked(dialog,CtlAutoQuiet)==BST_CHECKED;
+                settings(true);
+                if(!autoQuiet&&quiet)leaveQuiet(L"auto-quiet disabled");
+                else if(autoQuiet)updateAutoQuiet(now(),true);
             }else if(id==CtlPause){
                 pause();
             }else if(id==CtlClose){
@@ -1036,7 +1172,7 @@ struct App {
     void onUpdateResult(updates::CheckResult* raw){
         std::unique_ptr<updates::CheckResult> result(raw);
         updateChecking=false;
-        if(!result||!result->ok||!result->newer||benchmark||!updatesEnabled)return;
+        if(!result||!result->ok||!result->newer||benchmark||!updatesEnabled||quiet)return;
         showUpdateDialog(*result);
     }
     // Once per run: if the foreground window belongs to a higher-integrity
@@ -1153,7 +1289,7 @@ struct App {
     }
     std::vector<BYTE> rawbuf;
     void onVolume(bool up){
-        if(paused||benchmark)return;
+        if(paused||quiet||benchmark)return;
         double t=now();
         if(pet.drag)return;
         pet.play(black_meow,1.1,t);
@@ -1161,7 +1297,7 @@ struct App {
         dirty=true;
     }
     void input(HRAWINPUT h){
-        if(paused||benchmark)return;
+        if(paused||quiet||benchmark)return;
         UINT len=0;
         GetRawInputData(h,RID_INPUT,nullptr,&len,sizeof(RAWINPUTHEADER));
         if(len<sizeof(RAWINPUT))len=sizeof(RAWINPUT);
@@ -1212,7 +1348,10 @@ struct App {
                 if(lp==WM_LBUTTONDBLCLK)self->pause();
             }
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
-            if(msg==kRepairMessage && !self->benchmark)self->repairOverlay();
+            if(msg==kRepairMessage && !self->benchmark){
+                self->updateAutoQuiet(now(),true);
+                self->repairOverlay();
+            }
             if(msg==kBakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kUpdateDoneMessage && !self->benchmark)
                 self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
@@ -1280,7 +1419,8 @@ struct App {
         tray.hIcon=LoadIcon(hinst,MAKEINTRESOURCE(101));
         wcscpy_s(tray.szTip,trayName().c_str());
         check(Shell_NotifyIcon(NIM_ADD,&tray)!=FALSE);
-        applyPointer();
+        updateAutoQuiet(now(),true);
+        if(!quiet)applyPointer();
         scheduleUpdates();
     }
     ~App(){
@@ -1303,7 +1443,7 @@ struct App {
     void wakeUp(const wchar_t* why){
         pet.screen=nullptr;dirty=true;
         if(refreshDisplayRate(true))reschedule=true;
-        if(!paused){
+        if(!paused&&!quiet){
             pet.cat.last=-1;pet.yarn.last=-1;dot.last=-1;
             if(pointer==0){
                 laser.setAdaptive(pet.shapes);
@@ -1315,6 +1455,7 @@ struct App {
             keepTopmost();
         }
         ccLog(L"wake (%ls)",why);
+        updateAutoQuiet(now(),true);
     }
     // Topmost is a one-shot style at creation: if Windows or another window
     // manager repositions the overlay after a non-topmost window (or rewrites
@@ -1322,7 +1463,7 @@ struct App {
     // cat sits behind every normal window for good. Re-assert it whenever it
     // goes missing, and re-show a layer that should still be visible.
     void keepTopmost(){
-        if(paused)return;
+        if(paused||quiet)return;
         for(Layer* layer:{&pet.yarn,&pet.cat,&dot}){
             HWND w=layer->hwnd;
             if(!w)continue;
@@ -1353,7 +1494,18 @@ struct App {
             }
             if(quit)break;
             double t=now();
-            if(!paused){
+            updateAutoQuiet(t);
+            if(!paused&&!quiet){
+                if(resetLoopStats){
+                    resetLoopStats=false;
+                    double interval=frameInterval();
+                    last=t-std::max(interval,.001);
+                    deadline=t;
+                    armed=-1;
+                    CancelWaitableTimer(timer);
+                    report=t;frames=0;total=0;shortest=1;worst=0;lastHealth=-10;
+                    sleeping=false;nextProbe=0;
+                }
                 // Window-manager z-order/style can be changed without any
                 // notification we subscribe to; a cheap 2 s fallback covers the
                 // gaps while the foreground hook handles the common case.
@@ -1474,7 +1626,13 @@ struct App {
                     armed=deadline;
                 }
             }else armed=-1;
-            DWORD timeout=sleeping&&!paused?DWORD(std::max(1.,std::ceil((nextProbe-now())*1000))):INFINITE;
+            DWORD timeout=INFINITE;
+            if(quiet){
+                double wait=lastQuietCheck+kQuietPoll-now();
+                timeout=DWORD(std::max(1.,std::ceil(wait*1000)));
+            }else if(sleeping&&!paused){
+                timeout=DWORD(std::max(1.,std::ceil((nextProbe-now())*1000)));
+            }
             DWORD result=MsgWaitForMultipleObjectsEx(2,waits,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if(result==WAIT_OBJECT_0)armed=-1;
             check(result!=WAIT_FAILED && result!=WAIT_OBJECT_0+1);
