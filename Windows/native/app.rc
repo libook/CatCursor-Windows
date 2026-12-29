@@ -61,7 +61,7 @@ IDR_SND_THUMPLOW2 RCDATA "../../Resources/Sounds/thumplow2.wav"
 IDR_SND_WUF1 RCDATA "../../Resources/Sounds/wuf1.wav"
 IDR_SND_WUF2 RCDATA "../../Resources/Sounds/wuf2.wav"
 IDR_SND_WUF3 RCDATA "../../Resources/Sounds/wuf3.wav"
-300 DIALOGEX 0, 0, 240, 246
+300 DIALOGEX 0, 0, 240, 264
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "猫猫光标设置"
@@ -82,7 +82,8 @@ BEGIN
     AUTOCHECKBOX    "动物音效", 1007, 66, 154, 150, 10, WS_TABSTOP
     AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 172, 160, 10, WS_TABSTOP
     AUTOCHECKBOX    "开机静默自启", 1009, 66, 190, 150, 10, WS_TABSTOP
-    PUSHBUTTON      "暂停", 1010, 114, 208, 50, 14
-    DEFPUSHBUTTON   "关闭", 1011, 176, 208, 50, 14
-    LTEXT           "更改即时生效并自动保存", 1012, 12, 230, 216, 10
+    AUTOCHECKBOX    "更新提醒", 1019, 66, 208, 160, 10, WS_TABSTOP
+    PUSHBUTTON      "暂停", 1010, 114, 226, 50, 14
+    DEFPUSHBUTTON   "关闭", 1011, 176, 226, 50, 14
+    LTEXT           "更改即时生效并自动保存", 1012, 12, 248, 216, 10
 END

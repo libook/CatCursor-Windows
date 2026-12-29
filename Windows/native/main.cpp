@@ -29,7 +29,8 @@ constexpr int kSettingsDialog=300;
 enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
     CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint,
-    CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer
+    CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer,
+    CtlUpdates
 };
 static bool gEnglish=false;
 static inline const wchar_t* tr(const wchar_t* chinese,const wchar_t* english){
@@ -314,7 +315,7 @@ struct App {
     bool elevated=false,hinted=false;
     double hintTime=-10;
     DWORD selfIL=0;
-    bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false;
+    bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false,updatesEnabled=true;
     bool updateDialogOpen=false;
     std::atomic<bool> updateChecking{false};
     int opacity=100,pointer=0; // pointer: 0 laser cursor, 1 system pointer, 2 system pointer + red dot
@@ -331,6 +332,7 @@ struct App {
                 <<"opacity="<<opacity<<"\n"
                 <<"pointer="<<pointer<<"\n"
                 <<"baked="<<(baked?1:0)<<"\n"
+                <<"updates="<<(updatesEnabled?1:0)<<"\n"
                 <<"language="<<(english?"en":"zh-Hans")<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
@@ -346,6 +348,7 @@ struct App {
                     else if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
                     else if(option.rfind("opacity=",0)==0)opacity=std::clamp(std::atoi(option.c_str()+8),10,100);
                     else if(option.rfind("pointer=",0)==0)pointer=std::clamp(std::atoi(option.c_str()+8),0,2);
+                    else if(option.rfind("updates=",0)==0)updatesEnabled=std::atoi(option.c_str()+8)!=0;
                     else if(option.rfind("language=",0)==0)english=option.substr(9)=="en";
                 }
             }
@@ -651,6 +654,7 @@ struct App {
         SetDlgItemTextW(dialog,CtlSounds,tr(L"动物音效",L"Animal Sounds"));
         SetDlgItemTextW(dialog,CtlEconomy,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"));
         SetDlgItemTextW(dialog,CtlStartup,tr(L"开机静默自启",L"Launch Silently at Login"));
+        SetDlgItemTextW(dialog,CtlUpdates,tr(L"更新提醒",L"Update Notifications"));
         SetDlgItemTextW(dialog,CtlClose,tr(L"关闭",L"Close"));
         SendDlgItemMessageW(dialog,CtlLanguage,CB_RESETCONTENT,0,0);
         for(const wchar_t* item:{L"简体中文",L"English"})
@@ -678,6 +682,7 @@ struct App {
         CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlEconomy,baked?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlUpdates,updatesEnabled?BST_CHECKED:BST_UNCHECKED);
         SetDlgItemTextW(dialog,CtlPause,paused?tr(L"恢复",L"Resume"):tr(L"暂停",L"Pause"));
         SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
         suppress=false;
@@ -737,6 +742,14 @@ struct App {
             }else if(id==CtlStartup){
                 startup::toggle(dialog,startup::command());
                 refreshSettings();
+            }else if(id==CtlUpdates){
+                updatesEnabled=IsDlgButtonChecked(dialog,CtlUpdates)==BST_CHECKED;
+                settings(true);
+                if(updatesEnabled){
+                    scheduleUpdates();
+                }else if(control){
+                    KillTimer(control,kUpdateTimerId);
+                }
             }else if(id==CtlPause){
                 pause();
             }else if(id==CtlClose){
@@ -803,7 +816,7 @@ struct App {
     // worker only knows the hidden control HWND, so a failing/exiting window
     // can never leave it touching freed App state.
     void checkForUpdates(){
-        if(benchmark||updateChecking.exchange(true))return;
+        if(benchmark||!updatesEnabled||updateChecking.exchange(true))return;
         HWND target=control;
         std::thread([target]{
             std::wstring current=updates::executableVersion();
@@ -813,12 +826,12 @@ struct App {
         }).detach();
     }
     void scheduleUpdates(){
-        if(benchmark)return;
+        if(benchmark||!updatesEnabled)return;
         SetTimer(control,kUpdateTimerId,kUpdateCheckIntervalMs,nullptr);
         checkForUpdates();
     }
     void showUpdateDialog(const updates::CheckResult& result){
-        if(updateDialogOpen)return;
+        if(updateDialogOpen||!updatesEnabled)return;
         updateDialogOpen=true;
         wchar_t content[512]{};
         swprintf_s(content,
@@ -851,13 +864,13 @@ struct App {
             if(answer==IDYES)
                 ShellExecuteW(nullptr,L"open",result.url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
         }
-        if(control)SetTimer(control,kUpdateTimerId,kUpdateCheckIntervalMs,nullptr);
+        if(control&&updatesEnabled)SetTimer(control,kUpdateTimerId,kUpdateCheckIntervalMs,nullptr);
         updateDialogOpen=false;
     }
     void onUpdateResult(updates::CheckResult* raw){
         std::unique_ptr<updates::CheckResult> result(raw);
         updateChecking=false;
-        if(!result||!result->ok||!result->newer||benchmark)return;
+        if(!result||!result->ok||!result->newer||benchmark||!updatesEnabled)return;
         showUpdateDialog(*result);
     }
     // Once per run: if the foreground window belongs to a higher-integrity

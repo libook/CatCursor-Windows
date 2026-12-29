@@ -26,8 +26,8 @@ This is an independent Windows-native edition that contains only Windows code. I
 - **Animal sounds and volume interaction**: parity with the macOS edition — changing the system volume makes the animal peek and make one sound (different sounds for volume up/down), a gentle shake spins with a purr or pant loop, and muting stops the sound. Clicking, scrolling, dragging and fast shakes animate silently. Sounds use embedded WAV data and local XAudio2 playback and can be turned off in the tray menu or Settings.
 - **Three pointer modes**: Laser Cursor (context-shaped I-beam, resize arrows, move arrows, crosshair, forbidden ring, small fish, etc.), System Pointer, and System Pointer + Laser Dot; switchable in Settings.
 - **Chinese and English UI**: the Settings window, tray menu, dropdown options, animal names and hint texts support Simplified Chinese and English. Simplified Chinese is the default; switch instantly from the Language dropdown at the top of Settings and the choice is saved automatically.
-- **Update notification**: on startup and every 24 hours, the app checks this repository's latest published GitHub Release (draft/prerelease versions are ignored). If a version newer than the running exe is available, a dialog offers **Open Release Page** or **Remind Me Later**. Nothing is downloaded automatically and no local data is uploaded.
-- **Native Settings window**: right-click the tray icon and choose **Settings…** to adjust language, animal, size, Pet and Yarn Opacity (10%–100%), pointer mode, adaptive pointer shapes, animal sounds, local baked frames, launch at login and pause/resume. Changes apply instantly and are saved automatically.
+- **Update notification**: enabled by default. On startup and every 24 hours, the app checks this repository's latest published GitHub Release (draft/prerelease versions are ignored). If a version newer than the running exe is available, a dialog offers **Open Release Page** or **Remind Me Later**. Nothing is downloaded automatically and no local data is uploaded. Turn off **Update Notifications** in Settings to stop all update-check requests.
+- **Native Settings window**: right-click the tray icon and choose **Settings…** to adjust language, animal, size, Pet and Yarn Opacity (10%–100%), pointer mode, adaptive pointer shapes, animal sounds, local baked frames, launch at login, update notifications and pause/resume. Changes apply instantly and are saved automatically.
 - **Context-shaped laser pointer**: an I-beam beam for text selection, resize arrows for window borders, move arrows, crosshair for precision selection, forbidden ring for unavailable actions, and a minimalist fish for links (mouth tip at the real click point); arrows, busy and help cursors keep the laser dot.
 - **Gentle and fast shakes**: a gentle left-right shake triggers a purr spin; a fast shake triggers a faster spin, with a cooldown to avoid accidental triggers.
 - **Clears the pointer and title bar**: resting and walking keep roughly one character of clearance from the pointer; the animal and yarn ball avoid title-bar buttons at the top of the screen.
@@ -48,7 +48,7 @@ The executable is not code-signed, so Windows may show a security prompt. You ca
 
 ## Usage
 
-- Right-click the tray icon: open **Settings…**, switch UI language, switch among the 12 animals in the **Animal** submenu, choose small/medium/large size and Pet and Yarn Opacity, toggle **Adaptive Pointer Shapes**, **Animal Sounds**, **Use Local Baked Frames (Low CPU)**, **Launch Silently at Login**, **Restart as Administrator**, pause/resume or exit.
+- Right-click the tray icon: open **Settings…**, switch UI language, switch among the 12 animals in the **Animal** submenu, choose small/medium/large size and Pet and Yarn Opacity, toggle **Adaptive Pointer Shapes**, **Animal Sounds**, **Use Local Baked Frames (Low CPU)**, **Launch Silently at Login**, **Update Notifications**, **Restart as Administrator**, pause/resume or exit.
 - Double-click the tray icon: pause or resume.
 - Left/right/middle click: the animal paws at the pointer (silent).
 - Scroll the wheel or two-finger scroll on a precision touchpad: the animal rolls (silent).
@@ -56,13 +56,13 @@ The executable is not code-signed, so Windows may show a security prompt. You ca
 - Shake the pointer quickly or gently left-right: the animal spins; a gentle shake plays the purr/pant loop, a fast shake is silent.
 - Change the system volume: the animal peeks and makes a sound based on volume direction; muting stops the sound.
 - The app temporarily replaces common system cursors only in **Laser Cursor** mode. A second process with the same name restores the system cursors if the main process exits or crashes. If both processes are force-killed, run `CatCursor.exe --restore` from the app folder or re-apply the pointer scheme in Mouse Properties.
-- Settings are stored in `%LOCALAPPDATA%\CatCursor\preferences.txt`; the first four lines remain compatible with older versions, and appended keys store sounds, opacity, pointer mode, baked mode and language. The diagnostic log at `%LOCALAPPDATA%\CatCursor\catcursor.log` records only lifecycle events such as start, exit, lock/unlock and wake; mouse positions are never logged.
+- Settings are stored in `%LOCALAPPDATA%\CatCursor\preferences.txt`; the first four lines remain compatible with older versions, and appended keys store sounds, opacity, pointer mode, baked mode, update notifications and language. The diagnostic log at `%LOCALAPPDATA%\CatCursor\catcursor.log` records only lifecycle events such as start, exit, lock/unlock and wake; mouse positions are never logged.
 - With **Use Local Baked Frames (Low CPU)** enabled, the app bakes 1,698 frames of the current animal and size in the background (1,634 frames across the cat's 16 motion segments plus 64 frames for the yarn ball in both directions) into `%LOCALAPPDATA%\CatCursor\frame-cache\<exe timestamp>\<coat>_<scale×10000>.bin` and `ball_<scale×10000>.bin`. Until baking finishes, new frames fall back to real-time rendering; once complete, the app switches to local baked frames and releases the vector renderer surface. Switching animal or size bakes the new combination in the background; the same combination is reused on the next launch. At most 8 files and about 160 MB are kept; the oldest non-current files are deleted, and program updates invalidate old caches through the exe timestamp.
 - Switch to **System Pointer** or **System Pointer and Laser Dot** to restore the system pointer immediately.
 
 ## How it works and privacy
 
-The Windows edition uses Win32 layered windows and a C++ Direct2D native vector renderer by default, drawing the animal and yarn ball in real time from the current pose, motion progress and coat without embedded pre-baked bitmaps. With **Use Local Baked Frames (Low CPU)** enabled, it bakes the current animal and size into lossless PNG frames on the local PC and decodes those frames at runtime, greatly reducing CPU usage. Layered windows let pointer events pass through. Apart from checking the latest published GitHub Release on startup and every 24 hours (a public version redirect request to GitHub that contains no mouse events, volume data or preferences), the app runs offline and processes mouse events locally only; it does not save or upload pointer trajectories and does not modify the system pointer scheme (except temporarily replacing common cursors in Laser Cursor mode and restoring them on exit). Apps with custom-drawn cursors or exclusive full-screen apps may show the original pointer.
+The Windows edition uses Win32 layered windows and a C++ Direct2D native vector renderer by default, drawing the animal and yarn ball in real time from the current pose, motion progress and coat without embedded pre-baked bitmaps. With **Use Local Baked Frames (Low CPU)** enabled, it bakes the current animal and size into lossless PNG frames on the local PC and decodes those frames at runtime, greatly reducing CPU usage. Layered windows let pointer events pass through. **Update Notifications** is on by default and can be disabled in Settings; while enabled, the app requests the public GitHub Releases version redirect on startup and every 24 hours (no mouse events, volume data or preferences are sent). When disabled, it makes no update-check requests at all. Apart from that, the app runs offline and processes mouse events locally only; it does not save or upload pointer trajectories and does not modify the system pointer scheme (except temporarily replacing common cursors in Laser Cursor mode and restoring them on exit). Apps with custom-drawn cursors or exclusive full-screen apps may show the original pointer.
 
 Animal sounds are embedded 44.1 kHz mono PCM WAV data played locally through XAudio2. Volume interaction reads only the default output device's volume, mute state and change notifications through Windows Core Audio; it creates no recording stream and never captures, stores or uploads audio, playback content or volume history.
 
@@ -93,6 +93,19 @@ node Windows\native\rig\tools\golden_regress.cjs --quick
 ```
 
 You can also run `CatCursor.exe --benchmark`, `--benchmark-baked` or `--benchmark-idle`; results are written to `benchmark.txt` in the current directory and these modes never modify system pointers. `--benchmark-baked` reads caches produced by local baking; if the cache for the current exe/size does not exist it falls back to real-time rendering, so run the app once and finish local baking before measuring. See [Windows/native/README.md](Windows/native/README.md) for more implementation details.
+
+### GitHub Actions build and release
+
+The repository includes `.github/workflows/release.yml`, which uses a GitHub-hosted `windows-latest` runner:
+
+- Pushing a `v*` tag (for example `v1.6.0`) runs `Windows\build.ps1`, verifies that the tag matches the `ProductVersion` of `CatCursor.exe`, uploads `CatCursor-Windows-x64.zip`, `CatCursor.exe` and `checksums.txt` as artifacts, and creates a GitHub Release with automatically generated notes.
+- Running the `workflow_dispatch` workflow manually builds and uploads the Actions artifact only; it does not create a Release.
+- Before publishing a new version, update `FILEVERSION` in `Windows/native/app.rc` to the new version and commit it, then push a tag:
+
+```powershell
+git tag v1.6.0
+git push origin v1.6.0
+```
 
 ## Repository layout
 
