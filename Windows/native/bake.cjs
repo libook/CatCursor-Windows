@@ -3,18 +3,28 @@
 const {createCanvas} = require('@napi-rs/canvas');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 require('../../Resources/cat.js');
 const {stylePose} = require('./skins.cjs');
 globalThis.CatCalicoCanvas = createCanvas;
 require('../../Resources/calico.js');
 require('../../Resources/golden.js');
+const local = {CatRig, CatClips};
+// Upstream macOS rig (v1.3.0) supplies the golden retriever, which the local
+// cat.js fork does not contain. It runs in its own VM context so both rigs
+// keep their own globals; only the golden coat is baked from it.
+const upstream = {console};
+upstream.globalThis = upstream;
+vm.createContext(upstream);
+vm.runInContext(fs.readFileSync('../../Resources/animals.js', 'utf8'), upstream);
 const yarn = Function(fs.readFileSync('../../Resources/yarn.js','utf8')+';return createYarn()')();
 const out = process.argv[2];
 fs.mkdirSync(out,{recursive:true});
 const table = [], frames = [], header = [];
-const scale=2, origin=300, tau=2*Math.PI;
+const origin=300, tau=2*Math.PI;
 const canvas = createCanvas(600,600), ctx=canvas.getContext('2d');
 const small = createCanvas(1,1);
+let scale=2;
 function capture(draw) {
     ctx.resetTransform();
     ctx.clearRect(0,0,600,600);
@@ -43,32 +53,57 @@ function clip(name,dirs,count,draw) {
     header.push('constexpr Clip '+name+'{'+[frames.length,dirs,count].join(',')+'};');
     for(let d=0;d<dirs;d++)for(let f=0;f<count;f++)draw(tau*d/dirs,f,count);
 }
-// Keep atlas order, preference keys and the tray menu in sync.
-const coats = {black:'黑猫', orange:'橘猫', calico:'三花猫', golden:'金渐层', panda:'熊喵喵', maodie:'耄耋'};
+// Keep atlas order, preference keys and the tray/settings lists in sync.
+// The first six are the Windows cat-family skins; they keep their original
+// preference keys (notably 金渐层 stays "golden"). The last six are the
+// upstream animal rigs, with 金毛犬 under its own "retriever" key.
+const specs = [
+    {key:'black', title:'黑猫', rig:'local', coat:'black', animal:'cat'},
+    {key:'orange', title:'橘猫', rig:'local', coat:'orange', animal:'cat'},
+    {key:'calico', title:'三花猫', rig:'local', coat:'calico', animal:'cat'},
+    {key:'golden', title:'金渐层', rig:'local', coat:'golden', animal:'cat'},
+    {key:'panda', title:'熊喵喵', rig:'local', coat:'panda', animal:'cat'},
+    {key:'maodie', title:'耄耋', rig:'local', coat:'maodie', animal:'cat'},
+    {key:'dog', title:'小狗', rig:'local', coat:'dog', animal:'dog'},
+    {key:'pug', title:'巴哥犬', rig:'local', coat:'pug', animal:'pug'},
+    {key:'dachshund', title:'腊肠犬', rig:'local', coat:'dachshund', animal:'dachshund'},
+    {key:'retriever', title:'金毛', rig:'upstream', coat:'golden', animal:'golden'},
+    {key:'hamster', title:'金丝熊', rig:'local', coat:'hamster', animal:'hamster'},
+    {key:'rabbit', title:'灰兔', rig:'local', coat:'rabbit', animal:'rabbit'},
+];
 header.push('struct Coat {const char* key; const wchar_t* title;};\nconstexpr Coat coats[] = {');
-for(const [key,title] of Object.entries(coats))header.push('    {"'+key+'",L"'+title+'"},');
+for(const s of specs)header.push('    {"'+s.key+'",L"'+s.title+'"},');
 header.push('};');
-for(const coat of Object.keys(coats)) {
-    console.log('Rendering',coat);
-    if(coat==='orange')header.push('constexpr int coatOffset = '+frames.length+';');
-    for(const [key,dirs,count] of [
-        ['walk',16,24],['run',16,20],['idle',16,6],['stretch',16,8],
-        ['pawLeft',8,15],['pawRight',8,15],['pawBoth',8,18],
-        ['sit',1,18],['lieDown',1,40],['sleep',1,36],['wake',1,26],
-        ['roll',1,26],['spinFall',1,74],['purr360',1,56]
-    ]) {
-        const c=CatClips.clips[key];
-        clip(coat+'_'+key,dirs,count,(angle,f,n)=>{
+const CLIPS = [
+    ['walk',16,24],['run',16,20],['idle',16,6],['stretch',16,8],
+    ['pawLeft',8,15],['pawRight',8,15],['pawBoth',8,18],
+    ['sit',1,18],['lieDown',1,40],['sleep',1,36],['wake',1,26],
+    ['roll',1,26],['spinFall',1,74],['purr360',1,56],['meow',1,28]
+];
+for(let ci=0;ci<specs.length;ci++) {
+    const spec=specs[ci];
+    console.log('Rendering',spec.key);
+    if(ci===1)header.push('constexpr int coatOffset = '+frames.length+';');
+    const isUp=spec.rig==='upstream';
+    const rig=isUp?upstream:local;
+    const animalScale=Number(rig.CatRig.ANIMALS[spec.animal]&&rig.CatRig.ANIMALS[spec.animal].scale)||1;
+    scale=2*animalScale;
+    rig.CatRig.coat=spec.coat;
+    rig.CatClips.animal=spec.animal;
+    for(const [key,dirs,count] of CLIPS) {
+        const c=rig.CatClips.clips[key];
+        clip(spec.key+'_'+key,dirs,count,(angle,f,n)=>{
             const yaw=dirs===1? -Math.PI/4 : angle;
             const t=f/(c.loop?n:n-1);
-            const pose=key==='stretch'?CatClips.stretchAt(t,24):c.pose(t,yaw);
+            const pose=key==='stretch'?rig.CatClips.stretchAt(t,24):c.pose(t,yaw);
             pose.root.yaw+=yaw;
             if(key==='sleep')pose.fx.phase=t;
-            stylePose(coat,key,t,pose);
-            capture(g=>CatRig.draw(g,pose,{coat}));
+            if(!isUp)stylePose(spec.coat,key,t,pose);
+            capture(g=>rig.CatRig.draw(g,pose,{coat:spec.coat}));
         });
     }
 }
+scale=2;
 yarn.bounds(-500,1000,-500,500,1,true);
 const b=yarn.b;
 b.x=b.z=0;

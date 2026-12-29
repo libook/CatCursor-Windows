@@ -3,10 +3,14 @@
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <wtsapi32.h>
+#include <commctrl.h>
 #include <chrono>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <fstream>
+#include <memory>
 extern "C"{
 #include <hidsdi.h>
 #include <hidpi.h>
@@ -14,6 +18,15 @@ extern "C"{
 #include "graphics.h"
 #include "laser.h"
 #include "startup.h"
+#include "sounds.h"
+#include "volume.h"
+#include "gesture.h"
+
+constexpr int kSettingsDialog=300;
+enum SettingsControl {
+    CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
+    CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose
+};
 
 constexpr double pi=3.141592653589793, tau=2*pi;
 constexpr double sleepAfter=4.4, sleepCycle=3.6;
@@ -52,21 +65,31 @@ struct Pet {
     RECT area{};
     double dpi=1,x=0,y=0,angle=-pi/4,phase=0,lastMove=0,actionTime=-10;
     double ballX=0,ballY=0,vx=0,vy=0,spin=0,released=-10,wake=-10;
-    double lastTurn=-10;
-    int direction=0,turns=0;
     int size=78;
-int coat=0;
+    int coat=0,opacity=100;
     bool drag=false,shapes=true,flipped=false;
     POINT last{};
     Clip action{};
     double duration=0;
+    audio::Player sound;
+    ShakeDetector shake;
+    bool gestureSeen=false;
+    bool voice=true;
+    double gestureX=0,gestureY=0,gestureT=-10,gestureReady=-10;
+    bool turnSound=false;
 
+    void stopSounds(){sound.stopAll();turnSound=false;}
+    void silenceHappy(){sound.stopHappy();turnSound=false;}
+    void resetGesture(){shake.reset();gestureSeen=false;gestureReady=-10;}
     void play(Clip clip,double seconds,double t){
+        if(turnSound && clip.first!=black_purr360.first){
+            sound.stopHappy();turnSound=false;
+        }
         action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;
     }
     void drop(double t){
         if(!drag)return;
-        drag=false; released=t; lastMove=t;
+        drag=false; released=t; lastMove=t; resetGesture();
     }
     double render(POINT p,double t,double dt){
         auto monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
@@ -87,13 +110,31 @@ int coat=0;
         if(dx||dy){
             if(t-lastMove>4.4)wake=t;
             lastMove=t;
-            if(!drag && std::abs(dx)>6*dpi){
-                int sign=dx>0?1:-1;
-                if(sign!=direction){
-                    turns=t-lastTurn<.19?turns+1:1;
-                    direction=sign;lastTurn=t;
-                    if(turns>=6 && t-actionTime>2){
-                        play(black_spinFall,2.2,t);turns=0;
+            if(drag){
+                shake.reset();gestureSeen=false;
+            }else{
+                double lx=p.x/dpi,ly=p.y/dpi,ms=t*1000;
+                double gap=gestureSeen?std::hypot(lx-gestureX,ly-gestureY):0;
+                double age=ms-gestureT;
+                if(gestureSeen && gap>150 && age>70)shake.reset();
+                gestureX=lx;gestureY=ly;gestureT=ms;gestureSeen=true;
+                if(shake.add(lx,ly,ms)){
+                    auto r=shake.read(ms);
+                    if(r.kind!=ShakeDetector::Kind::None && t>=gestureReady &&
+                       !(action.first==black_spinFall.first && t-actionTime<duration) &&
+                       !(r.kind==ShakeDetector::Kind::Soft &&
+                         action.first==black_purr360.first && t-actionTime<duration)){
+                        gestureReady=t+1.2;
+                        if(r.kind==ShakeDetector::Kind::Hard){
+                            play(black_spinFall,2.2,t);
+                        }else{
+                            play(black_purr360,2.6,t);
+                            if(voice&&sound.available()){
+                                sound.turn(audio::packForCoat(coats[coat].key),2.6);
+                                turnSound=true;
+                            }
+                        }
+                        shake.reset();gestureSeen=false;
                     }
                 }
             }
@@ -126,6 +167,7 @@ int coat=0;
         // hover; resting/travelling frames keep the pointer circle (12 logical
         // px x DPI) and the top strip (44 logical px x DPI) clear of the sprite.
         bool interactive=drag || t-actionTime<duration;
+        if(turnSound && !(t-actionTime<duration && action.first==black_purr360.first))silenceHappy();
         if(interactive) ty=std::clamp(ty,area.top+80*s,area.bottom-12*s);
         else ty=std::min(ty,area.bottom-12*s);
         double radius=12*dpi+0.5,minTop=area.top+44*dpi;
@@ -184,7 +226,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
         }
         if(!interactive && !fb->silhouette.empty())
             placement::place(p.x,p.y,x,y,fb->silhouette,radius,minTop);
-        cat.show(*fb,x,y);
+        cat.show(*fb,x,y,(std::clamp(opacity,10,100)*255+50)/100);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);
@@ -225,8 +267,12 @@ static_assert(ball.first==numCoats*coatOffset);
 struct App {
     Pet pet;
     Laser laser;
+    Layer dot;
+    Sprite dotSprite;
+    VolumeMonitor volume;
     NOTIFYICONDATA tray{};
-    HWND control=nullptr;
+    HWND control=nullptr,dialog=nullptr;
+    HINSTANCE instance=nullptr;
     HANDLE timer=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr;
     static constexpr UINT repairMessage=WM_APP+2;
@@ -239,7 +285,9 @@ struct App {
     bool elevated=false,hinted=false;
     double hintTime=-10;
     DWORD selfIL=0;
-    bool economy=false,idleTest=false,sleeping=false;
+    bool economy=false,sounds=true,idleTest=false,sleeping=false;
+    int opacity=100,pointer=0; // pointer: 0 laser cursor, 1 system pointer, 2 system pointer + red dot
+    bool suppress=false;
     POINT down{};
     double fps=0;
     std::wstring prefs;
@@ -247,7 +295,10 @@ struct App {
         if(save){
             std::ofstream file(prefs.c_str());
             file<<coats[pet.coat].key<<"\n"<<pet.size<<"\n"<<(pet.shapes?1:0)<<"\n"
-                <<(economy?"fps=30":"fps=60")<<"\n";
+                <<(economy?"fps=30":"fps=60")<<"\n"
+                <<"sounds="<<(sounds?1:0)<<"\n"
+                <<"opacity="<<opacity<<"\n"
+                <<"pointer="<<pointer<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -257,8 +308,46 @@ struct App {
                 if(file>>sh)pet.shapes=sh!=0;
                 std::string option;
                 if(file>>option)economy=option=="fps=30";
+                while(file>>option){
+                    if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
+                    else if(option.rfind("opacity=",0)==0)opacity=std::clamp(std::atoi(option.c_str()+8),10,100);
+                    else if(option.rfind("pointer=",0)==0)pointer=std::clamp(std::atoi(option.c_str()+8),0,2);
+                }
             }
         }
+        pet.opacity=opacity;
+        pet.voice=sounds;
+    }
+    void initDotSprite(){
+        int n=GetSystemMetrics(SM_CXCURSOR);
+        std::vector<uint32_t> pixels(size_t(n)*n,0);
+        cursors::rasterize(cursors::DOT,n,pixels.data());
+        BITMAPINFO info{};
+        info.bmiHeader={sizeof(BITMAPINFOHEADER),n,-n,1,32,BI_RGB};
+        void* data=nullptr;
+        dotSprite.image=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&data,nullptr,0);
+        check(dotSprite.image!=nullptr&&data!=nullptr);
+        std::memcpy(data,pixels.data(),pixels.size()*sizeof(uint32_t));
+        dotSprite.width=dotSprite.height=n;
+        dotSprite.id=0;dotSprite.scale=0;dotSprite.x=dotSprite.y=0;
+    }
+    void applyPointer(){
+        if(paused||benchmark){laser.set(0);dot.hide();return;}
+        if(pointer==0){
+            laser.setAdaptive(pet.shapes);
+            laser.set(1);
+            dot.hide();
+        }else{
+            laser.set(0);
+            if(pointer!=2)dot.hide();
+        }
+    }
+    void updateDot(POINT p,bool visible){
+        if(benchmark)return;
+        if(pointer==2&&!paused&&visible&&dotSprite.image){
+            int n=dotSprite.width;
+            dot.show(dotSprite,double(p.x)-n/2.0,double(p.y)-n/2.0,255);
+        }else dot.hide();
     }
     void listen(bool enabled){
         DWORD flags=enabled?RIDEV_INPUTSINK:RIDEV_REMOVE;
@@ -276,12 +365,15 @@ struct App {
         if(paused){
             wcscpy_s(tray.szTip,L"猫猫光标 · 已暂停");
             Shell_NotifyIcon(NIM_MODIFY,&tray);
-            laser.set(0);pet.cat.hide();pet.yarn.hide();
+            laser.set(0);pet.cat.hide();pet.yarn.hide();dot.hide();
+            pet.stopSounds();pet.resetGesture();
             CancelWaitableTimer(timer);
             pet.supply.clear();
         }else{
             pet.screen=nullptr;dirty=true;
+            applyPointer();
         }
+        refreshSettings();
         ccLog(paused?L"paused":L"resumed");
     }
     void menu(){
@@ -289,11 +381,14 @@ struct App {
         auto add=[&](UINT id,const wchar_t* name,bool on=false){
             AppendMenu(m,MF_STRING|(on?MF_CHECKED:0),id,name);
         };
+        add(1,L"设置…");
+        AppendMenu(m,MF_SEPARATOR,0,nullptr);
         for(int i=0;i<numCoats;++i)add(10+i,coats[i].title,pet.coat==i);
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         add(55,L"小",pet.size==55);add(78,L"中",pet.size==78);add(116,L"大",pet.size==116);
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         add(5,L"指针形状随场景变化",pet.shapes);
+        add(2,L"动物音效",sounds);
         add(7,L"低占用模式（30 帧）",economy);
         add(8,L"开机静默自启",startup::state(startup::command())==startup::State::on);
         if(!elevated){
@@ -305,16 +400,121 @@ struct App {
         POINT p{};GetCursorPos(&p);SetForegroundWindow(control);
         int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,control,nullptr);
         DestroyMenu(m);PostMessage(control,WM_NULL,0,0);
+        if(id==1){openSettings();return;}
         if(id==8){startup::toggle(control,startup::command());return;}
+        if(id==6){relaunchElevated();return;}
+        if(id==2){sounds=!sounds;pet.voice=sounds;if(!sounds)pet.stopSounds();}
         if(id==3)pause();
         if(id==4)quit=true;
-        if(id>=10&&id<10+numCoats)pet.coat=id-10;
+        if(id>=10&&id<10+numCoats){pet.coat=id-10;pet.stopSounds();pet.resetGesture();}
         if(id==55||id==78||id==116)pet.size=id;
-        if(id==5){pet.shapes=!pet.shapes;laser.setAdaptive(pet.shapes);}
+        if(id==5){pet.shapes=!pet.shapes;if(pointer==0)applyPointer();}
         if(id==7)economy=!economy;
-        if(id==6)relaunchElevated();
-        if(id)settings(true);
+        if(id){
+            settings(true);
+            dirty=true;
+            refreshSettings();
+        }
+    }
+    void refreshSettings(){
+        if(!dialog)return;
+        suppress=true;
+        SendDlgItemMessageW(dialog,CtlCoat,CB_RESETCONTENT,0,0);
+        for(int i=0;i<numCoats;++i)SendDlgItemMessageW(dialog,CtlCoat,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(coats[i].title));
+        SendDlgItemMessageW(dialog,CtlCoat,CB_SETCURSEL,pet.coat,0);
+        SendDlgItemMessageW(dialog,CtlSize,CB_SETCURSEL,pet.size==55?0:pet.size==116?2:1,0);
+        SendDlgItemMessageW(dialog,CtlOpacity,TBM_SETPOS,TRUE,opacity);
+        wchar_t label[16];swprintf_s(label,L"%d%%",opacity);
+        SetDlgItemTextW(dialog,CtlOpacityLabel,label);
+        SendDlgItemMessageW(dialog,CtlPointer,CB_SETCURSEL,pointer,0);
+        CheckDlgButton(dialog,CtlShapes,pet.shapes?BST_CHECKED:BST_UNCHECKED);
+        EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
+        CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlEconomy,economy?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
+        SetDlgItemTextW(dialog,CtlPause,paused?L"恢复":L"暂停");
+        suppress=false;
+    }
+    void onOpacityScroll(HWND bar){
+        if(!dialog||suppress||bar!=GetDlgItem(dialog,CtlOpacity))return;
+        int v=std::clamp(int(SendDlgItemMessageW(dialog,CtlOpacity,TBM_GETPOS,0,0)),10,100);
+        if(v==opacity)return;
+        opacity=v;pet.opacity=v;
+        wchar_t label[16];swprintf_s(label,L"%d%%",v);
+        SetDlgItemTextW(dialog,CtlOpacityLabel,label);
         dirty=true;
+        settings(true);
+    }
+    void onSettingsCommand(WPARAM wp){
+        int id=LOWORD(wp),code=HIWORD(wp);
+        if(suppress||!dialog)return;
+        if(code==CBN_SELCHANGE&&id==CtlCoat){
+            int i=int(SendDlgItemMessageW(dialog,CtlCoat,CB_GETCURSEL,0,0));
+            if(i>=0&&i<numCoats&&i!=pet.coat){
+                pet.coat=i;pet.stopSounds();pet.resetGesture();
+                dirty=true;settings(true);
+            }
+        }else if(code==CBN_SELCHANGE&&id==CtlSize){
+            static constexpr int sizes[3]={55,78,116};
+            int i=int(SendDlgItemMessageW(dialog,CtlSize,CB_GETCURSEL,0,0));
+            if(i>=0&&i<3&&pet.size!=sizes[i]){pet.size=sizes[i];dirty=true;settings(true);}
+        }else if(code==CBN_SELCHANGE&&id==CtlPointer){
+            int i=int(SendDlgItemMessageW(dialog,CtlPointer,CB_GETCURSEL,0,0));
+            if(i>=0&&i<3&&i!=pointer){
+                pointer=i;applyPointer();
+                EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
+                dirty=true;settings(true);
+            }
+        }else if(code==BN_CLICKED){
+            if(id==CtlShapes){
+                pet.shapes=IsDlgButtonChecked(dialog,CtlShapes)==BST_CHECKED;
+                if(pointer==0)applyPointer();
+                settings(true);
+            }else if(id==CtlSounds){
+                sounds=IsDlgButtonChecked(dialog,CtlSounds)==BST_CHECKED;
+                pet.voice=sounds;
+                if(!sounds)pet.stopSounds();
+                settings(true);
+            }else if(id==CtlEconomy){
+                economy=IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED;
+                settings(true);
+            }else if(id==CtlStartup){
+                startup::toggle(dialog,startup::command());
+                refreshSettings();
+            }else if(id==CtlPause){
+                pause();
+            }else if(id==CtlClose){
+                DestroyWindow(dialog);
+            }
+        }
+    }
+    static INT_PTR CALLBACK settingsProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+        App* self=reinterpret_cast<App*>(GetWindowLongPtrW(w,GWLP_USERDATA));
+        if(msg==WM_INITDIALOG){
+            self=reinterpret_cast<App*>(lp);
+            SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(self));
+            self->dialog=w;
+            self->refreshSettings();
+            return TRUE;
+        }
+        if(!self)return FALSE;
+        try{
+            if(msg==WM_COMMAND){self->onSettingsCommand(wp);return TRUE;}
+            if(msg==WM_HSCROLL){self->onOpacityScroll(reinterpret_cast<HWND>(lp));return TRUE;}
+            if(msg==WM_CLOSE){DestroyWindow(w);return TRUE;}
+            if(msg==WM_DESTROY){if(self->dialog==w)self->dialog=nullptr;return TRUE;}
+        }catch(...){ccLog(L"exception in settings dialog msg=0x%04X",msg);}
+        return FALSE;
+    }
+    void openSettings(){
+        if(dialog){
+            ShowWindow(dialog,SW_SHOWNORMAL);SetForegroundWindow(dialog);refreshSettings();
+            return;
+        }
+        dialog=CreateDialogParamW(instance,MAKEINTRESOURCEW(kSettingsDialog),nullptr,settingsProc,reinterpret_cast<LPARAM>(this));
+        if(!dialog){ccLog(L"settings: CreateDialogParam failed err=%lu",GetLastError());return;}
+        ShowWindow(dialog,SW_SHOWNORMAL);
+        SetForegroundWindow(dialog);
     }
     bool moved() const {
         POINT p{};
@@ -449,6 +649,14 @@ struct App {
         }
     }
     std::vector<BYTE> rawbuf;
+    void onVolume(bool up){
+        if(paused||benchmark)return;
+        double t=now();
+        if(pet.drag)return;
+        pet.play(black_meow,1.1,t);
+        if(sounds)pet.sound.call(audio::packForCoat(coats[pet.coat].key),up,t,volume.audibleNow());
+        dirty=true;
+    }
     void input(HRAWINPUT h){
         if(paused||benchmark)return;
         UINT len=0;
@@ -467,9 +675,12 @@ struct App {
         if(!f)return;
         double t=now();
         if(f&RI_MOUSE_LEFT_BUTTON_DOWN){
-            GetCursorPos(&down);held=true;pet.play(black_pawLeft,.42,t);
+            GetCursorPos(&down);held=true;pet.resetGesture();pet.play(black_pawLeft,.42,t);
         }
-        if(f&RI_MOUSE_LEFT_BUTTON_UP){held=false;pet.drop(t);laser.set(1);}
+        if(f&RI_MOUSE_LEFT_BUTTON_UP){
+            held=false;pet.drop(t);
+            if(pointer==0)laser.set(1);
+        }
         if(f&RI_MOUSE_RIGHT_BUTTON_DOWN)pet.play(black_pawRight,.42,t);
         if(f&RI_MOUSE_MIDDLE_BUTTON_DOWN)pet.play(black_pawBoth,.52,t);
         if(f&(RI_MOUSE_WHEEL|RI_MOUSE_HWHEEL)){
@@ -498,6 +709,9 @@ struct App {
             }
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
             if(msg==self->repairMessage && !self->benchmark)self->repairOverlay();
+            if(msg==kVolumeMessage&&!self->benchmark)self->onVolume(wp!=0);
+            if(msg==kDeviceMessage&&!self->benchmark)self->volume.reattach();
+            if(msg==kMuteMessage&&!self->benchmark)self->pet.silenceHappy();
             if(msg==WM_CLOSE||msg==WM_ENDSESSION){
                 ccLog(msg==WM_CLOSE?L"quit: WM_CLOSE":L"quit: WM_ENDSESSION");
                 self->quit=true;return 0;
@@ -505,21 +719,25 @@ struct App {
         }catch(...){ccLog(L"exception in window proc msg=0x%04X",msg);self->failed=self->quit=true;}
         return DefWindowProc(w,msg,wp,lp);
     }
-    void init(HINSTANCE instance){
+    void init(HINSTANCE hinst){
+        instance=hinst;
         pet.supply.init();
         WNDCLASS cls{};
-        cls.lpfnWndProc=proc;cls.hInstance=instance;cls.lpszClassName=L"CatCursor.Native";
+        cls.lpfnWndProc=proc;cls.hInstance=hinst;cls.lpszClassName=L"CatCursor.Native";
         check(RegisterClass(&cls)!=0);
         auto window=[&](DWORD extra){
             HWND w=CreateWindowEx(WS_EX_TOOLWINDOW|extra,cls.lpszClassName,L"CatCursor",
-                WS_POPUP,0,0,1,1,nullptr,nullptr,instance,nullptr);
+                WS_POPUP,0,0,1,1,nullptr,nullptr,hinst,nullptr);
             check(w!=nullptr);
             SetWindowLongPtr(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(this));
             return w;
         };
         control=window(0);
         DWORD overlay=WS_EX_NOACTIVATE|WS_EX_TRANSPARENT|WS_EX_LAYERED|WS_EX_TOPMOST;
-        pet.yarn.hwnd=window(overlay);pet.cat.hwnd=window(overlay);
+        pet.yarn.hwnd=window(overlay);pet.cat.hwnd=window(overlay);dot.hwnd=window(overlay);
+        initDotSprite();
+        INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_BAR_CLASSES|ICC_STANDARD_CLASSES};
+        InitCommonControlsEx(&icc);
         timer=CreateWaitableTimerEx(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
         if(!timer)timer=CreateWaitableTimer(nullptr,FALSE,nullptr);
         check(timer!=nullptr);
@@ -541,32 +759,42 @@ struct App {
         ccLog(L"start: args=[%ls] elevated=%d",GetCommandLineW(),elevated?1:0);
         if(!WTSRegisterSessionNotification(control,NOTIFY_FOR_THIS_SESSION))
             ccLog(L"WTSRegisterSessionNotification failed err=%lu",GetLastError());
-        laser.setAdaptive(pet.shapes);
+        pet.sound.init();
+        volume.start(control);
         listen(true);
         tray.cbSize=sizeof(tray);tray.hWnd=control;tray.uID=1;
         tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;tray.uCallbackMessage=WM_APP+1;
-        tray.hIcon=LoadIcon(instance,MAKEINTRESOURCE(101));
+        tray.hIcon=LoadIcon(hinst,MAKEINTRESOURCE(101));
         wcscpy_s(tray.szTip,L"猫猫光标");
         check(Shell_NotifyIcon(NIM_ADD,&tray)!=FALSE);
+        applyPointer();
     }
     ~App(){
         ccLog(L"exit: destructor, restoring cursor");
+        pet.stopSounds();
         if(foregroundHook){UnhookWinEvent(foregroundHook);foregroundHook=nullptr;}
         if(activeInstance==this)activeInstance=nullptr;
+        if(dialog){DestroyWindow(dialog);dialog=nullptr;}
         laser.set(0);
         if(tray.hWnd)Shell_NotifyIcon(NIM_DELETE,&tray);
         if(timer)CloseHandle(timer);
-        for(auto w:{pet.cat.hwnd,pet.yarn.hwnd,control})if(w)DestroyWindow(w);
+        for(auto w:{dot.hwnd,pet.cat.hwnd,pet.yarn.hwnd,control})if(w)DestroyWindow(w);
     }
     // After a session unlock or a resume from sleep the desktop may have
     // reloaded the default cursor scheme and a layered window's content may
-    // be gone, so reinstall the laser cursors and force both layers to be
+    // be gone, so reinstall the laser cursors and force all layers to be
     // pushed again (Layer::show does UpdateLayeredWindow + ShowWindow).
     void wakeUp(const wchar_t* why){
         pet.screen=nullptr;dirty=true;
         if(!paused){
-            pet.cat.last=-1;pet.yarn.last=-1;
-            laser.reapply();
+            pet.cat.last=-1;pet.yarn.last=-1;dot.last=-1;
+            if(pointer==0){
+                laser.setAdaptive(pet.shapes);
+                laser.reapply();
+            }else{
+                laser.set(0);
+                if(pointer!=2)dot.hide();
+            }
             keepTopmost();
         }
         ccLog(L"wake (%ls)",why);
@@ -578,7 +806,7 @@ struct App {
     // goes missing, and re-show a layer that should still be visible.
     void keepTopmost(){
         if(paused)return;
-        for(Layer* layer:{&pet.yarn,&pet.cat}){
+        for(Layer* layer:{&pet.yarn,&pet.cat,&dot}){
             HWND w=layer->hwnd;
             if(!w)continue;
             if(!(GetWindowLongPtr(w,GWL_EXSTYLE)&WS_EX_TOPMOST))
@@ -586,13 +814,15 @@ struct App {
             if(layer->last!=-1 && !IsWindowVisible(w))
                 ShowWindow(w,SW_SHOWNOACTIVATE);
         }
-        // Keep the cat above the yarn when both layers are on screen.
+        // Keep the cat above the yarn and the red pointer dot above both.
         if(pet.yarn.last!=-1 && pet.cat.hwnd)
             SetWindowPos(pet.cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING);
+        if(dot.last!=-1 && dot.hwnd)
+            SetWindowPos(dot.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING);
     }
     void repairOverlay(){ keepTopmost(); }
     void run(){
-        double last=-1,deadline=0,armed=-1,report=0,shortest=1,lastHealth=-10;
+        double last=-1,deadline=0,armed=-1,report=0,shortest=1,worst=0,lastHealth=-10;
         int frames=0,total=0;
         double nextProbe=0;
         int sleepFrames=0;
@@ -601,6 +831,7 @@ struct App {
         while(!quit){
             MSG msg;
             for(int i=0;i<64 && PeekMessage(&msg,nullptr,0,0,PM_REMOVE);++i){
+                if(dialog && IsDialogMessageW(dialog,&msg))continue;
                 TranslateMessage(&msg);DispatchMessage(&msg);
             }
             if(quit)break;
@@ -619,7 +850,7 @@ struct App {
                     if(changed)dirty=true;
                 }
                 if(dirty){
-                    if(sleeping){report=t;frames=0;}
+                    if(sleeping){report=t;frames=0;worst=0;}
                     sleeping=false;
                     deadline=last+interval;
                     dirty=false;
@@ -656,9 +887,16 @@ struct App {
                     }
                     double dt=std::clamp(t-last,.001,.1);
                     double period=pet.render(p,t,dt);
-                    if(!benchmark)laser.set(1);
-                    if(!benchmark)hintElevatedWindow(t);
-                    if(total)shortest=std::min(shortest,t-last);
+                    if(!benchmark){
+                        if(pointer==0)laser.set(1);
+                        updateDot(p,!pet.drag);
+                        hintElevatedWindow(t);
+                    }
+                    if(total){
+                        double gap=t-last;
+                        shortest=std::min(shortest,gap);
+                        worst=std::max(worst,gap);
+                    }
                     ++total;++frames;last=t;deadline=t+std::max(interval,period);
                     if(period==0){
                         sleeping=true;
@@ -672,7 +910,8 @@ struct App {
                         }
                     }else if(!benchmark&&t-report>=2){
                         fps=frames/(t-report);frames=0;report=t;
-                        swprintf_s(tray.szTip,elevated?L"猫猫光标（管理员） · %.1f FPS":L"猫猫光标 · %.1f FPS",fps);
+                        swprintf_s(tray.szTip,elevated?L"猫猫光标（管理员） · %.1f FPS · 最长帧间隔 %.0f ms":L"猫猫光标 · %.1f FPS · 最长帧间隔 %.0f ms",fps,worst*1000);
+                        worst=0;
                         Shell_NotifyIcon(NIM_MODIFY,&tray);
                     }
                 }
