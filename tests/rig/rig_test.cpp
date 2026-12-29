@@ -22,7 +22,7 @@
 #include "rig_animals.h"
 #include "yarn_draw.h"
 
-#include "../rig_renderer.h"
+#include "../../src/rig/rig_renderer.h"
 
 using namespace cc;
 using Renderer = RigRenderer;

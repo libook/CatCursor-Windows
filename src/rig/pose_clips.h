@@ -1,5 +1,5 @@
 // Native C++ port of the CatCursor animation pose rig (standard cat / black cat).
-// Mirrors Resources/cat.js: CatPose + CatClips + CatRig's built-in clips.
+// Mirrors Resources/upstream/cat.js: CatPose + CatClips + CatRig's built-in clips.
 // No JavaScript engine is embedded: poses are computed directly in C++.
 #pragma once
 #include <algorithm>
@@ -1039,7 +1039,7 @@ inline const ClipInfo* findClip(const std::string& key) {
     return nullptr;
 }
 
-// CatRig stylePose from Windows/native/skins.cjs (panda / maodie body language).
+// CatRig stylePose from tools/rig/skins.cjs (panda / maodie body language).
 inline void applyStylePose(const char* coat, const std::string& key, double t, Pose& p) {
     if (!coat) return;
     bool panda = std::strcmp(coat, "panda") == 0;
@@ -1082,7 +1082,7 @@ inline void applyStylePose(const char* coat, const std::string& key, double t, P
     }
 }
 
-// ---------------- exact canine clip curves (Resources/cat.js own.dog + Y traits) ----------------
+// ---------------- exact canine clip curves (Resources/upstream/cat.js own.dog + Y traits) ----------------
 inline void dogTailGA(Pose& s, double t, double l, double q) {
     s.tail.side += q * sn(l * t);
     s.tail.curlSide += q * 1.1 * (sn(l * t - 0.16) + sn(0.16));
@@ -1164,7 +1164,7 @@ inline Pose dogWakeSeqPose(double s) {
     static const Seq sq = dogWakeSeq();
     return sq.eval(s);
 }
-// Resources/cat.js own.dog.wake (rV): sleep -> sit up -> idle.
+// Resources/upstream/cat.js own.dog.wake (rV): sleep -> sit up -> idle.
 inline Seq dogWakeUpSeq() {
     Pose ZA = idlePose(0), $q = dogBq(0);
     Pose s = $q;
@@ -1449,7 +1449,7 @@ inline void applyRetrieverStylePose(const std::string& clip, double t, Pose& p) 
     goldenRetrieverTrait(p, clip, t);
 }
 
-// ---- exact hamster own clips (Resources/cat.js own.hamster) ----
+// ---- exact hamster own clips (Resources/upstream/cat.js own.hamster) ----
 inline Pose poseSubArr(const Pose& a, const Pose& b) {
     std::array<double, NP> x{}, y{}, z{};
     poseToArray(a, x.data()); poseToArray(b, y.data());
@@ -1621,7 +1621,7 @@ inline Pose hamsterSpinFallClip(double t, const Pose& base) {
     }
     return d;
 }
-// ---- exact rabbit own clips (Resources/cat.js own.rabbit) ----
+// ---- exact rabbit own clips (Resources/upstream/cat.js own.rabbit) ----
 inline void rabbitXq(Pose& m) {
     m.pelvis.y += 1; m.chest.y += 1; m.head.y += 1; m.head.roll -= 0.06;
 }

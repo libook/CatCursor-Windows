@@ -4,7 +4,7 @@
 //   node golden_regress.cjs [--skin black] [--exe <rig_test.exe>] [--json out.json]
 //                            [--quick] [--max-mae 1.5] [--min-psnr 34]
 //
-// The JS side mirrors bake.cjs (local rig + upstream VM for the retriever).
+// The JS side mirrors export_animals.cjs (local rig + upstream VM for the retriever).
 // Add a new skin adapter in animal_hooks.h and this script can verify it
 // automatically as soon as `rig_test --list-skins` marks it renderable.
 'use strict';
@@ -17,10 +17,10 @@ const cp = require('child_process');
 const args = process.argv.slice(2);
 const arg = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const has = name => args.includes(name);
-const ROOT = path.resolve(__dirname, '../../../..');
-const SRC = path.join(ROOT, 'Resources');
-const NATIVE = path.join(ROOT, 'Windows/native');
-const EXE = path.resolve(arg('--exe', path.join(__dirname, '..', 'tests', 'build', 'rig_test.exe')));
+const ROOT = path.resolve(__dirname, '../..');
+const SRC = path.join(ROOT, 'Resources', 'upstream');
+const TOOLS = path.join(ROOT, 'tools');
+const EXE = path.resolve(arg('--exe', path.join(ROOT, 'tests', 'rig', 'build', 'rig_test.exe')));
 const SKIN_KEY = arg('--skin', 'black');
 const QUICK = has('--quick');
 const JSON_OUT = arg('--json', null);
@@ -28,7 +28,7 @@ const ARTIFACTS = arg('--artifacts', null);
 const MAX_MAE = Number(arg('--max-mae', '1.5'));
 const MIN_PSNR = Number(arg('--min-psnr', '34'));
 const MAX_WORST = Number(arg('--max-worst', '3.0'));
-const canvasPkg = require(path.join(NATIVE, 'node_modules/@napi-rs/canvas'));
+const canvasPkg = require(path.join(TOOLS, 'node_modules/@napi-rs/canvas'));
 const { createCanvas, loadImage } = canvasPkg;
 
 const CLIPS = [
@@ -37,16 +37,16 @@ const CLIPS = [
     ['sit',1,18],['lieDown',1,40],['sleep',1,36],['wake',1,26],
     ['roll',1,26],['spinFall',1,74],['purr360',1,56],['meow',1,28],
 ];
-const skins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'skins.json'), 'utf8'));
+const skins = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'rig', 'skins.json'), 'utf8'));
 const skinDef = skins.find(s => s.key === SKIN_KEY);
 if (!skinDef) { console.error('unknown skin', SKIN_KEY); process.exit(2); }
-if (!fs.existsSync(EXE)) { console.error('missing native exe', EXE, '(build tests/build_test.cmd first)'); process.exit(2); }
+if (!fs.existsSync(EXE)) { console.error('missing native exe', EXE, '(build tests/rig/build_test.cmd first)'); process.exit(2); }
 
-// ---- load JS truth rigs exactly like bake.cjs ----
+// ---- load JS truth rigs exactly like export_animals.cjs ----
 globalThis.window = globalThis;
 globalThis.CatCalicoCanvas = createCanvas;
 require(path.join(SRC, 'cat.js'));
-const { stylePose } = require(path.join(NATIVE, 'skins.cjs'));
+const { stylePose } = require(path.join(__dirname, 'skins.cjs'));
 require(path.join(SRC, 'calico.js'));
 require(path.join(SRC, 'golden.js'));
 const local = { CatRig: globalThis.CatRig, CatClips: globalThis.CatClips };

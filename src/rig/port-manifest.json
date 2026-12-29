@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generator": "Windows/native/rig/tools/export_animals.cjs",
-  "source": "Resources/cat.js + calico.js + golden.js + native/skins.cjs; Resources/animals.js (upstream VM)",
+  "generator": "tools/rig/export_animals.cjs",
+  "source": "Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs; Resources/upstream/animals.js (upstream VM)",
   "arrays": [
     "black",
     "orange",

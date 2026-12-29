@@ -1,5 +1,5 @@
 // Exact C++ port of CatCursor's canine rig module (dog / pug / dachshund).
-// Mirrors Resources/cat.js tA(s,t): ear integration, skull groups and qV paint.
+// Mirrors Resources/upstream/cat.js tA(s,t): ear integration, skull groups and qV paint.
 #pragma once
 #include <algorithm>
 #include <array>

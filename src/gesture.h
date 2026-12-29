@@ -1,5 +1,5 @@
 #pragma once
-// Port of the pointer-shake gesture detector in Resources/cat.js (class Wq):
+// Port of the pointer-shake gesture detector in Resources/upstream/cat.js (class Wq):
 // hand-drawn "strokes" are direction reversals in the pointer path; a chain of
 // 3+ gentle strokes maps to purr360 and 4 fast strokes in one second maps to
 // spinFall. Coordinates are logical pixels and time is milliseconds.

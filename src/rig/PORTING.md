@@ -1,24 +1,24 @@
 # 原生 C++ 动物移植指南
 
-`Windows/native/rig/` 是 Windows 原生实时矢量渲染器的模块目录。目标是把上游
+`src/rig/` 是 Windows 原生实时矢量渲染器的模块目录。目标是把上游
 JS 动物数据里的**数值**自动导出，把每个物种独有的**行为**按钩子家族（hook
 family）只翻译一次，再用黄金帧回归验证视觉一致性。
 
 ## 快速命令
 
 ```powershell
-# 1. 重新导出数据（修改 Resources 里的动物/毛色/钩子后必须运行）
-node Windows\native\rig\tools\export_animals.cjs
+# 1. 重新导出数据（修改 Resources/upstream 里的动物/毛色/钩子后必须运行）
+node tools\rig\export_animals.cjs
 # 检查生成文件是否最新、是否出现未登记的钩子家族（适合 CI）
-node Windows\native\rig\tools\export_animals.cjs --check
+node tools\rig\export_animals.cjs --check
 
-# 2. 构建测试程序（输出 rig\tests\build\rig_test.exe）
-cmd /c Windows\native\rig\tests\build_test.cmd
-Windows\native\rig\tests\build\rig_test.exe --list-skins
+# 2. 构建测试程序（输出 tests\rig\build\rig_test.exe）
+cmd /c tests\rig\build_test.cmd
+tests\rig\build\rig_test.exe --list-skins
 
 # 3. 黄金帧回归：以 JS CatRig 实时渲染为真值，对比 C++ 原生输出
-node Windows\native\rig\tools\golden_regress.cjs --quick
-node Windows\native\rig\tools\golden_regress.cjs --skin black --json dist\golden.json
+node tools\rig\golden_regress.cjs --quick
+node tools\rig\golden_regress.cjs --skin black --json dist\golden.json
 ```
 
 当前 12 款皮肤（`black/orange/calico/golden/panda/maodie/dog/pug/dachshund/retriever/hamster/rabbit`）
@@ -43,23 +43,22 @@ node Windows\native\rig\tools\golden_regress.cjs --skin black --json dist\golden
 ## 数据流
 
 ```
-Resources/cat.js + calico.js + golden.js + native/skins.cjs ─┐
-Resources/animals.js (VM, 上游金毛) ────────────────────────┤
-rig/skins.json (12 款皮肤的 key/title/rig/coat/animal) ─────┤
-                                                            ▼
-                                      tools/export_animals.cjs
+Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs ─┐
+Resources/upstream/animals.js (VM, 上游金毛) ───────────────────────────┤
+src/rig/skins.json (12 款皮肤的 key/title/rig/coat/animal) ─────────────┤
+                                                                        ▼
+                                      tools/rig/export_animals.cjs
                                            │              │
                                            ▼              ▼
-                         rig/animals_gen.h        rig/port-manifest.json
-                         (AnimalSpec + SkinDef)   (钩子指纹/家族/状态清单)
+                         src/rig/animals_gen.h      src/rig/port-manifest.json
+                         (AnimalSpec + SkinDef)     (钩子指纹/家族/状态清单)
                                            │
                                            ▼
                          rig/rig_animals.h + rig/animal_hooks.h
                          (按 family 取适配器、判断 skin 是否可原生渲染)
 ```
 
-- `rig/skins.json` 是皮肤清单的唯一来源；`Windows/native/bake.cjs` 和老烘焙
-  流程也读取它，避免两处硬编码皮肤顺序。
+- `src/rig/skins.json` 是皮肤清单的唯一来源。
 - `animals_gen.h` 里的 `SkinDef` 已经包含 `AnimalSpec` 全部尺寸/骨架/体块/
   毛色字段和 `jsHooks` 掩码（与 `HookBit` 一致），新动物不需要手抄数值。
 - `port-manifest.json` 记录每只动物每个 JS 钩子函数源码的 SHA1 指纹，以及
@@ -68,7 +67,7 @@ rig/skins.json (12 款皮肤的 key/title/rig/coat/animal) ─────┤
 
 ### 钩子家族匹配规则
 
-`tools/known_hooks.json` 把当前已知的 JS 钩子指纹签名映射到 C++ 家族名、
+`tools/rig/known_hooks.json` 把当前已知的 JS 钩子指纹签名映射到 C++ 家族名、
 `cppStatus` 与 `cppSupports`。当上游更新导致某个钩子函数源码变化时：
 
 - 导出器会给出 `unmapped_xxx` / `--check` 失败；
@@ -113,7 +112,7 @@ struct CanineHooks final : AnimalHooks {
 ```
 
 实现后在 `animal_hooks.h` 的 `allFamilySlots()` 里把 `"canine"` 槽位的
-`hooks` 指向单例、`provides` 填实际位掩码；`tools/known_hooks.json` 的
+`hooks` 指向单例、`provides` 填实际位掩码；`tools/rig/known_hooks.json` 的
 `canine` 条目改为 `cppStatus: "implemented"` 并填 `cppSupports`。
 
 ## 当前落地状态（2026-12-29）
@@ -131,7 +130,7 @@ struct CanineHooks final : AnimalHooks {
 | `rabbit` | rabbit | face/ears/skull/lumps/paint/pose | 精确移植（长耳、尾球、门牙/粉鼻贴花、浅色胸腹、动作曲线） |
 
 说明：12 款皮肤现在全部由 `rig_test --list-skins` 标记为 `renderable=1`，并通过
-全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。桌面程序 `Windows/native/main.cpp`
+全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。桌面程序 `src/main.cpp`
 现已默认使用该 C++ 实时矢量渲染器（`graphics.h` 调用 `rig_renderer.h` + `rig_engine.h`），
 发行包不内嵌预烘焙帧；低占用模式按需把帧写入 `%LOCALAPPDATA%\CatCursor\frame-cache` 复用。
 `rig_test` 与 `golden_regress.cjs` 继续用于验证视觉一致性和新动物移植。
@@ -148,6 +147,6 @@ struct CanineHooks final : AnimalHooks {
 - 上游更新 JS 动物数据时，先跑 `export_animals.cjs --check`，再按家族回归，
   不要手工抄写数值。
 - 桌面程序已接入实时渲染；修改渲染器或动物数据后请重跑对应皮肤的 golden
-  回归与 `rig_test`，再运行 `Windows\native\measure.ps1` 确认性能没有明显退化。
-  新增或更新皮肤后还需检查 `Windows/native/clips.h` 的皮肤顺序与 `skins.json`
+  回归与 `rig_test`，再运行 `tools\measure.ps1` 确认性能没有明显退化。
+  新增或更新皮肤后还需检查 `src/clips.h` 的皮肤顺序与 `skins.json`
   一致、`graphics.h` 中的 `styleName` 映射完整。

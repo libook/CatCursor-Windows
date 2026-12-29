@@ -74,7 +74,7 @@ Windows 版默认使用 Win32 分层窗口和 C++ Direct2D 原生矢量渲染器
 需要 Windows 10/11 x64、Visual Studio 2022 或更新版本（安装「使用 C++ 的桌面开发」和 Windows SDK）；不需要 Node.js、npm 或任何第三方包。在项目根目录用 PowerShell 运行：
 
 ```powershell
-.\Windows\build.ps1
+.\tools\build.ps1
 ```
 
 构建脚本会依次：
@@ -82,27 +82,27 @@ Windows 版默认使用 Win32 分层窗口和 C++ Direct2D 原生矢量渲染器
 1. 在 `Windows\native` 用 MSVC 编译 `main.cpp`（内含 C++ 动物模型、动作曲线、毛色钩子和 Direct2D 渲染器），链接资源、Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP、Version API 与 DWM API，生成 `dist\native\CatCursor.exe`（版本资源来自 `Windows\native\app.rc`）。
 2. 打包 `dist\CatCursor-Windows-x64.zip`（含 `CatCursor.exe`、`LICENSE`、`README.md`、`README.en.md`）并输出 SHA-256。
 
-仅修改 C++ 代码时可直接运行 `Windows\native\build.cmd` 重编，无需任何预生成步骤。
+仅修改 C++ 代码时可直接运行 `tools\build.cmd` 重编，无需任何预生成步骤。
 
 验证与性能自测：
 
 ```powershell
-# 黄金帧回归：以仓库内 JS CatRig 渲染为真值检查原生渲染（需 Node.js 与 Windows/native 的 npm 依赖，仅开发验证用）
-node Windows\native\rig\tools\golden_regress.cjs --quick
+# 黄金帧回归：以仓库内 JS CatRig 渲染为真值检查原生渲染（需 Node.js 与 tools 的 npm 依赖，仅开发验证用）
+node tools\rig\golden_regress.cjs --quick
 
 # 依次测试默认实时渲染、本地烘焙读取和静止休眠模式
-.\Windows\native\measure.ps1
+.\tools\measure.ps1
 ```
 
-也可以直接运行 `CatCursor.exe --benchmark`、`--benchmark-baked`、`--benchmark-idle`，结果写入当前目录的 `benchmark.txt`；这些模式不会修改系统指针。`--benchmark-baked` 读取已由本地烘焙模式生成的 cache，若目标尺寸的 cache 尚不存在会退回实时渲染，因此请先运行一次程序并开启本地烘焙模式（或在首次烘焙完成后再测）。更详细的 Windows 原生实现说明见 [Windows/native/README.md](Windows/native/README.md)。
+也可以直接运行 `CatCursor.exe --benchmark`、`--benchmark-baked`、`--benchmark-idle`，结果写入当前目录的 `benchmark.txt`；这些模式不会修改系统指针。`--benchmark-baked` 读取已由本地烘焙模式生成的 cache，若目标尺寸的 cache 尚不存在会退回实时渲染，因此请先运行一次程序并开启本地烘焙模式（或在首次烘焙完成后再测）。更详细的 Windows 原生实现说明见 [docs/windows-native.md](docs/windows-native.md)。
 
 ### GitHub Actions 自动构建与发布
 
 仓库包含 `.github/workflows/release.yml`，使用 GitHub 托管的 `windows-latest` 运行器：
 
-- 推送 `v*` 标签（例如 `v1.6.0`）时，自动调用 `Windows\build.ps1` 构建，校验标签版本与 `CatCursor.exe` 的 `ProductVersion` 一致，上传 `CatCursor-Windows-x64.zip`、`CatCursor.exe`、`checksums.txt` 构建产物，并创建对应的 GitHub Release（附带自动生成的发布说明）。
+- 推送 `v*` 标签（例如 `v1.6.0`）时，自动调用 `tools\build.ps1` 构建，校验标签版本与 `CatCursor.exe` 的 `ProductVersion` 一致，上传 `CatCursor-Windows-x64.zip`、`CatCursor.exe`、`checksums.txt` 构建产物，并创建对应的 GitHub Release（附带自动生成的发布说明）。
 - 也可以在 Actions 页面手动运行 `workflow_dispatch`，只构建并上传 Actions artifact，不创建 Release。
-- 发布新版本前请先把 `Windows/native/app.rc` 中的 `FILEVERSION` 更新为对应版本号并提交，再打标签推送：
+- 发布新版本前请先把 `src/app.rc` 中的 `FILEVERSION` 更新为对应版本号并提交，再打标签推送：
 
 ```powershell
 git tag v1.6.0
@@ -111,15 +111,15 @@ git push origin v1.6.0
 
 ## 目录结构
 
-- `Windows/native/`：Windows 原生版 C++/Win32 源码与资源，包括 `main.cpp`、实时渲染接入 `graphics.h`、动作元数据 `clips.h`、本地烘焙缓存 `frame_cache.h`、PNG 编解码 `frame_png.h` 与更新检查 `updates.h`，以及历史烘焙/检查脚本（已不参与默认构建）。
-- `Windows/native/rig/`：C++ 原生矢量渲染器与 12 款皮肤移植，桌面程序默认直接使用，详见 [PORTING.md](Windows/native/rig/PORTING.md)。
-- `Windows/build.ps1`：完整构建与打包脚本。
-- `Resources/`：上游小猫与小动物骨骼和动作脚本（`cat.js`、`calico.js`、`golden.js`、`yarn.js`、`animals.js` 等，作为移植数据来源与黄金回归真值）以及 36 个动物音效 WAV（`Sounds/`）。
+- `src/`：Windows 原生版 C++/Win32 源码与资源，包括 `main.cpp`、实时渲染接入 `graphics.h`、动作元数据 `clips.h`、本地烘焙缓存 `frame_cache.h`、PNG 编解码 `frame_png.h` 与更新检查 `updates.h`。
+- `src/rig/`：C++ 原生矢量渲染器与 12 款皮肤移植，桌面程序默认直接使用，详见 [PORTING.md](src/rig/PORTING.md)。
+- `tools/`：构建与打包脚本 `build.ps1`、性能测试 `measure.ps1`，以及仅开发使用的 `rig/` 数据导出与黄金回归工具。
+- `tests/rig/`：渲染器测试程序 `rig_test.cpp` 与构建脚本；`tests/preview/calico.html` 是三花猫配色检查页面。
+- `Resources/`：`Sounds/` 为内嵌音效 WAV；`upstream/` 为上游小猫与小动物骨骼和动作脚本（`cat.js`、`calico.js`、`golden.js`、`yarn.js`、`animals.js` 等），作为移植数据来源与黄金回归真值。
 - `Assets/`：应用图标与 12 款皮肤预览图。
-- `tests/calico.html`：三花猫配色检查页面。
 
 ## 许可证
 
 本项目采用 [MIT License](LICENSE)，Copyright (c) 2026 CatCursor contributors。
 
-项目源自 [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor) 的 Windows 实现，并包含来自上游社区 PR #13、#14、#20、#23 的 Windows 相关改动；金毛模型（`Resources/animals.js`）与动物音效素材（`Resources/Sounds/`）来自上游 v1.3.0（含 MIT 许可）。原项目及上述贡献同样以 MIT 许可证授权。Windows 独立版本由本仓库维护，问题反馈请前往本仓库 Issues。
+项目源自 [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor) 的 Windows 实现，并包含来自上游社区 PR #13、#14、#20、#23 的 Windows 相关改动；金毛模型（`Resources/upstream/animals.js`）与动物音效素材（`Resources/Sounds/`）来自上游 v1.3.0（含 MIT 许可）。原项目及上述贡献同样以 MIT 许可证授权。Windows 独立版本由本仓库维护，问题反馈请前往本仓库 Issues。

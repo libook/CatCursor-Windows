@@ -98,7 +98,7 @@ inline void drawBandPath(DrawSink& o, const std::function<StripeSurfel(double)>&
 
 
 
-// Port of the standard coat stripe pass (`nV`) from Resources/cat.js.
+// Port of the standard coat stripe pass (`nV`) from Resources/upstream/cat.js.
 inline void drawStripes(RigEngine& E, DrawSink& o, const Pose& P, bool hi) {
     const AnimalSpec& sp = E.spec;
     const Skeleton& sk = E.sk;

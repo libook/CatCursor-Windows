@@ -1,5 +1,5 @@
 // Native C++ geometry/render-command engine for CatCursor's standard cat rig.
-// Mirrors the generic CatRig pipeline in Resources/cat.js:
+// Mirrors the generic CatRig pipeline in Resources/upstream/cat.js:
 //   pose -> skeleton solve -> ellipsoid SDF field -> iso-contours -> Canvas2D commands.
 // Animal-specific numbers live in AnimalSpec/ColorSpec so future species can be
 // data-driven; the drawing pipeline itself is shared.

@@ -1,4 +1,4 @@
-// Procedural C++ port of Resources/yarn.js's draw routine. The ball is a
+// Procedural C++ port of Resources/upstream/yarn.js's draw routine. The ball is a
 // vector shape evaluated per frame, so the desktop package no longer ships 64
 // baked PNG frames for it.
 #pragma once

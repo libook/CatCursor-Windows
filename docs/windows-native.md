@@ -15,7 +15,7 @@
 
 黑猫、橘猫、三花猫、金渐层、熊喵喵、耄耋、小狗、巴哥犬、腊肠犬、金毛、金丝熊、灰兔。熊喵喵戴着西瓜皮帽，拍爪时会歪头吐舌；耄耋会在拍爪和坐下时眯眼哈气。十二款形象都支持追逐、推球、翻滚、呼噜转圈、睡眠与音量互动；各物种使用独立音效组（猫叫/呼噜，犬吠/喘气，仓鼠吱叫/啃咬，兔子跺脚/咀嚼等）。
 
-![十二款皮肤预览](../../Assets/skins-preview.png)
+![十二款皮肤预览](../Assets/skins-preview.png)
 
 ## 隐私与音量互动
 
@@ -37,14 +37,14 @@ Windows 版使用 C++ 原生矢量实时绘制动物，动作方向为行走、�
 
 先退出正在运行的猫猫光标，在可写目录中执行 CatCursor.exe --benchmark。程序会模拟约 10 秒的移动、拖动和翻滚，结果写入当前目录的 benchmark.txt。此模式不修改系统指针。结果统计原生动画调度间隔，实际显示帧率还受桌面合成及显示器影响。
 
-在项目根目录运行 `.\Windows\native\measure.ps1` 可依次测试默认实时 60 帧、`--benchmark-baked` 和 `--benchmark-idle`。脚本按约 200 毫秒间隔采样，汇总主程序和恢复进程的 CPU、私有提交内存及工作集。测试使用默认中号与黑猫 + 毛线球场景（`--benchmark` 与 `--benchmark-baked` 场景一致，便于对比），不读取用户设置。另可用 `--benchmark-fps30` 测试 30 FPS 上限、`--benchmark-auto` 测试跟随当前显示器刷新率的自动高刷。`--benchmark-30` 仍保留为 `--benchmark-baked` 的兼容别名；两者都读取本地烘焙缓存，若当前 exe 尺寸/DPI 的缓存尚未烘焙，会退回实时渲染而不代表烘焙效果。静止测试要求第 9 到 18 秒期间的 `sleep_frames` 为 0，并检查第 18 秒模拟移动后小猫能恢复跟随。实时渲染首次遇到新帧需要 CPU 光栅化，连续场景会在前几百毫秒预热；本地烘焙在后台一次性生成 1698 帧（约 35 秒，可在设置窗口查看进度），完成后每次启动直接复用。
+在项目根目录运行 `.\tools\measure.ps1` 可依次测试默认实时 60 帧、`--benchmark-baked` 和 `--benchmark-idle`。脚本按约 200 毫秒间隔采样，汇总主程序和恢复进程的 CPU、私有提交内存及工作集。测试使用默认中号与黑猫 + 毛线球场景（`--benchmark` 与 `--benchmark-baked` 场景一致，便于对比），不读取用户设置。另可用 `--benchmark-fps30` 测试 30 FPS 上限、`--benchmark-auto` 测试跟随当前显示器刷新率的自动高刷。`--benchmark-30` 仍保留为 `--benchmark-baked` 的兼容别名；两者都读取本地烘焙缓存，若当前 exe 尺寸/DPI 的缓存尚未烘焙，会退回实时渲染而不代表烘焙效果。静止测试要求第 9 到 18 秒期间的 `sleep_frames` 为 0，并检查第 18 秒模拟移动后小猫能恢复跟随。实时渲染首次遇到新帧需要 CPU 光栅化，连续场景会在前几百毫秒预热；本地烘焙在后台一次性生成 1698 帧（约 35 秒，可在设置窗口查看进度），完成后每次启动直接复用。
 
 ## 从项目源码构建
 
-需要带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022；不需要 Node.js 或 npm。在项目根目录执行 Windows\native\build.cmd，输出为 dist\native\CatCursor.exe。构建直接编译 C++ 源码并链接 Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP、Version API 与 DWM API，不再需要预烘焙动画帧。
+需要带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022；不需要 Node.js 或 npm。在项目根目录执行 `tools\build.cmd`，输出为 `dist\native\CatCursor.exe`。构建直接编译 C++ 源码并链接 Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP、Version API 与 DWM API，不再需要预烘焙动画帧。
 
-Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node rig\tools\export_animals.cjs --check` 检查生成数据是否最新，`node rig\tools\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `Windows/native` 下的 npm 依赖，仅开发验证用）。
+Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node tools\rig\export_animals.cjs --check` 检查生成数据是否最新，`node tools\rig\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `tools` 下的 npm 依赖，仅开发验证用）。
 
 ## C++ 原生矢量渲染器
 
-`Windows/native/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，12 款皮肤已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/golden_regress.cjs`）。桌面程序通过 `graphics.h` 与 `clips.h` 接入该渲染器，共享渲染器实现位于 `rig/rig_renderer.h`，测试与回归工具见 [rig/PORTING.md](rig/PORTING.md)。
+`src/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，12 款皮肤已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/rig/golden_regress.cjs`）。桌面程序通过 `graphics.h` 与 `clips.h` 接入该渲染器，共享渲染器实现位于 `src/rig/rig_renderer.h`，测试与回归工具见 [src/rig/PORTING.md](../src/rig/PORTING.md)。

@@ -74,7 +74,7 @@ Animal sounds are embedded 44.1 kHz mono PCM WAV data played locally through XAu
 Requires Windows 10/11 x64 and Visual Studio 2022 or newer with **Desktop development with C++** and the Windows SDK. Node.js, npm and third-party packages are not required. From the repository root in PowerShell:
 
 ```powershell
-.\Windows\build.ps1
+.\tools\build.ps1
 ```
 
 The build script:
@@ -82,28 +82,28 @@ The build script:
 1. Compiles `main.cpp` in `Windows\native` with MSVC (C++ animal models, motion curves, coat hooks and Direct2D renderer are built in), links the resource file and Common Controls, Direct2D, WIC, XAudio2, MMDevice API, WinHTTP, Version API and DWM API, and produces `dist\native\CatCursor.exe` (version resource from `Windows\native\app.rc`).
 2. Packages `dist\CatCursor-Windows-x64.zip` (containing `CatCursor.exe`, `LICENSE`, `README.md` and `README.en.md`) and prints its SHA-256.
 
-If you only change C++ code, run `Windows\native\build.cmd` directly; no pre-generation step is needed.
+If you only change C++ code, run `tools\build.cmd` directly; no pre-generation step is needed.
 
 Verification and performance checks:
 
 ```powershell
 # Golden-frame regression: compare native rendering with the repo's JS CatRig truth
-# (requires Node.js and the npm dependencies under Windows/native; development only)
-node Windows\native\rig\tools\golden_regress.cjs --quick
+# (requires Node.js and the npm dependencies under tools; development only)
+node tools\rig\golden_regress.cjs --quick
 
 # Measure real-time rendering, local baked playback and idle sleep in turn
-.\Windows\native\measure.ps1
+.\tools\measure.ps1
 ```
 
-You can also run `CatCursor.exe --benchmark`, `--benchmark-baked` or `--benchmark-idle`; results are written to `benchmark.txt` in the current directory and these modes never modify system pointers. `--benchmark-baked` reads caches produced by local baking; if the cache for the current exe/size does not exist it falls back to real-time rendering, so run the app once and finish local baking before measuring. See [Windows/native/README.md](Windows/native/README.md) for more implementation details.
+You can also run `CatCursor.exe --benchmark`, `--benchmark-baked` or `--benchmark-idle`; results are written to `benchmark.txt` in the current directory and these modes never modify system pointers. `--benchmark-baked` reads caches produced by local baking; if the cache for the current exe/size does not exist it falls back to real-time rendering, so run the app once and finish local baking before measuring. See [docs/windows-native.md](docs/windows-native.md) for more implementation details.
 
 ### GitHub Actions build and release
 
 The repository includes `.github/workflows/release.yml`, which uses a GitHub-hosted `windows-latest` runner:
 
-- Pushing a `v*` tag (for example `v1.6.0`) runs `Windows\build.ps1`, verifies that the tag matches the `ProductVersion` of `CatCursor.exe`, uploads `CatCursor-Windows-x64.zip`, `CatCursor.exe` and `checksums.txt` as artifacts, and creates a GitHub Release with automatically generated notes.
+- Pushing a `v*` tag (for example `v1.6.0`) runs `tools\build.ps1`, verifies that the tag matches the `ProductVersion` of `CatCursor.exe`, uploads `CatCursor-Windows-x64.zip`, `CatCursor.exe` and `checksums.txt` as artifacts, and creates a GitHub Release with automatically generated notes.
 - Running the `workflow_dispatch` workflow manually builds and uploads the Actions artifact only; it does not create a Release.
-- Before publishing a new version, update `FILEVERSION` in `Windows/native/app.rc` to the new version and commit it, then push a tag:
+- Before publishing a new version, update `FILEVERSION` in `src/app.rc` to the new version and commit it, then push a tag:
 
 ```powershell
 git tag v1.6.0
@@ -112,15 +112,15 @@ git push origin v1.6.0
 
 ## Repository layout
 
-- `Windows/native/`: native Windows C++/Win32 sources and resources, including `main.cpp`, real-time renderer bridge `graphics.h`, clip metadata `clips.h`, local bake cache `frame_cache.h`, PNG codec `frame_png.h` and update checker `updates.h`, plus historical baking/checking scripts (not used by the default build).
-- `Windows/native/rig/`: C++ native vector renderer and the 12 ported skins, used directly by the desktop app; see [PORTING.md](Windows/native/rig/PORTING.md).
-- `Windows/build.ps1`: full build and packaging script.
-- `Resources/`: upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, etc.) used as porting source and golden-regression truth, plus 36 animal sound WAV files under `Sounds/`.
+- `src/`: native Windows C++/Win32 sources and resources, including `main.cpp`, real-time renderer bridge `graphics.h`, clip metadata `clips.h`, local bake cache `frame_cache.h`, PNG codec `frame_png.h` and update checker `updates.h`.
+- `src/rig/`: C++ native vector renderer and the 12 ported skins, used directly by the desktop app; see [PORTING.md](src/rig/PORTING.md).
+- `tools/`: build and packaging script `build.ps1`, performance test `measure.ps1`, and development-only `rig/` data export and golden-regression tools.
+- `tests/rig/`: renderer test harness `rig_test.cpp` and its build script; `tests/preview/calico.html` is the calico color check page.
+- `Resources/`: `Sounds/` contains the embedded sound WAVs; `upstream/` holds upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, etc.) used as porting source and golden-regression truth.
 - `Assets/`: application icon and the 12-skin preview image.
-- `tests/calico.html`: calico color check page.
 
 ## License
 
 MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 CatCursor contributors.
 
-Based on the Windows implementation of [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor), including Windows-related changes from community PRs #13, #14, #20 and #23. The Golden Retriever model (`Resources/animals.js`) and animal sound assets (`Resources/Sounds/`) come from upstream v1.3.0 under the MIT License. The original project and those contributions are likewise MIT-licensed. This independent Windows repository is maintained separately; please report issues here.
+Based on the Windows implementation of [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor), including Windows-related changes from community PRs #13, #14, #20 and #23. The Golden Retriever model (`Resources/upstream/animals.js`) and animal sound assets (`Resources/Sounds/`) come from upstream v1.3.0 under the MIT License. The original project and those contributions are likewise MIT-licensed. This independent Windows repository is maintained separately; please report issues here.

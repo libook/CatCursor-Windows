@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 if (!$Exe) {
     $Exe = Join-Path $PSScriptRoot 'CatCursor.exe'
     if (!(Test-Path -LiteralPath $Exe)) {
-        $Exe = Join-Path $PSScriptRoot '../../dist/native/CatCursor.exe'
+        $Exe = Join-Path $PSScriptRoot '../dist/native/CatCursor.exe'
     }
 }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path

@@ -1,4 +1,4 @@
-// Exact ports of the small-animal modules (hamster / rabbit) from Resources/cat.js.
+// Exact ports of the small-animal modules (hamster / rabbit) from Resources/upstream/cat.js.
 #pragma once
 #include "rig_engine.h"
 #include "rig_draw.h"

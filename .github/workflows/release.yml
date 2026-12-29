@@ -22,7 +22,7 @@ jobs:
 
       - name: Build release package
         shell: pwsh
-        run: .\Windows\build.ps1
+        run: .\tools\build.ps1
 
       - name: Verify tag matches exe version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -32,7 +32,7 @@ jobs:
           $productVersion = (Get-Item .\dist\native\CatCursor.exe).VersionInfo.ProductVersion.Trim()
           Write-Host "Tag version: $tagVersion; exe ProductVersion: $productVersion"
           if ($productVersion -ne $tagVersion) {
-            throw "Tag $env:GITHUB_REF_NAME does not match exe ProductVersion $productVersion. Update Windows/native/app.rc before tagging."
+            throw "Tag $env:GITHUB_REF_NAME does not match exe ProductVersion $productVersion. Update src/app.rc before tagging."
           }
 
       - name: Generate checksums

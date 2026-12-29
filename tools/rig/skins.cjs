@@ -1,4 +1,4 @@
-// The native baker uses CatRig's existing geometry, shadow and rim passes.
+// The JS truth rigs use CatRig's existing geometry, shadow and rim passes.
 // Projected ellipsoid coefficients come from CatRig's own depthAt calculation.
 const {createCanvas}=require('@napi-rs/canvas');
 const ink='#202127', milk='#fffcf6', ginger='#f2b463', cream='#fff1d8';

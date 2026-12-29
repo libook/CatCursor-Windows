@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8">
 <title>CatCursor coat regression</title>
 <canvas width="180" height="180"></canvas><pre id="result">running</pre>
-<script src="../Resources/cat.js"></script>
+<script src="../../Resources/upstream/cat.js"></script>
 <script>
 const g=document.querySelector("canvas").getContext("2d",{willReadFrequently:true});
 const draw=(coat,key,angle,t)=>{
@@ -14,7 +14,7 @@ const draw=(coat,key,angle,t)=>{
 const baseline = {};
 for(const coat of ["black","orange"]) baseline[coat]=draw(coat,"idle",.3,.2);
 </script>
-<script src="../Resources/calico.js"></script>
+<script src="../../Resources/upstream/calico.js"></script>
 <script>
 try {
     const eq=(a,b)=>a.every((v,i)=>v===b[i]);

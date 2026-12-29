@@ -1,5 +1,5 @@
 // Exact port of the upstream golden retriever canine module
-// (Resources/animals.js: nV/ZV/QV/vq/hV + golden traits). Flat coat only.
+// (Resources/upstream/animals.js: nV/ZV/QV/vq/hV + golden traits). Flat coat only.
 #pragma once
 #include "rig_engine.h"
 #include "rig_draw.h"
