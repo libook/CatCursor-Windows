@@ -21,14 +21,26 @@ extern "C"{
 #include "laser.h"
 #include "startup.h"
 #include "sounds.h"
+#include "updates.h"
 #include "volume.h"
 #include "gesture.h"
 
 constexpr int kSettingsDialog=300;
 enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
-    CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint
+    CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint,
+    CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer
 };
+static bool gEnglish=false;
+static inline const wchar_t* tr(const wchar_t* chinese,const wchar_t* english){
+    return gEnglish?english:chinese;
+}
+static inline const wchar_t* coatTitle(int i){
+    return gEnglish?coats[i].titleEn:coats[i].title;
+}
+constexpr UINT_PTR kUpdateTimerId=2;
+constexpr UINT kUpdateCheckIntervalMs=24u*60u*60u*1000u;
+constexpr UINT kUpdateDoneMessage=WM_APP+4;
 
 constexpr double pi=3.141592653589793, tau=2*pi;
 constexpr double sleepAfter=4.4, sleepCycle=3.6;
@@ -228,7 +240,8 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
         }
         if(!interactive && !fb->silhouette.empty())
             placement::place(p.x,p.y,x,y,fb->silhouette,radius,minTop);
-        cat.show(*fb,x,y,(std::clamp(opacity,10,100)*255+50)/100);
+        int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
+        cat.show(*fb,x,y,catAlpha);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);
@@ -250,6 +263,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             }
             spin=std::fmod(spin+std::hypot(vx,vy)*dt/(tau*17*s),1.);
             int alpha=drag?255:int(255*std::min(1.,(.9-t+released)*2));
+            alpha=(alpha*catAlpha+127)/255;
             const Clip& ballClip=flipped?ballFlip:ball;
             auto bs=supply.sprite(spriteId(0,ballClip,ballClip.at(0,spin)),s/2);
             bool yarnWasHidden=yarn.last==-1;
@@ -300,7 +314,9 @@ struct App {
     bool elevated=false,hinted=false;
     double hintTime=-10;
     DWORD selfIL=0;
-    bool baked=false,sounds=true,idleTest=false,sleeping=false;
+    bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false;
+    bool updateDialogOpen=false;
+    std::atomic<bool> updateChecking{false};
     int opacity=100,pointer=0; // pointer: 0 laser cursor, 1 system pointer, 2 system pointer + red dot
     bool suppress=false;
     POINT down{};
@@ -314,7 +330,8 @@ struct App {
                 <<"sounds="<<(sounds?1:0)<<"\n"
                 <<"opacity="<<opacity<<"\n"
                 <<"pointer="<<pointer<<"\n"
-                <<"baked="<<(baked?1:0)<<"\n";
+                <<"baked="<<(baked?1:0)<<"\n"
+                <<"language="<<(english?"en":"zh-Hans")<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -329,11 +346,13 @@ struct App {
                     else if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
                     else if(option.rfind("opacity=",0)==0)opacity=std::clamp(std::atoi(option.c_str()+8),10,100);
                     else if(option.rfind("pointer=",0)==0)pointer=std::clamp(std::atoi(option.c_str()+8),0,2);
+                    else if(option.rfind("language=",0)==0)english=option.substr(9)=="en";
                 }
             }
         }
         pet.opacity=opacity;
         pet.voice=sounds;
+        gEnglish=english;
     }
     double spriteScale() const { return pet.dpi*pet.size/200.0; }
     static uint64_t targetKey(int coat,double scale) {
@@ -367,10 +386,12 @@ struct App {
     std::wstring bakeHint() const {
         if(bake){
             int total=bake->total,done=bake->done.load();
-            wchar_t buf[48];swprintf_s(buf,L"本地烘焙 %d%%",total>0?done*100/total:0);
+            wchar_t buf[64];
+            swprintf_s(buf,tr(L"本地烘焙 %d%%",L"Local baking %d%%"),
+                total>0?done*100/total:0);
             return buf;
         }
-        return L"更改即时生效并自动保存";
+        return tr(L"更改即时生效并自动保存",L"Changes apply instantly and are saved automatically");
     }
     void removeStaging() {
         std::wstring dir=pet.supply.diskDirectory();
@@ -540,7 +561,8 @@ struct App {
         listen(!paused);
         held=pet.drag=false;
         if(paused){
-            wcscpy_s(tray.szTip,L"猫猫光标 · 已暂停");
+            swprintf_s(tray.szTip,L"%s · %s",tr(L"猫猫光标",L"CatCursor"),
+                tr(L"已暂停",L"Paused"));
             Shell_NotifyIcon(NIM_MODIFY,&tray);
             laser.set(0);pet.cat.hide();pet.yarn.hide();dot.hide();
             pet.stopSounds();pet.resetGesture();
@@ -558,25 +580,31 @@ struct App {
         auto add=[&](UINT id,const wchar_t* name,bool on=false){
             AppendMenu(m,MF_STRING|(on?MF_CHECKED:0),id,name);
         };
-        add(1,L"设置…");
+        add(1,tr(L"设置…",L"Settings…"));
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         HMENU animals=CreatePopupMenu();
         for(int i=0;i<numCoats;++i)
-            AppendMenuW(animals,MF_STRING|(pet.coat==i?MF_CHECKED:0),10+i,coats[i].title);
-        AppendMenuW(m,MF_POPUP,reinterpret_cast<UINT_PTR>(animals),L"动物");
+            AppendMenuW(animals,MF_STRING|(pet.coat==i?MF_CHECKED:0),10+i,coatTitle(i));
+        AppendMenuW(m,MF_POPUP,reinterpret_cast<UINT_PTR>(animals),tr(L"动物",L"Animal"));
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
-        add(55,L"小",pet.size==55);add(78,L"中",pet.size==78);add(116,L"大",pet.size==116);
+        add(55,tr(L"小",L"Small"),pet.size==55);
+        add(78,tr(L"中",L"Medium"),pet.size==78);
+        add(116,tr(L"大",L"Large"),pet.size==116);
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
-        add(5,L"指针形状随场景变化",pet.shapes);
-        add(2,L"动物音效",sounds);
-        add(7,L"使用本地烘焙数据（低 CPU）",baked);
-        add(8,L"开机静默自启",startup::state(startup::command())==startup::State::on);
+        add(5,tr(L"指针形状随场景变化",L"Adaptive Pointer Shapes"),pet.shapes);
+        add(2,tr(L"动物音效",L"Animal Sounds"),sounds);
+        add(7,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"),baked);
+        add(8,tr(L"开机静默自启",L"Launch Silently at Login"),
+            startup::state(startup::command())==startup::State::on);
         if(!elevated){
             AppendMenu(m,MF_SEPARATOR,0,nullptr);
-            add(6,L"以管理员身份重启（可响应管理员窗口）");
+            add(6,tr(L"以管理员身份重启（可响应管理员窗口）",
+                     L"Restart as Administrator (works in elevated windows)"));
         }
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
-        add(3,paused?L"恢复猫猫光标":L"暂停并恢复系统指针");add(4,L"退出");
+        add(3,paused?tr(L"恢复猫猫光标",L"Resume CatCursor")
+                  :tr(L"暂停并恢复系统指针",L"Pause and Restore System Pointer"));
+        add(4,tr(L"退出",L"Exit"));
         POINT p{};GetCursorPos(&p);SetForegroundWindow(control);
         int id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,control,nullptr);
         DestroyMenu(m);PostMessage(control,WM_NULL,0,0);
@@ -596,21 +624,53 @@ struct App {
             refreshSettings();
         }
     }
+    std::wstring trayName() const {
+        return elevated?tr(L"猫猫光标（管理员）",L"CatCursor (Administrator)")
+                       :tr(L"猫猫光标",L"CatCursor");
+    }
+    void refreshTrayText(){
+        if(paused){
+            swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),tr(L"已暂停",L"Paused"));
+        }else if(sleeping){
+            swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),tr(L"熟睡中",L"Sleeping"));
+        }else{
+            swprintf_s(tray.szTip,L"%s",trayName().c_str());
+        }
+        if(tray.hWnd)Shell_NotifyIcon(NIM_MODIFY,&tray);
+    }
     void refreshSettings(){
         if(!dialog)return;
         suppress=true;
+        SetWindowTextW(dialog,tr(L"猫猫光标设置",L"CatCursor Settings"));
+        SetDlgItemTextW(dialog,CtlLblLanguage,tr(L"语言",L"Language"));
+        SetDlgItemTextW(dialog,CtlLblCoat,tr(L"动物",L"Animal"));
+        SetDlgItemTextW(dialog,CtlLblSize,tr(L"大小",L"Size"));
+        SetDlgItemTextW(dialog,CtlLblOpacity,tr(L"动物和毛线球不透明度",L"Pet and Yarn Opacity"));
+        SetDlgItemTextW(dialog,CtlLblPointer,tr(L"指针模式",L"Pointer"));
+        SetDlgItemTextW(dialog,CtlShapes,tr(L"指针形状随场景变化",L"Adaptive Pointer Shapes"));
+        SetDlgItemTextW(dialog,CtlSounds,tr(L"动物音效",L"Animal Sounds"));
+        SetDlgItemTextW(dialog,CtlEconomy,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"));
+        SetDlgItemTextW(dialog,CtlStartup,tr(L"开机静默自启",L"Launch Silently at Login"));
+        SetDlgItemTextW(dialog,CtlClose,tr(L"关闭",L"Close"));
+        SendDlgItemMessageW(dialog,CtlLanguage,CB_RESETCONTENT,0,0);
+        for(const wchar_t* item:{L"简体中文",L"English"})
+            SendDlgItemMessageW(dialog,CtlLanguage,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
+        SendDlgItemMessageW(dialog,CtlLanguage,CB_SETCURSEL,english?1:0,0);
         SendDlgItemMessageW(dialog,CtlCoat,CB_RESETCONTENT,0,0);
-        for(int i=0;i<numCoats;++i)SendDlgItemMessageW(dialog,CtlCoat,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(coats[i].title));
+        for(int i=0;i<numCoats;++i)
+            SendDlgItemMessageW(dialog,CtlCoat,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(coatTitle(i)));
         SendDlgItemMessageW(dialog,CtlCoat,CB_SETCURSEL,pet.coat,0);
         SendDlgItemMessageW(dialog,CtlSize,CB_RESETCONTENT,0,0);
-        for(const wchar_t* item:{L"小",L"中",L"大"})
+        for(const wchar_t* item:{tr(L"小",L"Small"),tr(L"中",L"Medium"),tr(L"大",L"Large")})
             SendDlgItemMessageW(dialog,CtlSize,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
         SendDlgItemMessageW(dialog,CtlSize,CB_SETCURSEL,pet.size==55?0:pet.size==116?2:1,0);
         SendDlgItemMessageW(dialog,CtlOpacity,TBM_SETPOS,TRUE,opacity);
         wchar_t label[16];swprintf_s(label,L"%d%%",opacity);
         SetDlgItemTextW(dialog,CtlOpacityLabel,label);
         SendDlgItemMessageW(dialog,CtlPointer,CB_RESETCONTENT,0,0);
-        for(const wchar_t* item:{L"激光光标",L"系统指针",L"系统指针和红点"})
+        for(const wchar_t* item:{tr(L"激光光标",L"Laser Cursor"),
+                                 tr(L"系统指针",L"System Pointer"),
+                                 tr(L"系统指针和红点",L"System Pointer and Laser Dot")})
             SendDlgItemMessageW(dialog,CtlPointer,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
         SendDlgItemMessageW(dialog,CtlPointer,CB_SETCURSEL,pointer,0);
         CheckDlgButton(dialog,CtlShapes,pet.shapes?BST_CHECKED:BST_UNCHECKED);
@@ -618,7 +678,7 @@ struct App {
         CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlEconomy,baked?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
-        SetDlgItemTextW(dialog,CtlPause,paused?L"恢复":L"暂停");
+        SetDlgItemTextW(dialog,CtlPause,paused?tr(L"恢复",L"Resume"):tr(L"暂停",L"Pause"));
         SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
         suppress=false;
     }
@@ -635,7 +695,16 @@ struct App {
     void onSettingsCommand(WPARAM wp){
         int id=LOWORD(wp),code=HIWORD(wp);
         if(suppress||!dialog)return;
-        if(code==CBN_SELCHANGE&&id==CtlCoat){
+        if(code==CBN_SELCHANGE&&id==CtlLanguage){
+            int i=int(SendDlgItemMessageW(dialog,CtlLanguage,CB_GETCURSEL,0,0));
+            bool en=i==1;
+            if(en!=english){
+                english=en;gEnglish=en;
+                settings(true);
+                refreshSettings();
+                refreshTrayText();
+            }
+        }else if(code==CBN_SELCHANGE&&id==CtlCoat){
             int i=int(SendDlgItemMessageW(dialog,CtlCoat,CB_GETCURSEL,0,0));
             if(i>=0&&i<numCoats&&i!=pet.coat){
                 pet.coat=i;pet.stopSounds();pet.resetGesture();
@@ -730,6 +799,67 @@ struct App {
             quit=true;
         }
     }
+    // Start a background check against the project's GitHub Releases. The
+    // worker only knows the hidden control HWND, so a failing/exiting window
+    // can never leave it touching freed App state.
+    void checkForUpdates(){
+        if(benchmark||updateChecking.exchange(true))return;
+        HWND target=control;
+        std::thread([target]{
+            std::wstring current=updates::executableVersion();
+            auto* result=new updates::CheckResult(updates::fetchLatestRelease(current));
+            if(!PostMessageW(target,kUpdateDoneMessage,0,reinterpret_cast<LPARAM>(result)))
+                delete result;
+        }).detach();
+    }
+    void scheduleUpdates(){
+        if(benchmark)return;
+        SetTimer(control,kUpdateTimerId,kUpdateCheckIntervalMs,nullptr);
+        checkForUpdates();
+    }
+    void showUpdateDialog(const updates::CheckResult& result){
+        if(updateDialogOpen)return;
+        updateDialogOpen=true;
+        wchar_t content[512]{};
+        swprintf_s(content,
+            tr(L"当前版本为 %ls，新版本为 %ls。请前往 GitHub 下载适合 Windows 的压缩包。选择「稍后提醒」将在 24 小时后再次检查。",
+               L"You are using %ls. %ls is available on GitHub. Choose Remind Me Later to check again in 24 hours."),
+            result.current.c_str(),result.tag.c_str());
+        TASKDIALOG_BUTTON buttons[]={
+            {1001,tr(L"打开发布页",L"Open Release Page")},
+            {1002,tr(L"稍后提醒",L"Remind Me Later")}
+        };
+        TASKDIALOGCONFIG config{};
+        config.cbSize=sizeof(config);
+        config.hwndParent=dialog?dialog:control;
+        config.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION;
+        config.pszWindowTitle=tr(L"猫猫光标",L"CatCursor");
+        config.pszMainIcon=TD_INFORMATION_ICON;
+        config.pszMainInstruction=tr(L"猫猫光标有新版本",L"CatCursor Update Available");
+        config.pszContent=content;
+        config.pButtons=buttons;
+        config.cButtons=2;
+        config.nDefaultButton=1001;
+        int clicked=0;
+        HRESULT hr=TaskDialogIndirect(&config,nullptr,nullptr,&clicked);
+        if(SUCCEEDED(hr)&&clicked==1001){
+            ShellExecuteW(nullptr,L"open",result.url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+        }else if(FAILED(hr)){
+            int answer=MessageBoxW(dialog?dialog:control,content,
+                tr(L"猫猫光标有新版本",L"CatCursor Update Available"),
+                MB_YESNO|MB_ICONINFORMATION);
+            if(answer==IDYES)
+                ShellExecuteW(nullptr,L"open",result.url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+        }
+        if(control)SetTimer(control,kUpdateTimerId,kUpdateCheckIntervalMs,nullptr);
+        updateDialogOpen=false;
+    }
+    void onUpdateResult(updates::CheckResult* raw){
+        std::unique_ptr<updates::CheckResult> result(raw);
+        updateChecking=false;
+        if(!result||!result->ok||!result->newer||benchmark)return;
+        showUpdateDialog(*result);
+    }
     // Once per run: if the foreground window belongs to a higher-integrity
     // process, explain why wheel/click animations stopped and offer the fix.
     void hintElevatedWindow(double t){
@@ -746,8 +876,10 @@ struct App {
         hinted=true;
         NOTIFYICONDATA n{};
         n.cbSize=sizeof(n);n.hWnd=control;n.uID=1;n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_INFO;
-        wcscpy_s(n.szInfoTitle,L"猫猫光标");
-        wcscpy_s(n.szInfo,L"当前窗口以管理员身份运行，猫猫收不到滚轮和点击。可右键托盘图标选择“以管理员身份重启”。");
+        wcscpy_s(n.szInfoTitle,tr(L"猫猫光标",L"CatCursor"));
+        wcscpy_s(n.szInfo,tr(
+            L"当前窗口以管理员身份运行，猫猫收不到滚轮和点击。可右键托盘图标选择“以管理员身份重启”。",
+            L"The foreground window is running as administrator, so CatCursor cannot receive wheel or click input. Right-click the tray icon and choose “Restart as Administrator”."));
         Shell_NotifyIcon(NIM_MODIFY,&n);
     }
     // Touchpad scrolling does not always reach us as mouse input: for some
@@ -902,6 +1034,10 @@ struct App {
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
             if(msg==self->repairMessage && !self->benchmark)self->repairOverlay();
             if(msg==self->bakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
+            if(msg==kUpdateDoneMessage && !self->benchmark)
+                self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
+            if(msg==WM_TIMER && wp==kUpdateTimerId && !self->benchmark)
+                self->checkForUpdates();
             if(msg==kVolumeMessage&&!self->benchmark)self->onVolume(wp!=0);
             if(msg==kDeviceMessage&&!self->benchmark)self->volume.reattach();
             if(msg==kMuteMessage&&!self->benchmark)self->pet.stopSounds();
@@ -960,14 +1096,16 @@ struct App {
         tray.cbSize=sizeof(tray);tray.hWnd=control;tray.uID=1;
         tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;tray.uCallbackMessage=WM_APP+1;
         tray.hIcon=LoadIcon(hinst,MAKEINTRESOURCE(101));
-        wcscpy_s(tray.szTip,L"猫猫光标");
+        wcscpy_s(tray.szTip,trayName().c_str());
         check(Shell_NotifyIcon(NIM_ADD,&tray)!=FALSE);
         applyPointer();
+        scheduleUpdates();
     }
     ~App(){
         ccLog(L"exit: destructor, restoring cursor");
         cancelBake();
         pet.stopSounds();
+        if(control)KillTimer(control,kUpdateTimerId);
         if(foregroundHook){UnhookWinEvent(foregroundHook);foregroundHook=nullptr;}
         if(activeInstance==this)activeInstance=nullptr;
         if(dialog){DestroyWindow(dialog);dialog=nullptr;}
@@ -1101,17 +1239,21 @@ struct App {
                         if(armed>=0)CancelWaitableTimer(timer);
                         armed=-1;
                         if(!benchmark){
-                            wcscpy_s(tray.szTip,elevated?L"猫猫光标（管理员） · 熟睡中":L"猫猫光标 · 熟睡中");
+                            swprintf_s(tray.szTip,L"%s · %s",trayName().c_str(),
+                                tr(L"熟睡中",L"Sleeping"));
                             Shell_NotifyIcon(NIM_MODIFY,&tray);
                         }
                     }else if(!benchmark&&t-report>=2){
                         fps=frames/(t-report);frames=0;report=t;
                         if(bake){
                             int bt=bake->total,bd=bake->done.load();
-                            swprintf_s(tray.szTip,L"猫猫光标 · 本地烘焙 %d%% (%d/%d)",
+                            swprintf_s(tray.szTip,L"%s · %s %d%% (%d/%d)",trayName().c_str(),
+                                tr(L"本地烘焙",L"Baking"),
                                 bt>0?bd*100/bt:0,bd,bt);
                         }else{
-                            swprintf_s(tray.szTip,elevated?L"猫猫光标（管理员） · %.1f FPS · 最长帧间隔 %.0f ms":L"猫猫光标 · %.1f FPS · 最长帧间隔 %.0f ms",fps,worst*1000);
+                            swprintf_s(tray.szTip,L"%s · %.1f FPS · %s %.0f ms",
+                                trayName().c_str(),fps,
+                                tr(L"最长帧间隔",L"Longest frame"),worst*1000);
                         }
                         worst=0;
                         Shell_NotifyIcon(NIM_MODIFY,&tray);

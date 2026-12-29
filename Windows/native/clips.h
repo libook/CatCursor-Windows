@@ -7,20 +7,20 @@
 
 constexpr double kFrameTau = 6.28318530717958647692;
 
-struct Coat { const char* key; const wchar_t* title; };
+struct Coat { const char* key; const wchar_t* title; const wchar_t* titleEn; };
 constexpr Coat coats[] = {
-    {"black", L"黑猫"},
-    {"orange", L"橘猫"},
-    {"calico", L"三花猫"},
-    {"golden", L"金渐层"},
-    {"panda", L"熊喵喵"},
-    {"maodie", L"耄耋"},
-    {"dog", L"小狗"},
-    {"pug", L"巴哥犬"},
-    {"dachshund", L"腊肠犬"},
-    {"retriever", L"金毛"},
-    {"hamster", L"金丝熊"},
-    {"rabbit", L"灰兔"},
+    {"black", L"黑猫", L"Black Cat"},
+    {"orange", L"橘猫", L"Orange Cat"},
+    {"calico", L"三花猫", L"Calico Cat"},
+    {"golden", L"金渐层", L"Golden Shaded Cat"},
+    {"panda", L"熊喵喵", L"Panda Cat"},
+    {"maodie", L"耄耋", L"Maodie"},
+    {"dog", L"小狗", L"Brown Dog"},
+    {"pug", L"巴哥犬", L"Pug"},
+    {"dachshund", L"腊肠犬", L"Dachshund"},
+    {"retriever", L"金毛", L"Golden Retriever"},
+    {"hamster", L"金丝熊", L"Golden Hamster"},
+    {"rabbit", L"灰兔", L"Gray Rabbit"},
 };
 constexpr int kNumCoats = sizeof(coats) / sizeof(coats[0]);
 

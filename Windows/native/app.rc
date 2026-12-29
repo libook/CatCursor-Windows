@@ -61,26 +61,28 @@ IDR_SND_THUMPLOW2 RCDATA "../../Resources/Sounds/thumplow2.wav"
 IDR_SND_WUF1 RCDATA "../../Resources/Sounds/wuf1.wav"
 IDR_SND_WUF2 RCDATA "../../Resources/Sounds/wuf2.wav"
 IDR_SND_WUF3 RCDATA "../../Resources/Sounds/wuf3.wav"
-300 DIALOGEX 0, 0, 240, 206
+300 DIALOGEX 0, 0, 240, 246
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "猫猫光标设置"
 FONT 9, "Microsoft YaHei UI"
 BEGIN
-    LTEXT           "动物", -1, 12, 14, 48, 10
-    COMBOBOX        1001, 66, 12, 160, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "大小", -1, 12, 40, 48, 10
-    COMBOBOX        1002, 66, 38, 80, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "动物不透明度", -1, 12, 66, 52, 10
-    CONTROL         "", 1003, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, 66, 62, 120, 16
-    RTEXT           "100%", 1004, 190, 66, 36, 10
-    LTEXT           "指针模式", -1, 12, 90, 48, 10
-    COMBOBOX        1005, 66, 88, 160, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    "指针形状随场景变化", 1006, 66, 112, 150, 10, WS_TABSTOP
-    AUTOCHECKBOX    "动物音效", 1007, 66, 130, 150, 10, WS_TABSTOP
-    AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 148, 160, 10, WS_TABSTOP
-    AUTOCHECKBOX    "开机静默自启", 1009, 66, 166, 150, 10, WS_TABSTOP
-    PUSHBUTTON      "暂停", 1010, 114, 184, 50, 14
-    DEFPUSHBUTTON   "关闭", 1011, 176, 184, 50, 14
-    LTEXT           "更改即时生效并自动保存", 1012, 12, 186, 100, 10
+    LTEXT           "语言", 1014, 12, 14, 48, 10
+    COMBOBOX        1013, 66, 12, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "动物", 1015, 12, 38, 48, 10
+    COMBOBOX        1001, 66, 36, 160, 160, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "大小", 1016, 12, 64, 48, 10
+    COMBOBOX        1002, 66, 62, 80, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "动物和毛线球不透明度", 1017, 12, 90, 78, 10
+    CONTROL         "", 1003, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP, 94, 86, 90, 16
+    RTEXT           "100%", 1004, 190, 90, 36, 10
+    LTEXT           "指针模式", 1018, 12, 114, 48, 10
+    COMBOBOX        1005, 66, 112, 160, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "指针形状随场景变化", 1006, 66, 136, 160, 10, WS_TABSTOP
+    AUTOCHECKBOX    "动物音效", 1007, 66, 154, 150, 10, WS_TABSTOP
+    AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 172, 160, 10, WS_TABSTOP
+    AUTOCHECKBOX    "开机静默自启", 1009, 66, 190, 150, 10, WS_TABSTOP
+    PUSHBUTTON      "暂停", 1010, 114, 208, 50, 14
+    DEFPUSHBUTTON   "关闭", 1011, 176, 208, 50, 14
+    LTEXT           "更改即时生效并自动保存", 1012, 12, 230, 216, 10
 END

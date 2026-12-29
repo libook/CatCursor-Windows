@@ -2,12 +2,13 @@
 
 适用于 Windows 10 / 11 x64。先退出旧版，再解压并运行 CatCursor.exe。无需安装 WebView2、.NET 或 Node.js。程序未签名。
 
-- 右键托盘猫咪打开「设置…」可调整 12 种动物、小/中/大三档尺寸、动物不透明度（10%–100%）、指针模式、形状随场景变化、动物音效、使用本地烘焙数据（低 CPU）、开机静默自启、暂停/恢复与关闭；托盘的「动物」子菜单也可直接切换形象。双击托盘图标暂停或继续，右键选择「退出」关闭。
+- 右键托盘猫咪打开「设置…」可调整界面语言（简体中文 / English）、12 种动物、小/中/大三档尺寸、动物和毛线球不透明度（10%–100%）、指针模式、形状随场景变化、动物音效、使用本地烘焙数据（低 CPU）、开机静默自启、暂停/恢复与关闭；托盘的「动物」子菜单也可直接切换形象。双击托盘图标暂停或继续，右键选择「退出」关闭。设置窗口、菜单、下拉项、动物名和提示文本均支持中英文切换，默认简体中文并自动保存语言偏好。
+- 启动时及之后每 24 小时通过 WinHTTP 查询 `libook/CatCursor-Windows` 的 GitHub Releases 最新正式版（访问 `/releases/latest` 的公开重定向，避免 API 匿名限流，忽略 draft/prerelease）；发现高于当前 exe 版本资源的新版时给出「打开发布页」和「稍后提醒」两个选项，不自动下载、不上传本机数据。检查在后台线程执行，`benchmark` 模式不检查。
 - 指针模式有三种：激光光标（随场景变形的 I 形、双向箭头、十字、禁止圆环、小鱼等）、系统原指针、系统原指针加红点叠加层。激光模式和红点居中对准实际点击位置；拖动时隐藏红点并保留系统实际光标形状，松手后恢复所选模式。
 - 左键/右键/中键点击触发拍爪并按物种播放叫声；滚轮或触摸板双指滚动触发翻滚；拉动左键推毛线球；轻晃触发呼噜转圈，快速晃动触发快速转圈；调节系统音量时小猫会探头叫一声，静音时停止循环音效。动物音效使用内嵌 WAV 与 XAudio2 双路混音，可在托盘菜单或设置窗口关闭。
 - 移动和互动最高 60 FPS。默认由 C++ 原生矢量实时绘制；开启「使用本地烘焙数据（低 CPU）」后会在后台为本机烘焙当前动物与尺寸的帧，烘焙完成后直接读取本地缓存，降低 CPU 占用并保持 60 FPS，重启后保留选择。两档都会在静止约 8 秒后停留在睡姿，释放位图缓存并关闭 Direct2D 表面，下次唤醒按需重建。鼠标输入可唤醒小猫，同时每秒检查一次没有原始输入事件的指针移动。托盘提示显示实时 FPS、最近两秒的最长帧间隔或后台烘焙进度。暂停会停止监听并恢复系统指针。
 - 程序仅在激光光标模式下临时替换常用系统指针。第二个同名进程只等待主进程退出，以便异常时恢复。若两个进程都被强制结束，请在程序所在目录运行 CatCursor.exe --restore，或用 main.cpl 重新应用鼠标指针方案。
-- 与旧版共用 %LOCALAPPDATA%\CatCursor\preferences.txt；旧版的前四行格式仍可读取，新版以 sounds=、opacity=、pointer= 追加保存。如需回退，退出新版即可重新使用旧版。
+- 与旧版共用 %LOCALAPPDATA%\CatCursor\preferences.txt；旧版的前四行格式仍可读取，新版以 sounds=、opacity=、pointer=、baked=、language= 追加保存。如需回退，退出新版即可重新使用旧版。
 
 ## 十二款动物
 
@@ -17,7 +18,7 @@
 
 ## 隐私与音量互动
 
-音量互动通过 Windows 核心音频接口只监听默认输出设备的主音量与静音状态，不创建录音流，不采集、保存或上传声音及音量历史。动物音效资源内嵌于可执行文件，完全离线播放。
+音量互动通过 Windows 核心音频接口只监听默认输出设备的主音量与静音状态，不创建录音流，不采集、保存或上传声音及音量历史。动物音效资源内嵌于可执行文件，完全离线播放。更新检查仅向 GitHub 请求公开的 Release 重定向信息（User-Agent 为 CatCursor），不携带鼠标、音量、偏好等任何本机数据；`benchmark` 模式不发起更新检查。
 
 ## 渲染方式与本地烘焙
 
@@ -39,7 +40,7 @@ Windows 版使用 C++ 原生矢量实时绘制动物，动作方向为行走、�
 
 ## 从项目源码构建
 
-需要带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022；不需要 Node.js 或 npm。在项目根目录执行 Windows\native\build.cmd，输出为 dist\native\CatCursor.exe。构建直接编译 C++ 源码并链接 Common Controls、Direct2D、WIC、XAudio2 与 MMDevice API，不再需要预烘焙动画帧。
+需要带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022；不需要 Node.js 或 npm。在项目根目录执行 Windows\native\build.cmd，输出为 dist\native\CatCursor.exe。构建直接编译 C++ 源码并链接 Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP 与 Version API，不再需要预烘焙动画帧。
 
 Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node rig\tools\export_animals.cjs --check` 检查生成数据是否最新，`node rig\tools\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `Windows/native` 下的 npm 依赖，仅开发验证用）。
 
