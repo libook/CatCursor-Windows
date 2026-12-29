@@ -383,7 +383,10 @@ struct App {
         };
         add(1,L"设置…");
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
-        for(int i=0;i<numCoats;++i)add(10+i,coats[i].title,pet.coat==i);
+        HMENU animals=CreatePopupMenu();
+        for(int i=0;i<numCoats;++i)
+            AppendMenuW(animals,MF_STRING|(pet.coat==i?MF_CHECKED:0),10+i,coats[i].title);
+        AppendMenuW(m,MF_POPUP,reinterpret_cast<UINT_PTR>(animals),L"动物");
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         add(55,L"小",pet.size==55);add(78,L"中",pet.size==78);add(116,L"大",pet.size==116);
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
@@ -422,10 +425,16 @@ struct App {
         SendDlgItemMessageW(dialog,CtlCoat,CB_RESETCONTENT,0,0);
         for(int i=0;i<numCoats;++i)SendDlgItemMessageW(dialog,CtlCoat,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(coats[i].title));
         SendDlgItemMessageW(dialog,CtlCoat,CB_SETCURSEL,pet.coat,0);
+        SendDlgItemMessageW(dialog,CtlSize,CB_RESETCONTENT,0,0);
+        for(const wchar_t* item:{L"小",L"中",L"大"})
+            SendDlgItemMessageW(dialog,CtlSize,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
         SendDlgItemMessageW(dialog,CtlSize,CB_SETCURSEL,pet.size==55?0:pet.size==116?2:1,0);
         SendDlgItemMessageW(dialog,CtlOpacity,TBM_SETPOS,TRUE,opacity);
         wchar_t label[16];swprintf_s(label,L"%d%%",opacity);
         SetDlgItemTextW(dialog,CtlOpacityLabel,label);
+        SendDlgItemMessageW(dialog,CtlPointer,CB_RESETCONTENT,0,0);
+        for(const wchar_t* item:{L"激光光标",L"系统指针",L"系统指针和红点"})
+            SendDlgItemMessageW(dialog,CtlPointer,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
         SendDlgItemMessageW(dialog,CtlPointer,CB_SETCURSEL,pointer,0);
         CheckDlgButton(dialog,CtlShapes,pet.shapes?BST_CHECKED:BST_UNCHECKED);
         EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
