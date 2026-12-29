@@ -34,3 +34,7 @@
 使用带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022，以及 Node.js 和 npm。在项目根目录执行 Windows\native\build.cmd，输出为 dist\native\CatCursor.exe。首次构建需要下载锁定的 Canvas 构建依赖，并会烘焙 12 款皮肤共 19456 帧、执行无损字节去重（相同帧只保存一份），再编译链接 Common Controls、XAudio2 与 MMDevice API。仅修改 C++ 代码时，可运行 Windows\native\build.cmd quick 复用帧数据。
 
 修改皮肤或音效后请完整构建，以便重新生成动画帧、资源与菜单。在 Windows/native 目录运行 `node check-atlas.cjs` 可检查 12 款动物的动作布局及 PNG 解码。
+
+## C++ 原生矢量渲染器（实验模块）
+
+`Windows/native/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，12 款皮肤已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/golden_regress.cjs`）。它目前是独立测试模块，桌面程序仍使用预烘焙帧；构建测试程序和回归验证方式见 [rig/PORTING.md](rig/PORTING.md)。

@@ -89,6 +89,7 @@ cd ..\..
 ## 目录结构
 
 - `Windows/native/`：Windows 原生版 C++/Win32 源码、资源、烘焙与图集优化/检查脚本。
+- `Windows/native/rig/`：C++ 原生矢量渲染器模块，12 款皮肤已全部按 JS 钩子/动作曲线精确移植并通过 full golden 回归（当前供独立测试与后续实时渲染接入，见 [PORTING.md](Windows/native/rig/PORTING.md)）。
 - `Windows/build.ps1`：完整构建与打包脚本。
 - `Resources/`：小猫与小动物骨骼和动作脚本（`cat.js`、`calico.js`、`golden.js`、`yarn.js`，以及上游提供的 `animals.js`）、36 个动物音效 WAV（`Sounds/`），均用于构建时烘焙或嵌入。
 - `Assets/`：应用图标与 12 款皮肤预览图。

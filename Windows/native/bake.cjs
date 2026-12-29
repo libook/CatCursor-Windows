@@ -57,20 +57,7 @@ function clip(name,dirs,count,draw) {
 // The first six are the Windows cat-family skins; they keep their original
 // preference keys (notably 金渐层 stays "golden"). The last six are the
 // upstream animal rigs, with 金毛犬 under its own "retriever" key.
-const specs = [
-    {key:'black', title:'黑猫', rig:'local', coat:'black', animal:'cat'},
-    {key:'orange', title:'橘猫', rig:'local', coat:'orange', animal:'cat'},
-    {key:'calico', title:'三花猫', rig:'local', coat:'calico', animal:'cat'},
-    {key:'golden', title:'金渐层', rig:'local', coat:'golden', animal:'cat'},
-    {key:'panda', title:'熊喵喵', rig:'local', coat:'panda', animal:'cat'},
-    {key:'maodie', title:'耄耋', rig:'local', coat:'maodie', animal:'cat'},
-    {key:'dog', title:'小狗', rig:'local', coat:'dog', animal:'dog'},
-    {key:'pug', title:'巴哥犬', rig:'local', coat:'pug', animal:'pug'},
-    {key:'dachshund', title:'腊肠犬', rig:'local', coat:'dachshund', animal:'dachshund'},
-    {key:'retriever', title:'金毛', rig:'upstream', coat:'golden', animal:'golden'},
-    {key:'hamster', title:'金丝熊', rig:'local', coat:'hamster', animal:'hamster'},
-    {key:'rabbit', title:'灰兔', rig:'local', coat:'rabbit', animal:'rabbit'},
-];
+const specs = require('./rig/skins.json');
 header.push('struct Coat {const char* key; const wchar_t* title;};\nconstexpr Coat coats[] = {');
 for(const s of specs)header.push('    {"'+s.key+'",L"'+s.title+'"},');
 header.push('};');
