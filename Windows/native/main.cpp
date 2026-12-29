@@ -23,6 +23,7 @@ extern "C"{
 #include "sounds.h"
 #include "updates.h"
 #include "volume.h"
+#include "messages.h"
 #include "gesture.h"
 
 constexpr int kSettingsDialog=300;
@@ -30,8 +31,10 @@ enum SettingsControl {
     CtlCoat=1001, CtlSize, CtlOpacity, CtlOpacityLabel, CtlPointer,
     CtlShapes, CtlSounds, CtlEconomy, CtlStartup, CtlPause, CtlClose, CtlHint,
     CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer,
-    CtlUpdates
+    CtlUpdates, CtlRate, CtlLblRate
 };
+enum FpsMode { FpsAuto=0, Fps60=1, Fps30=2 };
+constexpr UINT kRateAuto=140,kRate60=141,kRate30=142;
 static bool gEnglish=false;
 static inline const wchar_t* tr(const wchar_t* chinese,const wchar_t* english){
     return gEnglish?english:chinese;
@@ -41,10 +44,14 @@ static inline const wchar_t* coatTitle(int i){
 }
 constexpr UINT_PTR kUpdateTimerId=2;
 constexpr UINT kUpdateCheckIntervalMs=24u*60u*60u*1000u;
-constexpr UINT kUpdateDoneMessage=WM_APP+4;
 
 constexpr double pi=3.141592653589793, tau=2*pi;
 constexpr double sleepAfter=4.4, sleepCycle=3.6;
+// Matches the original JS controller's slow wake: a slight pointer move after
+// sleep plays the full 2.8 s wake clip (which includes the stretch), while a
+// large or fast move cuts straight to the 35% rise pose (fastWake).
+constexpr double wakePx=5, runWakePx=26, runWakeSpeed=260;
+constexpr double fastWake=.26, wakeRise=.35, wakeDuration=2.8;
 double now(){
     using namespace std::chrono;
     static auto start=steady_clock::now();
@@ -80,6 +87,11 @@ struct Pet {
     RECT area{};
     double dpi=1,x=0,y=0,angle=-pi/4,phase=0,lastMove=0,actionTime=-10;
     double ballX=0,ballY=0,vx=0,vy=0,spin=0,released=-10,wake=-10;
+    bool wakeFull=false,restAnchored=false;
+    double restX=0,restY=0;
+    struct PointerSample{double x,y,t;};
+    PointerSample pointerHistory[8]{};
+    int pointerSamples=0;
     int size=78;
     int coat=0,opacity=100;
     bool drag=false,shapes=true,flipped=false;
@@ -91,6 +103,7 @@ struct Pet {
     bool gestureSeen=false;
     bool voice=true;
     double gestureX=0,gestureY=0,gestureT=-10,gestureReady=-10;
+    double capHz=60;
     bool turnSound=false;
 
     void stopSounds(){sound.stopAll();turnSound=false;}
@@ -100,11 +113,45 @@ struct Pet {
         if(turnSound && clip.kind!=black_purr360.kind){
             sound.stopHappy();turnSound=false;
         }
-        action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;
+        action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;wakeFull=false;restAnchored=false;
     }
     void drop(double t){
         if(!drag)return;
         drag=false; released=t; lastMove=t; resetGesture();
+    }
+    void recordPointer(double x,double y,double t){
+        if(pointerSamples==8){
+            for(int i=1;i<8;i++)pointerHistory[i-1]=pointerHistory[i];
+            --pointerSamples;
+        }
+        pointerHistory[pointerSamples++]={x,y,t};
+    }
+    double pointerSpeed(double x,double y,double t)const{
+        if(pointerSamples<2)return 0;
+        int newest=pointerSamples-2;
+        int oldest=newest;
+        while(oldest>0 && t-pointerHistory[oldest-1].t<=.15)--oldest;
+        int idx=oldest;
+        for(int i=newest;i>=oldest;--i){
+            if(t-pointerHistory[i].t>=.05){idx=i;break;}
+        }
+        const PointerSample& ref=pointerHistory[idx];
+        double elapsed=t-ref.t;
+        if(elapsed<.005 || elapsed>.15)return 0;
+        return std::hypot(x-ref.x,y-ref.y)/elapsed;
+    }
+    bool wakeActive(double t)const{
+        if(wake<0)return false;
+        double p=wakeProgress(t);
+        return wakeFull?p<1:p<wakeRise;
+    }
+    double wakeProgress(double t)const{
+        if(wake<0)return 0;
+        return wakeFull?(t-wake)/wakeDuration:(t-wake)/fastWake*wakeRise;
+    }
+    void finishWake(double t,double lx,double ly){
+        wake=-10;wakeFull=false;lastMove=t;
+        restX=lx;restY=ly;restAnchored=true;
     }
     double render(POINT p,double t,double dt){
         auto monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
@@ -120,36 +167,70 @@ struct Pet {
         if(changed){
             x=p.x+36*s;y=p.y-10*s;last=p;lastMove=t;
             released=-10;vx=vy=0;
+            wake=-10;wakeFull=false;restAnchored=false;pointerSamples=0;
         }
+        double lx=p.x/dpi,ly=p.y/dpi;
+        if(wake>=0 && !wakeActive(t))finishWake(t,lx,ly);
+        if(!restAnchored){restX=lx;restY=ly;restAnchored=true;}
+        bool ignoredAsleepMove=false;
         double dx=p.x-last.x,dy=p.y-last.y;
         if(dx||dy){
-            if(t-lastMove>4.4)wake=t;
-            lastMove=t;
-            if(drag){
-                shake.reset();gestureSeen=false;
+            recordPointer(lx,ly,t);
+            double quietBefore=t-lastMove;
+            double disp=std::hypot(lx-restX,ly-restY);
+            double pointerVelocity=pointerSpeed(lx,ly,t);
+            bool gestures=false;
+            if(wakeActive(t)){
+                lastMove=t;
+                if(wakeFull){
+                    double p=wakeProgress(t);
+                    if(disp>runWakePx || (pointerVelocity>runWakeSpeed && disp>wakePx+8)){
+                        wake=t-(p/wakeRise)*fastWake;
+                        wakeFull=false;
+                    }
+                }
+                gestures=true;
+            }else if(!drag && quietBefore>=sleepAfter && disp<=wakePx){
+                // Ignore tiny jitter while asleep (original JS wakePx = 5).
+                ignoredAsleepMove=true;
             }else{
-                double lx=p.x/dpi,ly=p.y/dpi,ms=t*1000;
-                double gap=gestureSeen?std::hypot(lx-gestureX,ly-gestureY):0;
-                double age=ms-gestureT;
-                if(gestureSeen && gap>150 && age>70)shake.reset();
-                gestureX=lx;gestureY=ly;gestureT=ms;gestureSeen=true;
-                if(shake.add(lx,ly,ms)){
-                    auto r=shake.read(ms);
-                    if(r.kind!=ShakeDetector::Kind::None && t>=gestureReady &&
-                       !(action.kind==black_spinFall.kind && t-actionTime<duration) &&
-                       !(r.kind==ShakeDetector::Kind::Soft &&
-                         action.kind==black_purr360.kind && t-actionTime<duration)){
-                        gestureReady=t+1.2;
-                        if(r.kind==ShakeDetector::Kind::Hard){
-                            play(black_spinFall,2.2,t);
-                        }else{
-                            play(black_purr360,2.6,t);
-                            if(voice&&sound.available()){
-                                sound.turn(audio::packForCoat(coats[coat].key),2.6);
-                                turnSound=true;
+                if(!drag && quietBefore>=sleepAfter){
+                    bool fast=disp>runWakePx || pointerVelocity>runWakeSpeed;
+                    wake=t;wakeFull=!fast;
+                    lastMove=t;
+                }else{
+                    lastMove=t;
+                    restX=lx;restY=ly;restAnchored=true;
+                }
+                gestures=true;
+            }
+            if(gestures){
+                if(drag){
+                    shake.reset();gestureSeen=false;
+                }else{
+                    double ms=t*1000;
+                    double gap=gestureSeen?std::hypot(lx-gestureX,ly-gestureY):0;
+                    double age=ms-gestureT;
+                    if(gestureSeen && gap>150 && age>70)shake.reset();
+                    gestureX=lx;gestureY=ly;gestureT=ms;gestureSeen=true;
+                    if(shake.add(lx,ly,ms)){
+                        auto r=shake.read(ms);
+                        if(r.kind!=ShakeDetector::Kind::None && t>=gestureReady &&
+                           !(action.kind==black_spinFall.kind && t-actionTime<duration) &&
+                           !(r.kind==ShakeDetector::Kind::Soft &&
+                             action.kind==black_purr360.kind && t-actionTime<duration)){
+                            gestureReady=t+1.2;
+                            if(r.kind==ShakeDetector::Kind::Hard){
+                                play(black_spinFall,2.2,t);
+                            }else{
+                                play(black_purr360,2.6,t);
+                                if(voice&&sound.available()){
+                                    sound.turn(audio::packForCoat(coats[coat].key),2.6);
+                                    turnSound=true;
+                                }
                             }
+                            shake.reset();gestureSeen=false;
                         }
-                        shake.reset();gestureSeen=false;
                     }
                 }
             }
@@ -188,7 +269,7 @@ struct Pet {
         double radius=12*dpi+0.5,minTop=area.top+44*dpi;
         double ntx=tx,nty=ty;
         Clip clip=black_idle;
-double progress=std::fmod(t/4,1.),hz=60,speed=0;
+double progress=std::fmod(t/4,1.),hz=capHz,speed=0;
         int id=-1;
         bool movingClip=false,anchored=false;
         double nextPhase=phase;
@@ -201,13 +282,13 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
                 }
             }
             speed=std::hypot(ntx-x,nty-y)/s;
-            clip=black_idle;progress=std::fmod(t/4,1.);hz=60;movingClip=false;
+            clip=black_idle;progress=std::fmod(t/4,1.);hz=capHz;movingClip=false;
             if(drag){
                 clip=black_stretch;progress=std::fmod(t/2.8,1.);
             }else if(t-actionTime<duration){
                 clip=action;progress=(t-actionTime)/duration;
-            }else if(t-wake<.32 && speed<45){
-                clip=black_wake;progress=(t-wake)/.32;
+            }else if(wakeActive(t)){
+                clip=black_wake;progress=wakeProgress(t);hz=capHz;
             }else if(quiet>=sleepAfter){
                 // Finish one breathing cycle, then hold the first sleeping pose.
                 clip=black_sleep;
@@ -235,7 +316,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
         }
         double follow=1-std::exp(-dt*(drag?28:15));
         if(changed){x=ntx;y=nty;}
-        else{
+        else if(!ignoredAsleepMove){
             x+=(ntx-x)*follow;y+=(nty-y)*follow;
             if(speed<.3){x=ntx;y=nty;}
         }
@@ -272,7 +353,7 @@ double progress=std::fmod(t/4,1.),hz=60,speed=0;
             // Both layers are topmost; raise the cat above the yarn once when
             // the ball appears instead of reordering every frame.
             if(yarnWasHidden) SetWindowPos(cat.hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
-            hz=60;
+            hz=capHz;
         }else yarn.hide();
         return hz?1/hz:0;
     }
@@ -292,8 +373,6 @@ struct App {
     HINSTANCE instance=nullptr;
     HANDLE timer=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr;
-    static constexpr UINT repairMessage=WM_APP+2;
-    static constexpr UINT bakeDoneMessage=WM_APP+3;
     struct BakeJob {
         std::thread thread;
         std::atomic<bool> cancel{false};
@@ -308,7 +387,7 @@ struct App {
     uint64_t bakeGeneration=0,bakeReadyKey=0,bakeFailedKey=0;
     static inline App* activeInstance=nullptr;
     static void CALLBACK onForegroundChanged(HWINEVENTHOOK,DWORD,HWND,LONG,LONG,DWORD,DWORD){
-        if(activeInstance && activeInstance->control) PostMessageW(activeInstance->control,repairMessage,0,0);
+        if(activeInstance && activeInstance->control) PostMessageW(activeInstance->control,kRepairMessage,0,0);
     }
     UINT taskbar=RegisterWindowMessage(L"TaskbarCreated");
     bool paused=false,held=false,dirty=true,quit=false,benchmark=false,failed=false;
@@ -322,7 +401,54 @@ struct App {
     bool suppress=false;
     POINT down{};
     double fps=0;
+    int rateMode=FpsAuto;
+    int displayHz=60;
+    bool timerHighRes=false;
+    bool reschedule=false;
+    HMONITOR rateMonitor=nullptr;
     std::wstring prefs;
+    static int queryMonitorHz(HMONITOR monitor){
+        HMONITOR h=monitor;
+        if(!h){
+            POINT p{};GetCursorPos(&p);
+            h=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
+        }
+        if(!h)return 60;
+        MONITORINFOEXW info{};info.cbSize=sizeof(info);
+        DEVMODEW dm{};dm.dmSize=sizeof(dm);
+        if(!GetMonitorInfoW(h,&info)||
+           !EnumDisplaySettingsExW(info.szDevice,ENUM_CURRENT_SETTINGS,&dm,0))
+            return 60;
+        int hz=(dm.dmFields&DM_DISPLAYFREQUENCY)?int(dm.dmDisplayFrequency):0;
+        if(hz<24||hz>500)return 60;
+        if(hz>=55&&hz<=65)hz=60;
+        return std::clamp(hz,30,120);
+    }
+    int effectiveHz() const {
+        if(rateMode==Fps30)return 30;
+        if(rateMode==Fps60)return 60;
+        return timerHighRes?std::clamp(displayHz,30,120):60;
+    }
+    double frameInterval() const { return 1.0/effectiveHz(); }
+    bool refreshDisplayRate(bool force=false){
+        HMONITOR monitor=pet.screen;
+        if(!monitor){
+            POINT p{};GetCursorPos(&p);
+            monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
+        }
+        if(!force&&monitor==rateMonitor)return false;
+        rateMonitor=monitor;
+        int oldEffective=effectiveHz();
+        displayHz=queryMonitorHz(monitor);
+        int cap=effectiveHz();
+        pet.capHz=cap;
+        if(cap!=oldEffective){
+            ccLog(L"fps: display=%dHz mode=%ls cap=%dHz",displayHz,
+                rateMode==Fps30?L"30":rateMode==Fps60?L"60":L"auto",cap);
+            return true;
+        }
+        return false;
+    }
     void settings(bool save){
         if(save){
             std::ofstream file(prefs.c_str());
@@ -333,7 +459,8 @@ struct App {
                 <<"pointer="<<pointer<<"\n"
                 <<"baked="<<(baked?1:0)<<"\n"
                 <<"updates="<<(updatesEnabled?1:0)<<"\n"
-                <<"language="<<(english?"en":"zh-Hans")<<"\n";
+                <<"language="<<(english?"en":"zh-Hans")<<"\n"
+                <<"rate="<<(rateMode==Fps30?"30":rateMode==Fps60?"60":"auto")<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -342,7 +469,8 @@ struct App {
                 if(s==55||s==78||s==116)pet.size=s;
                 if(file>>sh)pet.shapes=sh!=0;
                 std::string option;
-                if(file>>option)baked=option=="fps=30"; // legacy 30-frame low-CPU setting
+                bool legacyLowPower=false,rateSet=false;
+                if(file>>option){legacyLowPower=option=="fps=30";baked=legacyLowPower;} // legacy 30-frame low-CPU setting
                 while(file>>option){
                     if(option.rfind("baked=",0)==0)baked=std::atoi(option.c_str()+6)!=0;
                     else if(option.rfind("sounds=",0)==0)sounds=std::atoi(option.c_str()+7)!=0;
@@ -350,12 +478,19 @@ struct App {
                     else if(option.rfind("pointer=",0)==0)pointer=std::clamp(std::atoi(option.c_str()+8),0,2);
                     else if(option.rfind("updates=",0)==0)updatesEnabled=std::atoi(option.c_str()+8)!=0;
                     else if(option.rfind("language=",0)==0)english=option.substr(9)=="en";
+                    else if(option.rfind("rate=",0)==0){
+                        std::string v=option.substr(5);
+                        rateMode=v=="30"?Fps30:v=="60"?Fps60:FpsAuto;
+                        rateSet=true;
+                    }
                 }
+                if(legacyLowPower&&!rateSet)rateMode=Fps60;
             }
         }
         pet.opacity=opacity;
         pet.voice=sounds;
         gEnglish=english;
+        pet.capHz=effectiveHz();
     }
     double spriteScale() const { return pet.dpi*pet.size/200.0; }
     static uint64_t targetKey(int coat,double scale) {
@@ -384,7 +519,7 @@ struct App {
         }catch(...){ ccLog(L"bake worker exception"); }
         job->ok.store(ok);
         if(SUCCEEDED(co))CoUninitialize();
-        if(control)PostMessageW(control,bakeDoneMessage,WPARAM(job->generation),0);
+        if(control)PostMessageW(control,kBakeDoneMessage,WPARAM(job->generation),0);
     }
     std::wstring bakeHint() const {
         if(bake){
@@ -595,6 +730,15 @@ struct App {
         add(116,tr(L"大",L"Large"),pet.size==116);
         AppendMenu(m,MF_SEPARATOR,0,nullptr);
         add(5,tr(L"指针形状随场景变化",L"Adaptive Pointer Shapes"),pet.shapes);
+        HMENU rates=CreatePopupMenu();
+        AppendMenuW(rates,MF_STRING|(rateMode==FpsAuto?MF_CHECKED:0),kRateAuto,
+            tr(L"自动高刷（推荐）",L"Auto High Refresh (Recommended)"));
+        AppendMenuW(rates,MF_STRING|(rateMode==Fps60?MF_CHECKED:0),kRate60,
+            tr(L"60 FPS（低占用）",L"60 FPS (Low CPU)"));
+        AppendMenuW(rates,MF_STRING|(rateMode==Fps30?MF_CHECKED:0),kRate30,
+            tr(L"30 FPS（极省电）",L"30 FPS (Battery Saver)"));
+        AppendMenuW(m,MF_POPUP,reinterpret_cast<UINT_PTR>(rates),
+            tr(L"帧率上限",L"Frame Rate Limit"));
         add(2,tr(L"动物音效",L"Animal Sounds"),sounds);
         add(7,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"),baked);
         add(8,tr(L"开机静默自启",L"Launch Silently at Login"),
@@ -621,6 +765,14 @@ struct App {
         if(id==55||id==78||id==116){pet.size=id;onBakeTargetChanged();}
         if(id==5){pet.shapes=!pet.shapes;if(pointer==0)applyPointer();}
         if(id==7)setBaked(!baked);
+        if(id>=kRateAuto&&id<=kRate30){
+            int mode=id==kRate30?Fps30:id==kRate60?Fps60:FpsAuto;
+            if(mode!=rateMode){
+                rateMode=mode;reschedule=true;pet.capHz=effectiveHz();
+                ccLog(L"fps: mode=%ls cap=%dHz",rateMode==Fps30?L"30":rateMode==Fps60?L"60":L"auto",
+                    effectiveHz());
+            }
+        }
         if(id){
             settings(true);
             dirty=true;
@@ -650,6 +802,7 @@ struct App {
         SetDlgItemTextW(dialog,CtlLblSize,tr(L"大小",L"Size"));
         SetDlgItemTextW(dialog,CtlLblOpacity,tr(L"动物和毛线球不透明度",L"Pet and Yarn Opacity"));
         SetDlgItemTextW(dialog,CtlLblPointer,tr(L"指针模式",L"Pointer"));
+        SetDlgItemTextW(dialog,CtlLblRate,tr(L"帧率上限",L"Frame Rate Limit"));
         SetDlgItemTextW(dialog,CtlShapes,tr(L"指针形状随场景变化",L"Adaptive Pointer Shapes"));
         SetDlgItemTextW(dialog,CtlSounds,tr(L"动物音效",L"Animal Sounds"));
         SetDlgItemTextW(dialog,CtlEconomy,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"));
@@ -677,6 +830,12 @@ struct App {
                                  tr(L"系统指针和红点",L"System Pointer and Laser Dot")})
             SendDlgItemMessageW(dialog,CtlPointer,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
         SendDlgItemMessageW(dialog,CtlPointer,CB_SETCURSEL,pointer,0);
+        SendDlgItemMessageW(dialog,CtlRate,CB_RESETCONTENT,0,0);
+        for(const wchar_t* item:{tr(L"自动高刷（推荐）",L"Auto High Refresh (Recommended)"),
+                                 tr(L"60 FPS（低占用）",L"60 FPS (Low CPU)"),
+                                 tr(L"30 FPS（极省电）",L"30 FPS (Battery Saver)")})
+            SendDlgItemMessageW(dialog,CtlRate,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(item));
+        SendDlgItemMessageW(dialog,CtlRate,CB_SETCURSEL,rateMode,0);
         CheckDlgButton(dialog,CtlShapes,pet.shapes?BST_CHECKED:BST_UNCHECKED);
         EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
         CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
@@ -725,6 +884,13 @@ struct App {
                 pointer=i;applyPointer();
                 EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
                 dirty=true;settings(true);
+            }
+        }else if(code==CBN_SELCHANGE&&id==CtlRate){
+            int i=int(SendDlgItemMessageW(dialog,CtlRate,CB_GETCURSEL,0,0));
+            if(i>=0&&i<3&&i!=rateMode){
+                rateMode=i;pet.capHz=effectiveHz();reschedule=true;dirty=true;settings(true);
+                ccLog(L"fps: mode=%ls cap=%dHz",rateMode==Fps30?L"30":rateMode==Fps60?L"60":L"auto",
+                    effectiveHz());
             }
         }else if(code==BN_CLICKED){
             if(id==CtlShapes){
@@ -1032,6 +1198,7 @@ struct App {
             if(msg==WM_DISPLAYCHANGE || (msg==WM_DPICHANGED && w==self->control) ||
                (msg==WM_POWERBROADCAST && wp==PBT_APMRESUMEAUTOMATIC)){
                 self->pet.screen=nullptr;
+                if(msg==WM_DISPLAYCHANGE && self->refreshDisplayRate(true))self->reschedule=true;
                 self->dirty=true;
             }
             if(msg==WM_WTSSESSION_CHANGE){
@@ -1040,13 +1207,13 @@ struct App {
             }
             if(msg==WM_POWERBROADCAST && (wp==PBT_APMRESUMEAUTOMATIC||wp==PBT_APMRESUMESUSPEND))
                 self->wakeUp(L"power resume");
-            if(msg==WM_APP+1 && !self->benchmark){
+            if(msg==kTrayMessage && !self->benchmark){
                 if(lp==WM_RBUTTONUP)self->menu();
                 if(lp==WM_LBUTTONDBLCLK)self->pause();
             }
             if(msg==self->taskbar&&!self->benchmark)Shell_NotifyIcon(NIM_ADD,&self->tray);
-            if(msg==self->repairMessage && !self->benchmark)self->repairOverlay();
-            if(msg==self->bakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
+            if(msg==kRepairMessage && !self->benchmark)self->repairOverlay();
+            if(msg==kBakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kUpdateDoneMessage && !self->benchmark)
                 self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
             if(msg==WM_TIMER && wp==kUpdateTimerId && !self->benchmark)
@@ -1082,12 +1249,13 @@ struct App {
         INITCOMMONCONTROLSEX icc{sizeof(icc),ICC_BAR_CLASSES|ICC_STANDARD_CLASSES};
         InitCommonControlsEx(&icc);
         timer=CreateWaitableTimerEx(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
+        timerHighRes=timer!=nullptr;
         if(!timer)timer=CreateWaitableTimer(nullptr,FALSE,nullptr);
         check(timer!=nullptr);
         // Include the real recovery process in measurements. Its event stays
         // unset for the whole benchmark, so neither process changes the cursor.
         laser.init();
-        if(benchmark)return;
+        if(benchmark){ refreshDisplayRate(true); return; }
         activeInstance=this;
         foregroundHook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
             onForegroundChanged,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
@@ -1097,6 +1265,7 @@ struct App {
         prefs=std::wstring(folder)+L"\\CatCursor";
         CreateDirectory(prefs.c_str(),nullptr);prefs+=L"\\preferences.txt";
         settings(false);
+        refreshDisplayRate(true);
         pet.supply.setBakedMode(baked);
         elevated=isElevated();
         selfIL=integrityLevel(GetCurrentProcess());
@@ -1107,7 +1276,7 @@ struct App {
         volume.start(control);
         listen(true);
         tray.cbSize=sizeof(tray);tray.hWnd=control;tray.uID=1;
-        tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;tray.uCallbackMessage=WM_APP+1;
+        tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;tray.uCallbackMessage=kTrayMessage;
         tray.hIcon=LoadIcon(hinst,MAKEINTRESOURCE(101));
         wcscpy_s(tray.szTip,trayName().c_str());
         check(Shell_NotifyIcon(NIM_ADD,&tray)!=FALSE);
@@ -1133,6 +1302,7 @@ struct App {
     // pushed again (Layer::show does UpdateLayeredWindow + ShowWindow).
     void wakeUp(const wchar_t* why){
         pet.screen=nullptr;dirty=true;
+        if(refreshDisplayRate(true))reschedule=true;
         if(!paused){
             pet.cat.last=-1;pet.yarn.last=-1;dot.last=-1;
             if(pointer==0){
@@ -1187,8 +1357,16 @@ struct App {
                 // Window-manager z-order/style can be changed without any
                 // notification we subscribe to; a cheap 2 s fallback covers the
                 // gaps while the foreground hook handles the common case.
-                if(t-lastHealth>=2){ repairOverlay(); lastHealth=t; }
-                const double interval=1./60;
+                if(t-lastHealth>=2){
+                    repairOverlay();lastHealth=t;
+                    if(refreshDisplayRate(true))reschedule=true;
+                }
+                double interval=frameInterval();
+                pet.capHz=1.0/interval;
+                if(reschedule){
+                    if(!sleeping)deadline=last+interval;
+                    reschedule=false;
+                }
                 // WM_INPUT normally wakes us immediately. Also detect remote
                 // or programmatic cursor moves without scheduling new frames.
                 if(sleeping && t>=nextProbe){
@@ -1199,10 +1377,11 @@ struct App {
                 if(dirty){
                     if(sleeping){report=t;frames=0;worst=0;}
                     sleeping=false;
-                    deadline=last+interval;
+                    double earliest=last+interval;
+                    if(deadline>earliest)deadline=earliest;
                     dirty=false;
                 }
-                if(!sleeping && t>=deadline && t-last>=interval){
+                if(!sleeping && t>=deadline){
                     POINT p=pet.last;GetCursorPos(&p);
                     if(benchmark){
                         double u=t-start;
@@ -1213,7 +1392,7 @@ struct App {
                                 out<<"sleep_frames "<<sleepFrames<<"\n";
                                 check(sleepFrames==0 && pet.last.x==760);
                             }
-                            check(shortest>=interval && total>0);break;
+                            check(total>0 && double(total)/u <= double(effectiveHz())+1.0);break;
                         }
                         if(idleTest){
                             // Hold still until t=18 s, then check the wake path.
@@ -1232,7 +1411,12 @@ struct App {
                         if(held && std::hypot(p.x-down.x,p.y-down.y)>=3)pet.drag=true;
                     }
                     double dt=std::clamp(t-last,.001,.1);
+                    double slot=deadline;
                     double period=pet.render(p,t,dt);
+                    if(pet.screen!=rateMonitor)refreshDisplayRate();
+                    interval=frameInterval();
+                    pet.capHz=1.0/interval;
+                    reschedule=false;
                     if(!benchmark)ensureBake();
                     if(!benchmark){
                         if(pointer==0)laser.set(1);
@@ -1244,7 +1428,17 @@ struct App {
                         shortest=std::min(shortest,gap);
                         worst=std::max(worst,gap);
                     }
-                    ++total;++frames;last=t;deadline=t+std::max(interval,period);
+                    ++total;++frames;last=t;
+                    double step=std::max(interval,period);
+                    double next=slot+step;
+                    double nowAfter=now();
+                    if(next<=nowAfter+0.0005){
+                        // A slow vector frame or wake jitter missed one or more
+                        // slots: advance to the next slot instead of bursting.
+                        double missed=std::floor((nowAfter-next)/step)+1.0;
+                        next+=missed*step;
+                    }
+                    deadline=next;
                     if(period==0){
                         sleeping=true;
                         nextProbe=t+1;
@@ -1298,8 +1492,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     int tries=wcsstr(args,L"--elevated")?150:1;
     // Benchmarks never install cursors or listen to input, so they get their
     // own mutex and can run while a real CatCursor instance is in the tray.
+    bool fps30Bench=!wcscmp(args,L"--benchmark-fps30");
+    bool autoBench=!wcscmp(args,L"--benchmark-auto");
     bool benchmark=!wcscmp(args,L"--benchmark")||!wcscmp(args,L"--benchmark-30")||
-                   !wcscmp(args,L"--benchmark-baked")||!wcscmp(args,L"--benchmark-idle");
+                   !wcscmp(args,L"--benchmark-baked")||!wcscmp(args,L"--benchmark-idle")||
+                   fps30Bench||autoBench;
     HANDLE single=nullptr;
     bool taken=false;
     for(int i=0;i<tries;i++){
@@ -1317,7 +1514,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
         App app;
         app.idleTest=!wcscmp(args,L"--benchmark-idle");
         app.baked=!wcscmp(args,L"--benchmark-30")||!wcscmp(args,L"--benchmark-baked");
-        app.benchmark=app.idleTest||app.baked||!wcscmp(args,L"--benchmark");
+        app.benchmark=app.idleTest||app.baked||!wcscmp(args,L"--benchmark")||fps30Bench||autoBench;
+        if(app.benchmark)app.rateMode=fps30Bench?Fps30:autoBench?FpsAuto:Fps60;
         app.init(instance);app.run();
     }catch(...){
         code=1;

@@ -61,7 +61,7 @@ IDR_SND_THUMPLOW2 RCDATA "../../Resources/Sounds/thumplow2.wav"
 IDR_SND_WUF1 RCDATA "../../Resources/Sounds/wuf1.wav"
 IDR_SND_WUF2 RCDATA "../../Resources/Sounds/wuf2.wav"
 IDR_SND_WUF3 RCDATA "../../Resources/Sounds/wuf3.wav"
-300 DIALOGEX 0, 0, 240, 264
+300 DIALOGEX 0, 0, 240, 286
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "猫猫光标设置"
@@ -78,12 +78,14 @@ BEGIN
     RTEXT           "100%", 1004, 190, 90, 36, 10
     LTEXT           "指针模式", 1018, 12, 114, 48, 10
     COMBOBOX        1005, 66, 112, 160, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    "指针形状随场景变化", 1006, 66, 136, 160, 10, WS_TABSTOP
-    AUTOCHECKBOX    "动物音效", 1007, 66, 154, 150, 10, WS_TABSTOP
-    AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 172, 160, 10, WS_TABSTOP
-    AUTOCHECKBOX    "开机静默自启", 1009, 66, 190, 150, 10, WS_TABSTOP
-    AUTOCHECKBOX    "更新提醒", 1019, 66, 208, 160, 10, WS_TABSTOP
-    PUSHBUTTON      "暂停", 1010, 114, 226, 50, 14
-    DEFPUSHBUTTON   "关闭", 1011, 176, 226, 50, 14
-    LTEXT           "更改即时生效并自动保存", 1012, 12, 248, 216, 10
+    LTEXT           "帧率上限", 1021, 12, 138, 48, 10
+    COMBOBOX        1020, 66, 136, 160, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "指针形状随场景变化", 1006, 66, 158, 160, 10, WS_TABSTOP
+    AUTOCHECKBOX    "动物音效", 1007, 66, 176, 150, 10, WS_TABSTOP
+    AUTOCHECKBOX    "使用本地烘焙数据（低 CPU）", 1008, 66, 194, 160, 10, WS_TABSTOP
+    AUTOCHECKBOX    "开机静默自启", 1009, 66, 212, 150, 10, WS_TABSTOP
+    AUTOCHECKBOX    "更新提醒", 1019, 66, 230, 160, 10, WS_TABSTOP
+    PUSHBUTTON      "暂停", 1010, 114, 248, 50, 14
+    DEFPUSHBUTTON   "关闭", 1011, 176, 248, 50, 14
+    LTEXT           "更改即时生效并自动保存", 1012, 12, 270, 216, 10
 END

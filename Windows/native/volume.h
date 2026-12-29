@@ -11,10 +11,7 @@
 #include <atomic>
 #include <cmath>
 #include "log.h"
-
-inline constexpr UINT kVolumeMessage=WM_APP+3;  // wParam: 1 = up, 0 = down
-inline constexpr UINT kDeviceMessage=WM_APP+4;  // default render device changed
-inline constexpr UINT kMuteMessage=WM_APP+5;    // output became muted / zero
+#include "messages.h"
 
 class VolumeMonitor : public IAudioEndpointVolumeCallback, public IMMNotificationClient {
     std::atomic<ULONG> refs{1};
