@@ -4,6 +4,7 @@
 // header only carries coat names and clip timings/directions, never pixels.
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 
 constexpr double kFrameTau = 6.28318530717958647692;
 
@@ -23,6 +24,14 @@ constexpr Coat coats[] = {
     {"rabbit", L"灰兔", L"Gray Rabbit"},
 };
 constexpr int kNumCoats = sizeof(coats) / sizeof(coats[0]);
+
+// Skin capability: only coats with the reworked rest-cycle clips run the new
+// behavior state machine and honor Tight Follow (see docs/adr/0002).
+inline bool supportsRestCycle(int coat) {
+    if (coat < 0 || coat >= kNumCoats) return false;
+    const char* key = coats[coat].key;
+    return !std::strcmp(key, "black") || !std::strcmp(key, "orange");
+}
 
 // Clip kinds match the row order of cc::clipTable() in rig/pose_clips.h.
 enum ClipKind {

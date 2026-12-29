@@ -1,4 +1,4 @@
-# 猫猫光标 · Windows 原生版 v1.6.0
+# 猫猫光标 · Windows 原生版 v1.7.0
 
 适用于 Windows 10 / 11 x64。先退出旧版，再解压并运行 CatCursor.exe。无需安装 WebView2、.NET 或 Node.js。程序未签名。
 
@@ -48,3 +48,11 @@ Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`no
 ## C++ 原生矢量渲染器
 
 `src/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，12 款皮肤已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/rig/golden_regress.cjs`）。桌面程序通过 `graphics.h` 与 `clips.h` 接入该渲染器，共享渲染器实现位于 `src/rig/rig_renderer.h`，测试与回归工具见 [src/rig/PORTING.md](../src/rig/PORTING.md)。
+
+## 应用内更新器与安装目录（v1.7.0）
+
+- `src/installation.h`：安装目录模型。模块路径、启动文件夹 `CatCursor.lnk`（参数 `--startup`）、安装记录 `%LOCALAPPDATA%\CatCursor\install.txt`（每行 UTF-8 路径）、`ProductName`/`ProductVersion` 读取、临时目录（便携运行）判定与文件夹选择。旧版 HKCU Run 值 `CatCursor` 仅用于提示迁移与关闭自启时清理。
+- `src/install_ui.cpp`：`App::startupOn()` 与 `App::toggleStartup()`。开启时选目录（默认 `%LOCALAPPDATA%\Programs`）、必要时复制 exe、写安装记录并创建启动快捷方式；关闭时删除快捷方式与旧 Run 项。
+- `src/updater.h/.cpp`：`Dialog` 自绘模态更新窗口（检查、可用、已是最新、网络异常、下载中、下载失败、安装中），后台线程完成 GitHub 发布信息、`checksums.txt`、zip 下载、BCrypt SHA-256 校验、EOCD/中央目录解析 zip 并用内置 `third_party/miniz_tinfl` 解出 `CatCursor.exe`、版本与产品名校验。确认后把当前 exe 复制为 `%TEMP%\CatCursor-update-<pid>-<tick>.exe`，以 `--apply-update <target> <stage> <waitPid>` 启动 helper：等待旧进程退出→旧文件改名 `.bak`→替换→启动新版→3.5 秒存活判定成功，否则回滚并重启旧版。更新成功后向主窗口发 `kUpdateQuitMessage` 退出。`promptOpenedNewer` 在手动打开新版且安装记录指向旧版本时提供「更新原安装位置 / 仅运行这一次」。
+- `src/updates.h`：在版本重定向检查基础上增加 `releaseAssetUrl`、`versionLabel`、`jsonStringField` 与 `fetchReleaseNotes`（GitHub API `/releases/tags/<tag>` 的 `body`，失败时静默返回空）。
+- 构建需要额外链接 `bcrypt.lib`（SHA-256）、`uuid.lib`（文件夹选择/快捷方式 COM），并在 `tools/build.cmd` 编译 `updater.cpp`、`install_ui.cpp` 与 `third_party/miniz_tinfl.c`。

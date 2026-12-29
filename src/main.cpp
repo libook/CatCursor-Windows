@@ -153,6 +153,10 @@ LRESULT CALLBACK App::proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(msg==kBakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kUpdateDoneMessage && !self->benchmark)
                 self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
+            if(msg==kUpdateQuitMessage && !self->benchmark){
+                self->quit=true;
+                return 0;
+            }
             if(msg==WM_TIMER && wp==kUpdateTimerId && !self->benchmark)
                 self->checkForUpdates();
             if(msg==kVolumeMessage&&!self->benchmark)self->onVolume(wp!=0);
@@ -202,6 +206,7 @@ void App::init(HINSTANCE hinst){
         GetEnvironmentVariable(L"LOCALAPPDATA",folder,MAX_PATH);
         prefs=std::wstring(folder)+L"\\CatCursor";
         CreateDirectory(prefs.c_str(),nullptr);prefs+=L"\\preferences.txt";
+        updater::cleanupTemp();
         settings(false);
         refreshDisplayRate(true);
         pet.supply.setBakedMode(baked);
@@ -220,11 +225,14 @@ void App::init(HINSTANCE hinst){
         check(Shell_NotifyIcon(NIM_ADD,&tray)!=FALSE);
         updateAutoQuiet(now(),true);
         if(!quiet)applyPointer();
+        const bool silentStart=wcsstr(GetCommandLineW(),L"--startup")!=nullptr;
+        if(!silentStart&&updater::promptOpenedNewer(control)){ quit=true; return; }
         scheduleUpdates();
     }
 
 App::~App(){
         ccLog(L"exit: destructor, restoring cursor");
+        updateWin.reset();
         cancelBake();
         pet.stopSounds();
         if(control)KillTimer(control,kUpdateTimerId);
@@ -437,6 +445,11 @@ void App::run(){
     }
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
+    if(!wcsncmp(args,L"--apply-update ",15)){
+        int code=0;
+        updater::applyUpdateMain(args,code);
+        return code;
+    }
     if(!wcsncmp(args,L"--guard ",8))return guardMain(args);
     if(!wcscmp(args,L"--restore"))return restoreScheme()?0:1;
     // --elevated: started from the tray menu's "restart as administrator"; the

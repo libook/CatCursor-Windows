@@ -26,6 +26,7 @@ struct Pet {
     int size=78;
     int coat=0,opacity=100;
     bool drag=false,shapes=true,flipped=false;
+    bool tightFollow=false,tightWake=true;
     POINT last{};
     Clip action{};
     double duration=0;
@@ -127,7 +128,7 @@ struct Pet {
             }else{
                 if(!drag && quietBefore>=sleepAfter){
                     bool fast=disp>runWakePx || pointerVelocity>runWakeSpeed;
-                    wake=t;wakeFull=!fast;
+                    wake=t;wakeFull=!fast && !(tightFollow && tightWake);
                     lastMove=t;
                 }else{
                     lastMove=t;
@@ -245,7 +246,7 @@ double progress=std::fmod(t/4,1.),hz=capHz,speed=0;
             placement::place(p.x,p.y,ntx,nty,fb->silhouette,radius,minTop);
             speed=std::hypot(ntx-x,nty-y)/s;
         }
-        double follow=1-std::exp(-dt*(drag?28:15));
+        double follow=1-std::exp(-dt*(drag?28:(tightFollow?32:15)));
         if(changed){x=ntx;y=nty;}
         else if(!ignoredAsleepMove){
             x+=(ntx-x)*follow;y+=(nty-y)*follow;

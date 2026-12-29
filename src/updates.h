@@ -141,4 +141,124 @@ inline CheckResult fetchLatestRelease(const std::wstring& current){
     WinHttpCloseHandle(session);
     return result;
 }
+
+inline std::wstring releaseAssetUrl(const std::wstring& tag,const wchar_t* name){
+    return L"https://github.com/libook/CatCursor-Windows/releases/download/"+tag+L"/"+name;
+}
+
+inline std::wstring versionLabel(const std::wstring& text){
+    return (!text.empty()&&(text[0]==L'v'||text[0]==L'V'))?text:L"v"+text;
+}
+
+inline void appendUtf8(std::string& out,unsigned cp){
+    if(cp<0x80)out.push_back(char(cp));
+    else if(cp<0x800){out.push_back(char(0xC0|(cp>>6)));out.push_back(char(0x80|(cp&0x3F)));}
+    else if(cp<0x10000){
+        out.push_back(char(0xE0|(cp>>12)));out.push_back(char(0x80|((cp>>6)&0x3F)));out.push_back(char(0x80|(cp&0x3F)));
+    }else{
+        out.push_back(char(0xF0|(cp>>18)));out.push_back(char(0x80|((cp>>12)&0x3F)));
+        out.push_back(char(0x80|((cp>>6)&0x3F)));out.push_back(char(0x80|(cp&0x3F)));
+    }
+}
+
+// Minimal extraction of a top-level JSON string field; enough for the release
+// `body` and `tag_name` without pulling in a JSON library.
+inline std::wstring jsonStringField(const std::string& json,const char* key){
+    const std::string needle=std::string("\"")+key+"\"";
+    size_t at=0;
+    while((at=json.find(needle,at))!=std::string::npos){
+        size_t i=at+needle.size();
+        while(i<json.size()&&(json[i]==' '||json[i]=='\t'||json[i]=='\r'||json[i]=='\n'))++i;
+        if(i>=json.size()||json[i]!=':'){at+=needle.size();continue;}
+        ++i;
+        while(i<json.size()&&(json[i]==' '||json[i]=='\t'||json[i]=='\r'||json[i]=='\n'))++i;
+        if(i>=json.size()||json[i]!='"')return {};
+        ++i;
+        std::string bytes;
+        while(i<json.size()){
+            char c=json[i++];
+            if(c=='"')break;
+            if(c!='\\'){bytes.push_back(c);continue;}
+            if(i>=json.size())break;
+            char e=json[i++];
+            switch(e){
+            case 'n':bytes.push_back('\n');break;
+            case 'r':bytes.push_back('\r');break;
+            case 't':bytes.push_back('\t');break;
+            case 'b':bytes.push_back('\b');break;
+            case 'f':bytes.push_back('\f');break;
+            case 'u':{
+                if(i+4>json.size())return {};
+                unsigned cp=0;
+                for(int k=0;k<4;k++){
+                    char h=json[i++];cp<<=4;
+                    if(h>='0'&&h<='9')cp|=unsigned(h-'0');
+                    else if(h>='a'&&h<='f')cp|=unsigned(h-'a'+10);
+                    else if(h>='A'&&h<='F')cp|=unsigned(h-'A'+10);
+                    else return {};
+                }
+                if(cp>=0xD800&&cp<=0xDBFF&&i+6<=json.size()&&json[i]=='\\'&&json[i+1]=='u'){
+                    unsigned low=0;bool ok=true;
+                    for(int k=0;k<4;k++){
+                        char h=json[i+2+k];low<<=4;
+                        if(h>='0'&&h<='9')low|=unsigned(h-'0');
+                        else if(h>='a'&&h<='f')low|=unsigned(h-'a'+10);
+                        else if(h>='A'&&h<='F')low|=unsigned(h-'A'+10);
+                        else{ok=false;break;}
+                    }
+                    if(ok&&low>=0xDC00&&low<=0xDFFF){cp=0x10000+((cp-0xD800)<<10)+(low-0xDC00);i+=6;}
+                }
+                appendUtf8(bytes,cp);
+                break;
+            }
+            default:bytes.push_back(e);break;
+            }
+        }
+        if(bytes.empty())return {};
+        int n=MultiByteToWideChar(CP_UTF8,0,bytes.data(),int(bytes.size()),nullptr,0);
+        if(n<=0)return {};
+        std::wstring out(n,L'\0');
+        MultiByteToWideChar(CP_UTF8,0,bytes.data(),int(bytes.size()),out.data(),n);
+        return out;
+    }
+    return {};
+}
+
+// Release notes are fetched from the GitHub API as an optional enhancement.
+// Rate limits or network failures return an empty string and never block the
+// version check (which stays on the redirect path above) or the download.
+inline std::wstring fetchReleaseNotes(const std::wstring& tag){
+    if(tag.empty())return {};
+    HINTERNET session=WinHttpOpen(L"CatCursor",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
+    if(!session)return {};
+    WinHttpSetTimeouts(session,4000,4000,6000,8000);
+    HINTERNET connection=WinHttpConnect(session,L"api.github.com",INTERNET_DEFAULT_HTTPS_PORT,0);
+    if(!connection){WinHttpCloseHandle(session);return {};}
+    const std::wstring path=L"/repos/libook/CatCursor-Windows/releases/tags/"+tag;
+    HINTERNET request=WinHttpOpenRequest(connection,L"GET",path.c_str(),nullptr,WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE|WINHTTP_FLAG_REFRESH);
+    if(!request){WinHttpCloseHandle(connection);WinHttpCloseHandle(session);return {};}
+    const wchar_t* headers=L"User-Agent: CatCursor\r\nAccept: application/vnd.github+json\r\n";
+    std::string data;
+    bool ok=WinHttpSendRequest(request,headers,DWORD(-1),WINHTTP_NO_REQUEST_DATA,0,0,0) &&
+            WinHttpReceiveResponse(request,nullptr);
+    if(ok){
+        DWORD status=0,size=sizeof(status);
+        ok=WinHttpQueryHeaders(request,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,
+            WINHTTP_HEADER_NAME_BY_INDEX,&status,&size,WINHTTP_NO_HEADER_INDEX)&&status==200;
+    }
+    while(ok){
+        char buffer[8192];
+        DWORD count=0;
+        if(!WinHttpReadData(request,buffer,sizeof(buffer),&count)||!count)break;
+        data.append(buffer,count);
+        if(data.size()>1024*1024){data.clear();break;}
+    }
+    WinHttpCloseHandle(request);
+    WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    if(data.empty())return {};
+    return jsonStringField(data,"body");
+}
 } // namespace updates

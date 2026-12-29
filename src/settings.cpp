@@ -12,7 +12,14 @@ void App::settings(bool save){
                 <<"updates="<<(updatesEnabled?1:0)<<"\n"
                 <<"language="<<(english?"en":"zh-Hans")<<"\n"
                 <<"rate="<<(rateMode==Fps30?"30":rateMode==Fps60?"60":"auto")<<"\n"
-                <<"autoquiet="<<(autoQuiet?1:0)<<"\n";
+                <<"autoquiet="<<(autoQuiet?1:0)<<"\n"
+                <<"tightfollow="<<(tightFollow?1:0)<<"\n"
+                <<"tightsit="<<(tightSit?1:0)<<"\n"
+                <<"tightprone="<<(tightProne?1:0)<<"\n"
+                <<"tightwake="<<(tightWake?1:0)<<"\n"
+                <<"tightrest="<<(tightRest?1:0)<<"\n"
+                <<"tightdizzy="<<(tightDizzy?1:0)<<"\n"
+                <<"tightboard="<<(tightBoard?1:0)<<"\n";
         }else{
             std::ifstream file(prefs.c_str());
             std::string coat;int s,sh=1;
@@ -36,6 +43,13 @@ void App::settings(bool save){
                         rateSet=true;
                     }
                     else if(option.rfind("autoquiet=",0)==0)autoQuiet=std::atoi(option.c_str()+10)!=0;
+                    else if(option.rfind("tightfollow=",0)==0)tightFollow=std::atoi(option.c_str()+12)!=0;
+                    else if(option.rfind("tightsit=",0)==0)tightSit=std::atoi(option.c_str()+9)!=0;
+                    else if(option.rfind("tightprone=",0)==0)tightProne=std::atoi(option.c_str()+11)!=0;
+                    else if(option.rfind("tightwake=",0)==0)tightWake=std::atoi(option.c_str()+10)!=0;
+                    else if(option.rfind("tightrest=",0)==0)tightRest=std::atoi(option.c_str()+10)!=0;
+                    else if(option.rfind("tightdizzy=",0)==0)tightDizzy=std::atoi(option.c_str()+11)!=0;
+                    else if(option.rfind("tightboard=",0)==0)tightBoard=std::atoi(option.c_str()+11)!=0;
                 }
                 if(legacyLowPower&&!rateSet)rateMode=Fps60;
             }
@@ -43,6 +57,8 @@ void App::settings(bool save){
         pet.opacity=opacity;
         pet.voice=sounds;
         gEnglish=english;
+        pet.tightFollow=tightFollow&&supportsRestCycle(pet.coat);
+        pet.tightWake=tightWake;
         pet.capHz=effectiveHz();
     }
 
@@ -62,6 +78,14 @@ void App::refreshSettings(){
         SetDlgItemTextW(dialog,CtlStartup,tr(L"开机静默自启",L"Launch Silently at Login"));
         SetDlgItemTextW(dialog,CtlUpdates,tr(L"更新提醒",L"Update Notifications"));
         SetDlgItemTextW(dialog,CtlAutoQuiet,tr(L"全屏/游戏自动静默",L"Auto-Quiet in Fullscreen/Games"));
+        SetDlgItemTextW(dialog,CtlTightFollow,tr(L"紧密跟随",L"Tight Follow"));
+        SetDlgItemTextW(dialog,CtlTightSit,tr(L"  坐姿后直接跟随",L"  Follow Directly After Sitting"));
+        SetDlgItemTextW(dialog,CtlTightProne,tr(L"  趴姿后直接跟随",L"  Follow Directly After Lying"));
+        SetDlgItemTextW(dialog,CtlTightWake,tr(L"  睡醒后跳过伸展和慢追",L"  Skip Stretch and Slow Follow on Wake"));
+        SetDlgItemTextW(dialog,CtlTightRest,tr(L"  停步后就近休息",L"  Rest Nearby After Stopping"));
+        SetDlgItemTextW(dialog,CtlTightDizzy,tr(L"  眩晕转圈时继续跟随",L"  Keep Following While Dizzy"));
+        SetDlgItemTextW(dialog,CtlTightBoard,tr(L"  三花德文加快下板",L"  Devon Leaves the Board Faster"));
+        SetDlgItemTextW(dialog,CtlCheckUpdates,tr(L"检查更新…",L"Check for Updates…"));
         SetDlgItemTextW(dialog,CtlClose,tr(L"关闭",L"Close"));
         SendDlgItemMessageW(dialog,CtlLanguage,CB_RESETCONTENT,0,0);
         for(const wchar_t* item:{L"简体中文",L"English"})
@@ -94,9 +118,21 @@ void App::refreshSettings(){
         EnableWindow(GetDlgItem(dialog,CtlShapes),pointer==0);
         CheckDlgButton(dialog,CtlSounds,sounds?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlEconomy,baked?BST_CHECKED:BST_UNCHECKED);
-        CheckDlgButton(dialog,CtlStartup,startup::state(startup::command())==startup::State::on?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlStartup,startupOn()?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlUpdates,updatesEnabled?BST_CHECKED:BST_UNCHECKED);
         CheckDlgButton(dialog,CtlAutoQuiet,autoQuiet?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightFollow,tightFollow?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightSit,tightSit?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightProne,tightProne?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightWake,tightWake?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightRest,tightRest?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightDizzy,tightDizzy?BST_CHECKED:BST_UNCHECKED);
+        CheckDlgButton(dialog,CtlTightBoard,tightBoard?BST_CHECKED:BST_UNCHECKED);
+        const bool tightAvailable=supportsRestCycle(pet.coat);
+        EnableWindow(GetDlgItem(dialog,CtlTightFollow),tightAvailable);
+        for(int id:{int(CtlTightSit),int(CtlTightProne),int(CtlTightWake),
+                    int(CtlTightRest),int(CtlTightDizzy),int(CtlTightBoard)})
+            EnableWindow(GetDlgItem(dialog,id),tightAvailable&&tightFollow);
         SetDlgItemTextW(dialog,CtlPause,paused?tr(L"恢复",L"Resume"):tr(L"暂停",L"Pause"));
         SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
         suppress=false;
@@ -129,7 +165,7 @@ void App::onSettingsCommand(WPARAM wp){
             int i=int(SendDlgItemMessageW(dialog,CtlCoat,CB_GETCURSEL,0,0));
             if(i>=0&&i<numCoats&&i!=pet.coat){
                 pet.coat=i;pet.stopSounds();pet.resetGesture();
-                dirty=true;settings(true);onBakeTargetChanged();
+                dirty=true;settings(true);onBakeTargetChanged();refreshSettings();
             }
         }else if(code==CBN_SELCHANGE&&id==CtlSize){
             static constexpr int sizes[3]={55,78,116};
@@ -163,8 +199,21 @@ void App::onSettingsCommand(WPARAM wp){
                 setBaked(IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED);
                 settings(true);
             }else if(id==CtlStartup){
-                startup::toggle(dialog,startup::command());
+                toggleStartup(dialog);
                 refreshSettings();
+            }else if(id>=CtlTightFollow&&id<=CtlTightBoard){
+                const bool on=IsDlgButtonChecked(dialog,id)==BST_CHECKED;
+                if(id==CtlTightFollow)tightFollow=on;
+                else if(id==CtlTightSit)tightSit=on;
+                else if(id==CtlTightProne)tightProne=on;
+                else if(id==CtlTightWake)tightWake=on;
+                else if(id==CtlTightRest)tightRest=on;
+                else if(id==CtlTightDizzy)tightDizzy=on;
+                else if(id==CtlTightBoard)tightBoard=on;
+                settings(true);
+                refreshSettings();
+            }else if(id==CtlCheckUpdates){
+                openUpdateWindow(nullptr);
             }else if(id==CtlUpdates){
                 updatesEnabled=IsDlgButtonChecked(dialog,CtlUpdates)==BST_CHECKED;
                 settings(true);

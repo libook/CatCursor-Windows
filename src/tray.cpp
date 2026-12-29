@@ -62,8 +62,8 @@ void App::menu(){
         add(2,tr(L"动物音效",L"Animal Sounds"),sounds);
         add(7,tr(L"使用本地烘焙数据（低 CPU）",L"Use Local Baked Frames (Low CPU)"),baked);
         add(kAutoQuietMenu,tr(L"全屏/游戏自动静默",L"Auto-Quiet in Fullscreen/Games"),autoQuiet);
-        add(8,tr(L"开机静默自启",L"Launch Silently at Login"),
-            startup::state(startup::command())==startup::State::on);
+        add(8,tr(L"开机静默自启",L"Launch Silently at Login"),startupOn());
+        add(30,tr(L"检查更新…",L"Check for Updates…"));
         if(!elevated){
             AppendMenu(m,MF_SEPARATOR,0,nullptr);
             add(6,tr(L"以管理员身份重启（可响应管理员窗口）",
@@ -81,7 +81,8 @@ void App::menu(){
         if(id&&previous&&previous!=control&&IsWindow(previous))
             SetForegroundWindow(previous);
         if(id==1){openSettings();return;}
-        if(id==8){startup::toggle(control,startup::command());return;}
+        if(id==8){toggleStartup(control);return;}
+        if(id==30){openUpdateWindow(nullptr);return;}
         if(id==6){relaunchElevated();return;}
         if(id==2){sounds=!sounds;pet.voice=sounds;if(!sounds)pet.stopSounds();}
         if(id==3)pause();
