@@ -4,12 +4,14 @@
 
 ## 目录
 
-- `SPEC.md` — 规范正文（容器、数据模型、版本与错误语义、验收分层）
+- `SPEC.md` — 规范正文 v1.0（容器、数据模型、版本与错误语义、验收分层、交付物与交接）
+- `DELIVERABLES.md` — 规范 v1.0 必需交付物逐项清单、审计要点与发布校验命令
+- `handoff/` — Rust M2（`tiny-skia` + Win32/Direct2D 边界）与 Mac/JS M3 交接说明、适配器接入与官方 conformance 报告要求
 - `HOOK_IR.md` — 钩子原语字节码（`CCIR` v1）完整规范：57 个核心 op、20 个 `DRAW` 子操作、字段表、坐标/取整/渐变语义与受限 JS 编译器契约
 - `ADAPTER_PROTOCOL.md` — 跨栈进程级适配器协议 v1（`capabilities`/`eval`/`render`/`bench`、能力降级、L1/L2 比较与报告约定）
 - `CONVERTER.md` — 参考转换器用法、退出码、缓存/漂移检查、当前产物与耗时基线
 - `TERMS.md` — 格式层术语；行为与外观术语沿用仓库根 `GLOSSARY.md`
-- `NOTICE.md`、`LICENSE` — MIT 许可与上游署名
+- `NOTICE.md`、`LICENSE` — MIT 许可与上游署名；发行包使用根 `NOTICE.md`
 - `schemas/pack.schema.json` — `.ccpack` 二进制布局的机器可读描述
 - `schemas/manifest.schema.json` — 资产清单 JSON Schema
 - `schemas/adapter.schema.json` — 适配器协议请求/响应 Schema
@@ -26,10 +28,12 @@
 - `tools/validate-pack.cjs` — 独立 L0 validator CLI
 - `tools/conformance-runner.cjs` — L0/L1/L2 conformance runner（支持 `pr`/`release`/`all` 模式、能力降级判定、JSON+Markdown 报告）
 - `tools/measure-size.cjs` — 资产包/发布 zip/引擎与能力二进制及源码行数的体积预算测量 CLI
+- `tools/audit-v1.cjs` — 规范 v1.0 交付物/许可/NOTICE/ADR/资产哈希/validator/转换器/报告/发行 zip 内容审计 CLI
 - `tools/fixture-adapter.cjs` — 仅用于协议自测的确定性夹具适配器（不是生产引擎）
 - `tools/make-fixtures.cjs` — 生成确定性正负夹具与清单
 - `fixtures/` — 最小合法夹具、未知节/未知能力夹具、各类非法夹具
-- `tests/` — validator 与适配器/conformance runner/体积报告自动测试
+- `reports/v1.0-audit.json` / `reports/v1.0-audit.md` — 规范 v1.0 定稿审计报告
+- `tests/` — validator、适配器/conformance runner、体积报告与 finalization 自动测试
 
 ## 使用
 
@@ -68,7 +72,8 @@ tests\rig\build\ccpack_adapter.exe packinfo --embedded
 node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --suite spec/fixtures/conformance/all-skins.suite.json --mode pr --stages l1 --out tests/rig/build/l1-report.json
 
 # 运行规范工具测试
-node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs
+node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
+node spec/tools/audit-v1.cjs
 node spec/tools/make-batch1-report.cjs
 node spec/tools/make-batch2-report.cjs
 ```
@@ -84,3 +89,5 @@ C++ 核心实现位于 `src/rig/ccpack_*.h` 与 `src/rig/ccpack_adapter.cpp`：�
  工单 #33（批 4 迁移 silver/devon/longhair 与 15 款单包收敛）：批 4 资产包 `spec/generated/batch4.ccpack` 为 2,412,944 B raw / 424,387 B DEFLATE（7,289 帧、155 片段、2,447 条尾曲线引用/1,395 条唯一曲线、16 钩子、3 能力）；含新休息周期（silver 54/devon 48/longhair 53 片段）、推球四档步态与 devon 高板 geometry/像素（783 帧 `board>0`、745 帧 `height>0`，最大抬升 114.32）。转换器新增可选 ToC 节标志 `0x000F`（planar + delta32 + byteplane + raw DEFLATE，仅用于超过 2.8 MB raw 预算的帧/尾池节；旧无标志包保持原字节），全量 15 款合并包 `spec/generated/animals.ccpack` 由稠密 5,820,200 B 收敛到 553,472 B raw / 413,598 B DEFLATE（≤2.8 MB/≤0.7 MB；18,258 帧、493 片段、1,685 条唯一尾曲线、45 钩子、7 能力），宿主改为单一 RCDATA 900（`embedded/animals.ccpack.deflate`）并默认启用全部 15 款。C++ 核心支持压缩池节解码，适配器补齐高板渲染（board+height 抬升）与长毛猫尾半径曲线（修复 `longhair` classic 地面碰撞），批 4 夹具 `spec/fixtures/batch4/` 覆盖 188 条 L1（155 契约 + 19 高板 geometry + 3 钩子 + 4 事件 + 7 能力）与 456 张 L2（324 经典 + 107 新休息/推球 + 18 高板额外采样 + 7 能力），645/645 通过（L2 平均 MAE 0.918、最差 1.358），能力关闭 7/7 skipped/degradedPass；全量 15 款放置 15/15、隔离本地烘焙探针 7/7、嵌入单包探针 15 款可用；构建改用 `/O1 /GL /Gy` + `/LTCG /OPT:REF /OPT:ICF`，appcheck exe DEFLATE 3,721,953 B、测量 zip 3,756,465 B（≤3.8 MB 硬上限，3.5 MB 目标待 #34 退役旧路径继续收敛）；报告见 `spec/reports/batch4-report.md`、`spec/reports/batch4-conformance.json`、`spec/reports/batch4-capability-degrade.json`，复现命令 `node spec/tools/make-batch4-report.cjs`。
 
 工单 #34（15 款唯一默认路径、退役旧资产路径与硬化门禁）：`src/catpack_host.h` 删除 `CATCURSOR_NEW_RIG`/`CATCURSOR_NEW_RIG_SKINS`/`enabledForSkin` 迁移开关与多包索引，`kMaxPacks=1` 仅加载内嵌 `animals.ccpack.deflate`（RCDATA 900），保留 `CATCURSOR_CATPACK_PATH` 与 `CATCURSOR_DISABLE_CAPABILITIES` 开发/测试覆盖；`src/rig/rig_animals.h` 从包内 `SKINS`/`SPECS.skinSpecs` 动态构建 15 款皮肤规格，`graphics.h`/`clips.h`/`pet.h` 仅保留包驱动默认路径。退役并删除 `src/rig/animals_gen.h`、`rest_clips_gen.h`、`port-manifest.json`、`tools/rig/export_animals.cjs`、`export_rest_clips.cjs`、`known_hooks.json`、`golden_regress.cjs`、`tests/rig/rig_test.cpp`、`build_test.cmd`；生成物只保留 `.ccpack` + JSON 清单/覆盖报告。转换器修复 `SPECS` 同名覆盖缺陷（新增按皮肤 key 精确的 `skinSpecs`，兼容映射先见优先）与 upstream retriever 规格/缩放（用 upstreamAnim rig，scale 1.04）；重生成 `animals.ccpack`（568,496 B raw / 413,433 B DEFLATE9、18,258 帧、493 片段、1,685 条唯一尾曲线、45 钩子、7 能力）与 `batch4.ccpack`（2,416,008 B raw / 419,304 B DEFLATE9），内嵌包装 413,437 B。修正 `make-conformance-fixtures.cjs` 的 rest 真值渲染以包含 board/lift 几何（仅 `rest.devon.nk.doze.f10` 黄金更新），全量 L2 1,641/1,641 通过（平均 MAE 0.840、PSNR 37.64 dB、最差 MAE 2.040），冻结夹具 L0/L1 96/96 通过，批 4 645/645 与降级 7/7 保持通过。新增 `check-size-gate.cjs`、`bench-gate.cjs`（3 轮中位数 vs 手写基线）、`verify-compat-gates.cjs`（包哈希/版本锁定、高主版本拒绝、未知能力跳过、旧包成对回滚）、`write-build-manifest.cjs`、`make-hardening-report.cjs` 与 `retirement.test.cjs`；appcheck exe raw 4,254,208 B / DEFLATE9 3,190,456 B、发行 zip 3,216,210 B，同时满足 ≤3.8 MB 硬上限与 ≤3.5 MB 目标。CI `spec-gates.yml` 在 PR 跑 `--check`/L0/L1/体积/单测/构建，nightly 与 `release.yml` 接入 L2 全量 + 兼容回滚 + 3 轮基准 + 体积；最终验证据 `spec/reports/hardening-report.md/.json`（Node 单测 80/80、放置 15/15、宿主单包探针 15/15、隔离烘焙探针 7/7）。
+
+工单 #35（规范 v1.0 定稿、交付物审计与 Rust/Mac 交接包）：`spec/SPEC.md` 定稿为 v1.0 规范正文（容器/ToC flags `0/1/15`、`SPECS.skinSpecs`、数据模型、契约枚举、CCIR v1 与坐标语义、7 能力矩阵、验收阈值、版本与错误语义、交付物与跨栈交接）；新增 `docs/adr/0008-animal-asset-spec-v1.md` 记录 v1.0 对 ADR 0001–0007 的实现替代关系；`validate-pack.cjs` 与 `pack.schema.json` 对齐压缩 flags 仅允许 FRAMES/TAILS 且取值 `0x0001`/`0x000F`。新增根 `NOTICE.md`（MIT/上游 fork 署名/miniz/派生真值/发行包资产边界），`tools/build.ps1` 发行 zip 纳入 `NOTICE.md`；重打 appcheck zip 为 3,217,280 B（sha256 `481bae1148239eb7e1d5be792f9f5a635e922db03ebe0bad57d0ea8c04ac9a3e`，仅含 `CatCursor.exe`、`LICENSE`、`NOTICE.md`、`README.md`、`README.en.md`，无独立 `.ccpack`/黄金帧），同步 `size-gate.json`、`build-manifest-appcheck.json`、`hardening-report.*`。新增 `spec/DELIVERABLES.md`、`spec/handoff/{README,rust-m2,mac-js-m3}.md`、`spec/tools/audit-v1.cjs`、`spec/tests/finalization.test.cjs` 与 `spec/reports/v1.0-audit.{json,md}`（11/11 项通过：交付物/夹具/schema/规范一致性/许可署名/资产锁定/validator/转换器冷检查/报告一致性/发行包内容/交接包）；CI `spec-gates.yml` 加入 finalization 测试与审计步骤，nightly 触发 `spec-v*` 标签；发布 annotated tag `spec-v1.0`，注解记录 `format=1.0`、`converter=0.2.0`、`hookCompiler=0.2.0`、参考包 sha256 `ee308dd4…` 与清单 sha256 `a7ed028a…`。Node 全量 86/86 通过（标签存在时校验注解），`audit-v1.cjs --check-tag` 可复验标签。

@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "specVersion": "1.0",
+  "tag": "spec-v1.0",
+  "generatedAt": "2026-12-30T18:59:42.310Z",
+  "ok": true,
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "skipRecompute": false
+  },
+  "lock": {
+    "specVersion": "1.0",
+    "tag": "spec-v1.0",
+    "formatVersion": {
+      "major": 1,
+      "minor": 0
+    },
+    "converter": {
+      "name": "cc-animal-converter",
+      "version": "0.2.0"
+    },
+    "hookCompiler": "0.2.0",
+    "asset": {
+      "pack": {
+        "path": "spec/generated/animals.ccpack",
+        "bytes": 568496,
+        "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f"
+      },
+      "manifest": {
+        "path": "spec/generated/animals.manifest.json",
+        "sha256": "a7ed028af34ba1af144cd7e534b052933ee01b6b09b3bf974f8c9af37dd3d14c"
+      },
+      "embedded": {
+        "path": "spec/generated/embedded/animals.ccpack.deflate",
+        "bytes": 413437,
+        "sha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+      },
+      "skins": 15,
+      "pool": {
+        "frames": 18258,
+        "clips": 493,
+        "hookPrograms": 45,
+        "capabilities": 7
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "deliverables.required-files",
+      "ok": true,
+      "detail": {
+        "files": 68
+      }
+    },
+    {
+      "id": "deliverables.fixtures",
+      "ok": true,
+      "detail": {
+        "l1": 96,
+        "l2": 1641,
+        "conformanceImages": 1634,
+        "batch4Goldens": 456,
+        "degradeEntries": 7
+      }
+    },
+    {
+      "id": "schemas.json",
+      "ok": true,
+      "detail": {
+        "schemas": 7
+      }
+    },
+    {
+      "id": "spec.consistency",
+      "ok": true,
+      "detail": {
+        "capabilities": [
+          "cc.raster.coat-calico.v1",
+          "cc.raster.coat-mask.v1",
+          "cc.raster.fur-shade.v1",
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1",
+          "cc.raster.tail-material.v1",
+          "cc.vector.canine-paint.v1"
+        ]
+      }
+    },
+    {
+      "id": "license.attribution",
+      "ok": true,
+      "detail": {
+        "license": "MIT",
+        "notice": [
+          "NOTICE.md",
+          "spec/NOTICE.md"
+        ],
+        "adr": "0008"
+      }
+    },
+    {
+      "id": "asset.lock",
+      "ok": true,
+      "detail": {
+        "formatVersion": {
+          "major": 1,
+          "minor": 0
+        },
+        "converter": {
+          "name": "cc-animal-converter",
+          "version": "0.2.0"
+        },
+        "hookCompiler": {
+          "version": "0.2.0"
+        },
+        "pack": {
+          "bytes": 568496,
+          "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f"
+        },
+        "manifest": {
+          "bytes": 124935,
+          "sha256": "a7ed028af34ba1af144cd7e534b052933ee01b6b09b3bf974f8c9af37dd3d14c"
+        },
+        "embedded": {
+          "bytes": 413437,
+          "sha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+        },
+        "pool": {
+          "frames": 18258,
+          "clips": 493,
+          "tailRefs": 3051,
+          "uniqueTailCurves": 1685,
+          "hookPrograms": 45,
+          "capabilities": 7
+        },
+        "skins": 15
+      }
+    },
+    {
+      "id": "validator.l0",
+      "ok": true,
+      "detail": {
+        "manifestChecked": true,
+        "warnings": 0
+      }
+    },
+    {
+      "id": "converter.deterministic-check",
+      "ok": true,
+      "detail": {
+        "exit": 0
+      }
+    },
+    {
+      "id": "reports.conformance",
+      "ok": true,
+      "detail": {
+        "l1Vectors": 96,
+        "l1Pass": 97,
+        "l2Samples": 1641,
+        "l2AvgMae": 0.8395561242319868,
+        "l2AvgPsnr": 37.644632590229335,
+        "l2WorstMae": 2.0397907111943674,
+        "batch4Pass": 645,
+        "degradeSkipped": 7,
+        "degradePass": 7,
+        "hardeningOk": true,
+        "compatibilityOk": true,
+        "performanceOk": true
+      }
+    },
+    {
+      "id": "release.package-contents",
+      "ok": true,
+      "detail": {
+        "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+        "bytes": 3217280,
+        "sha256": "481bae1148239eb7e1d5be792f9f5a635e922db03ebe0bad57d0ea8c04ac9a3e",
+        "entries": [
+          "CatCursor.exe",
+          "LICENSE",
+          "NOTICE.md",
+          "README.en.md",
+          "README.md"
+        ]
+      }
+    },
+    {
+      "id": "handoff.external-stacks",
+      "ok": true,
+      "detail": {
+        "rust": "spec/handoff/rust-m2.md",
+        "macJs": "spec/handoff/mac-js-m3.md"
+      }
+    }
+  ],
+  "zip": {
+    "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+    "bytes": 3217280,
+    "sha256": "481bae1148239eb7e1d5be792f9f5a635e922db03ebe0bad57d0ea8c04ac9a3e",
+    "entries": [
+      "CatCursor.exe",
+      "LICENSE",
+      "NOTICE.md",
+      "README.en.md",
+      "README.md"
+    ]
+  },
+  "errors": []
+}

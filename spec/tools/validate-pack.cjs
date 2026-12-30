@@ -131,8 +131,8 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
         fail('unsupported_section_flags', `${name}: section flags 0x${storedFlags.toString(16)} are not supported`, { section: name, offset: e.tocOffset + 6 });
         continue;
       }
-      if (storedFlags === POOL_TRANSFORM_FLAGS && e.type !== SECTION.FRAMES && e.type !== SECTION.TAILS) {
-        fail('unsupported_section_flags', `${name}: pool transform flags are only valid for FRAMES/TAILS`, { section: name, offset: e.tocOffset + 6 });
+      if (e.type !== SECTION.FRAMES && e.type !== SECTION.TAILS) {
+        fail('unsupported_section_flags', `${name}: compressed storage (flags 0x${storedFlags.toString(16)}) is only supported for FRAMES/TAILS in v1.0`, { section: name, offset: e.tocOffset + 6 });
         continue;
       }
       if (def.stride === null) {

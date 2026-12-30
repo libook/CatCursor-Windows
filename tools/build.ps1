@@ -10,7 +10,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Placement regression test build failed' }
 & "$PSScriptRoot/../tests/native/build/placement_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Placement regression test failed' }
-Compress-Archive -LiteralPath "$publish/CatCursor.exe","$root/LICENSE","$root/README.md","$root/README.en.md" -DestinationPath $zip -Force
+Compress-Archive -LiteralPath "$publish/CatCursor.exe","$root/LICENSE","$root/NOTICE.md","$root/README.md","$root/README.en.md" -DestinationPath $zip -Force
 $zipBytes = (Get-Item -LiteralPath $zip).Length
 if ($zipBytes -gt 3800000) { throw "Release zip $zipBytes B exceeds 3.8 MB hard cap" }
 if ($zipBytes -gt 3500000) { Write-Warning "Release zip $zipBytes B exceeds 3.5 MB target (hard cap 3.8 MB still satisfied)" }

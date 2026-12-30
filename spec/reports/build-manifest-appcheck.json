@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-30T18:41:13.337Z",
+  "generatedAt": "2026-12-30T18:55:49.924Z",
   "engine": {
     "name": "catcursor-cpp",
     "apiMajor": 1
@@ -24,8 +24,8 @@
     },
     "zip": {
       "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
-      "bytes": 3216210,
-      "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac"
+      "bytes": 3217280,
+      "sha256": "481bae1148239eb7e1d5be792f9f5a635e922db03ebe0bad57d0ea8c04ac9a3e"
     }
   }
 }

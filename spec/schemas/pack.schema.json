@@ -41,8 +41,8 @@
           "version": { "type": "integer", "const": 1, "x-offset": 4, "x-type": "u16" },
           "flags": {
             "type": "integer",
-            "const": 0,
-            "description": "Reserved. Bit 0 is reserved for optional per-section DEFLATE; v1.0 requires 0.",
+            "enum": [0, 1, 15],
+            "description": "Section storage flags. 0 = uncompressed. For FRAMES/TAILS only: 1 = raw DEFLATE (RFC1951) of dense record bytes; 15 (0x000F) = lossless planar+delta32+byteplane pool transform followed by raw DEFLATE. Any other flag/combination or non-pool compressed section is rejected by v1.0.",
             "x-offset": 6,
             "x-type": "u16"
           },
@@ -162,7 +162,7 @@
           "title": "SPECS",
           "x-optional": true,
           "x-stride": null,
-          "description": "Optional canonical UTF-8 JSON object holding extracted animal geometry and coat palette specs: {\"animals\":{...},\"coats\":{...}}. itemCount equals byteLength. v1 readers that do not use SPECS still validate and skip it cleanly."
+          "description": "Optional canonical UTF-8 JSON object holding extracted animal geometry, coat palette and exact per-skin specs: {\"animals\":{...},\"coats\":{...},\"skinSpecs\":{\"<skinKey>\":{\"animalName\":\"...\",\"coatName\":\"...\",\"animal\":{...},\"coat\":{...}}}}. skinSpecs is authoritative for a skin's animal/coat spec and scale; animals/coats remain compatibility maps (first occurrence wins for duplicate names). itemCount equals byteLength. v1 readers that do not use SPECS still validate and skip it cleanly."
         },
         "0x0050": {
           "title": "EVENT_SLOTS",

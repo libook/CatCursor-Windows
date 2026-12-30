@@ -36,9 +36,9 @@
     },
     "zip": {
       "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
-      "bytes": 3216210,
+      "bytes": 3217280,
       "deflateBytes": null,
-      "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac",
+      "sha256": "481bae1148239eb7e1d5be792f9f5a635e922db03ebe0bad57d0ea8c04ac9a3e",
       "hardCap": 3800000,
       "target": 3500000
     }
