@@ -23,15 +23,34 @@ struct Checker {
     double worstClearance = 1e9;
     double highestTop = 1e9;
     std::string error;
+    bool trace = false;
+    std::vector<int> traceKind;
+    std::vector<double> traceX, traceY;
+    // Existing scenarios validate placement on every frame; the long settle
+    // trace samples geometry every N frames while checking every clip/anchor.
+    int geometryStride = 1;
 
     void fail(const char* what) {
         if (error.empty()) error = what;
+    }
+
+    void resetTrace(bool enabled) {
+        trace = enabled;
+        traceKind.clear();
+        traceX.clear();
+        traceY.clear();
     }
 
     void onFrame(const Sprite& fb, double x, double y, int) {
         ++frames;
         if (!pet) { fail("missing pet"); return; }
         if (fb.silhouette.empty()) { fail("empty silhouette"); return; }
+        if (trace) {
+            traceKind.push_back(fb.id >> 16);
+            traceX.push_back(x);
+            traceY.push_back(y);
+        }
+        if (geometryStride > 1 && (frames - 1) % geometryStride != 0) return;
         const double radius = placement::kPointerClearanceLogicalPx * pet->dpi + 0.5;
         const double minTop = pet->area.top + placement::kTopFenceLogicalPx * pet->dpi;
         double nearest = 1e9;
@@ -64,6 +83,57 @@ struct Scenario {
     bool ok = true;
     std::string error;
 };
+
+bool isLocomotionClip(int kind) {
+    switch (kind) {
+    case ClipWalk: case ClipRun:
+    case NK_SlowWalk: case NK_LastStep:
+    case NK_PushLastStep: case NK_PushSlowWalk:
+    case NK_PushWalk: case NK_PushRun:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// After arrival the state machine must stay stopped: rest-cycle skins must
+// render NK_Idle with a stable displayed anchor (no LastStep<->Idle limit
+// cycle); legacy skins must not switch back to walk/run clips.
+bool verifySettled(const Checker& checker, size_t from, size_t to, bool restCycle,
+                   std::string& error) {
+    if (to > checker.traceKind.size()) to = checker.traceKind.size();
+    if (from >= to) {
+        error = "empty settle window";
+        return false;
+    }
+    for (size_t i = from; i < to; ++i) {
+        const int kind = checker.traceKind[i];
+        if (isLocomotionClip(kind) || (restCycle && kind != NK_Idle)) {
+            char buf[160];
+            std::snprintf(buf, sizeof(buf), "unstable clip %d at settle frame %zu/%zu",
+                          kind, i - from, to - from);
+            error = buf;
+            return false;
+        }
+    }
+    if (restCycle) {
+        double minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        for (size_t i = from; i < to; ++i) {
+            minX = std::min(minX, checker.traceX[i]);
+            maxX = std::max(maxX, checker.traceX[i]);
+            minY = std::min(minY, checker.traceY[i]);
+            maxY = std::max(maxY, checker.traceY[i]);
+        }
+        const double spread = std::max(maxX - minX, maxY - minY);
+        if (spread > 0.2) {
+            char buf[160];
+            std::snprintf(buf, sizeof(buf), "settle anchor jitter %.3f px", spread);
+            error = buf;
+            return false;
+        }
+    }
+    return true;
+}
 
 void resetPet(Pet& pet, int coat, POINT pointer) {
     pet.coat = coat;
@@ -259,6 +329,80 @@ int main() {
                         : (!sawWake ? "wake path was never entered" : "presentCat bypassed"));
             return 1;
         }
+
+        // 4) Settle stability: after the cat arrives, it must stay idle with a
+        //    stable displayed anchor (the LastStep/Idle placement feedback
+        //    loop used to toggle every few frames). Check both stationary from
+        //    start and moving to a new pointer location, at the default size.
+        const bool restCycle = supportsRestCycle(coat);
+        const double settleDt = 1.0 / 30.0;
+        const int stationaryFrames = restCycle ? 135 : 90;
+        const size_t settleFrom = restCycle ? 100u : 50u;
+        checker.geometryStride = 10;
+        resetPet(pet, coat, center);
+        pet.size = 78;
+        pet.angle = -pi / 4; // match the runtime's fresh-cat default orientation
+        checker.resetTrace(true);
+        checker.frames = 0;
+        checker.error.clear();
+        double settleTime = 0;
+        int settleCalls = 0;
+        for (int i = 0; i < stationaryFrames; ++i) {
+            checker.pointer = center;
+            pet.render(center, settleTime, settleDt);
+            ++settleCalls;
+            settleTime += settleDt;
+            if (!checker.error.empty()) break;
+        }
+        std::string settleError;
+        if (!checker.error.empty() || checker.frames != settleCalls) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "stationary-settle",
+                        coats[coat].key,
+                        !checker.error.empty() ? checker.error.c_str() : "presentCat bypassed");
+            return 1;
+        }
+        if (!verifySettled(checker, settleFrom, size_t(stationaryFrames), restCycle,
+                           settleError)) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "stationary-settle",
+                        coats[coat].key, settleError.c_str());
+            return 1;
+        }
+
+        resetPet(pet, coat, center);
+        pet.size = 78;
+        pet.angle = -pi / 4;
+        checker.resetTrace(true);
+        checker.frames = 0;
+        checker.error.clear();
+        settleTime = 0;
+        settleCalls = 0;
+        auto feed = [&](POINT q) {
+            checker.pointer = q;
+            pet.render(q, settleTime, settleDt);
+            ++settleCalls;
+            settleTime += settleDt;
+        };
+        for (int i = 0; i < 10 && checker.error.empty(); ++i) feed(center);
+        const POINT moved{center.x, center.y - 80};
+        for (int i = 0; i < 15 && checker.error.empty(); ++i) feed(moved);
+        const size_t holdStart = checker.traceKind.size();
+        const int holdFrames = restCycle ? 30 : 20;
+        for (int i = 0; i < holdFrames && checker.error.empty(); ++i) feed(moved);
+        if (!checker.error.empty() || checker.frames != settleCalls) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "move-settle",
+                        coats[coat].key,
+                        !checker.error.empty() ? checker.error.c_str() : "presentCat bypassed");
+            return 1;
+        }
+        if (!verifySettled(checker, holdStart + 8, checker.traceKind.size(), restCycle,
+                           settleError)) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "move-settle",
+                        coats[coat].key, settleError.c_str());
+            return 1;
+        }
+        checker.resetTrace(false);
+        checker.geometryStride = 1;
+
         std::printf("PASS coat=%d skin=%s wakeClearance=%.2f\n", coat, coats[coat].key,
                     checker.worstClearance);
     }
