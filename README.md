@@ -107,9 +107,9 @@ node tools\rig\golden_regress.cjs --quick
 
 仓库包含 `.github/workflows/release.yml`，使用 GitHub 托管的 `windows-latest` 运行器：
 
-- 推送 `v*` 标签（例如 `v1.6.0`）时，自动调用 `tools\build.ps1` 构建，校验标签版本与 `CatCursor.exe` 的 `ProductVersion` 一致，上传 `CatCursor-Windows-x64.zip`、`CatCursor.exe`、`checksums.txt` 构建产物，并创建对应的 GitHub Release（附带自动生成的发布说明）。
+- 推送 `v*` 标签（例如 `v1.6.0`）时，自动调用 `tools\build.ps1` 构建，校验标签版本与 `CatCursor.exe` 的 `ProductVersion` 一致，上传 `CatCursor-Windows-x64.zip`、`CatCursor.exe`、`checksums.txt` 构建产物，并创建对应的 GitHub Release（发布说明取自 `docs/releases/<tag>.md`，同版本说明文件缺失时回退为 GitHub 自动生成的说明）。
 - 也可以在 Actions 页面手动运行 `workflow_dispatch`，只构建并上传 Actions artifact，不创建 Release。
-- 发布新版本前请先把 `src/app.rc` 中的 `FILEVERSION` 更新为对应版本号并提交，再打标签推送：
+- 发布新版本前请先把 `src/app.rc` 中的 `FILEVERSION` 更新为对应版本号、在 `docs/releases/` 下新增 `<tag>.md` 发布说明并提交，再打标签推送：
 
 ```powershell
 git tag v1.6.0

@@ -64,11 +64,22 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           $tag = $env:GITHUB_REF_NAME
+          $notesFile = "docs/releases/$tag.md"
+          $hasNotes = Test-Path -LiteralPath $notesFile
           & gh release view $tag --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $tag already exists; uploading assets with --clobber."
+            if ($hasNotes) {
+              Write-Host "Updating release notes from $notesFile."
+              & gh release edit $tag --notes-file $notesFile
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
             & gh release upload $tag dist/CatCursor-Windows-x64.zip dist/native/CatCursor.exe dist/checksums.txt --clobber
+          } elseif ($hasNotes) {
+            Write-Host "Creating release $tag with notes from $notesFile."
+            & gh release create $tag dist/CatCursor-Windows-x64.zip dist/native/CatCursor.exe dist/checksums.txt --title "CatCursor Windows $tag" --notes-file $notesFile
           } else {
+            Write-Host "No $notesFile found; creating release $tag with generated notes."
             & gh release create $tag dist/CatCursor-Windows-x64.zip dist/native/CatCursor.exe dist/checksums.txt --title "CatCursor Windows $tag" --generate-notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
