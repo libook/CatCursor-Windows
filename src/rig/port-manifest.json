@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "generator": "tools/rig/export_animals.cjs",
-  "source": "Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs; Resources/upstream/animals.js (upstream VM)",
+  "source": "Resources/upstream/cat.js + calico.js + golden.js + cat_models.cjs + silver_rest.cjs + breed_rest.cjs + tools/rig/skins.cjs; Resources/upstream/animals.js (upstream VM)",
   "arrays": [
     "black",
     "orange",
@@ -14,7 +14,10 @@
     "dachshund",
     "retriever",
     "hamster",
-    "rabbit"
+    "rabbit",
+    "silver",
+    "devon",
+    "longhair"
   ],
   "rigs": {
     "local": {
@@ -830,6 +833,260 @@
           "coats": [
             "maodie"
           ]
+        },
+        "silver": {
+          "kind": "",
+          "word": "MEOW",
+          "dim": {
+            "skull": [
+              28,
+              21.6,
+              21.2
+            ],
+            "thigh": 11,
+            "shin": 10,
+            "upper": 10,
+            "fore": 10,
+            "tailN": 12,
+            "tailLen": 53,
+            "tailR0": 6.5,
+            "tailR1": 4.1,
+            "outline": 2,
+            "eyeAz": 0.485,
+            "eyeEl": 0.12,
+            "eyeR": 5.1,
+            "eyeW": 1.45,
+            "spinEl": 0.99,
+            "spinR": 7.4,
+            "spokeL": 5.4,
+            "spokeW": 3.5,
+            "pupilCloseAt": 0.14
+          },
+          "body": {
+            "pelvis": [
+              18.2,
+              23
+            ],
+            "mid": [
+              16.7,
+              23.5
+            ],
+            "chest": [
+              17.6,
+              21.6
+            ],
+            "neck": [
+              13,
+              14.8
+            ],
+            "front": [
+              7,
+              5.6
+            ],
+            "back": [
+              [
+                9.5,
+                12.5
+              ],
+              [
+                6.4,
+                9.2
+              ]
+            ],
+            "paw": 4.9,
+            "foot": [
+              4,
+              6.3,
+              4.65
+            ],
+            "floorBridges": false
+          },
+          "hooks": {
+            "face": "800a07b36034",
+            "ears": "206ae3783f5e",
+            "paint": "30c372ebdf45",
+            "pose": "83643ac852a3",
+            "tailPaint": "65dd2b4260e6"
+          },
+          "hookMask": 181,
+          "family": "silver",
+          "signature": "face:800a07b36034||ears:206ae3783f5e||paint:30c372ebdf45|pose:83643ac852a3",
+          "known": true,
+          "cppStatus": "implemented",
+          "cppSupports": 181,
+          "suggestedFamily": "",
+          "coats": [
+            "silver"
+          ]
+        },
+        "devon": {
+          "kind": "",
+          "word": "MEOW",
+          "dim": {
+            "skull": [
+              23.6,
+              18.3,
+              20
+            ],
+            "thigh": 13.7,
+            "shin": 13.6,
+            "upper": 13.2,
+            "fore": 13.4,
+            "tailN": 12,
+            "tailLen": 68,
+            "tailR0": 3.45,
+            "tailR1": 1.25,
+            "outline": 2.2,
+            "eyeAz": 0.485,
+            "eyeEl": 0.12,
+            "eyeR": 5.2,
+            "eyeW": 1.55,
+            "spinEl": 0.99,
+            "spinR": 7.4,
+            "spokeL": 5.4,
+            "spokeW": 3.5
+          },
+          "body": {
+            "pelvis": [
+              12.8,
+              15.4
+            ],
+            "mid": [
+              12,
+              15.7
+            ],
+            "chest": [
+              13,
+              15
+            ],
+            "neck": [
+              9.5,
+              11.2
+            ],
+            "front": [
+              4.8,
+              3.65
+            ],
+            "back": [
+              [
+                6.1,
+                8.8
+              ],
+              [
+                3.9,
+                6.1
+              ]
+            ],
+            "paw": 3.45,
+            "foot": [
+              3.15,
+              4.7,
+              3.55
+            ],
+            "legSegments": 12,
+            "floorBridges": false
+          },
+          "hooks": {
+            "face": "800a07b36034",
+            "ears": "206ae3783f5e",
+            "paint": "d69816e145c6",
+            "pose": "4088d14e2b4e",
+            "tailShape": "a4fdde8905fb"
+          },
+          "hookMask": 309,
+          "family": "devon",
+          "signature": "face:800a07b36034||ears:206ae3783f5e||paint:d69816e145c6|pose:4088d14e2b4e",
+          "known": true,
+          "cppStatus": "implemented",
+          "cppSupports": 309,
+          "suggestedFamily": "",
+          "coats": [
+            "devon"
+          ]
+        },
+        "longhair": {
+          "kind": "",
+          "word": "MEOW",
+          "dim": {
+            "skull": [
+              27,
+              20.3,
+              19.8
+            ],
+            "thigh": 10,
+            "shin": 8.5,
+            "upper": 8.5,
+            "fore": 8.5,
+            "tailN": 12,
+            "tailLen": 54,
+            "tailR0": 6.7,
+            "tailR1": 4.9,
+            "outline": 2,
+            "eyeAz": 0.485,
+            "eyeEl": 0.12,
+            "eyeR": 4.9,
+            "eyeW": 1.55,
+            "spinEl": 0.99,
+            "spinR": 7.4,
+            "spokeL": 5.4,
+            "spokeW": 3.5
+          },
+          "body": {
+            "pelvis": [
+              16.1,
+              22.3
+            ],
+            "mid": [
+              14.9,
+              22.4
+            ],
+            "chest": [
+              16.8,
+              21.3
+            ],
+            "neck": [
+              15,
+              16
+            ],
+            "front": [
+              6.8,
+              5.4
+            ],
+            "back": [
+              [
+                9.4,
+                12.5
+              ],
+              [
+                6.4,
+                9.1
+              ]
+            ],
+            "paw": 4.7,
+            "foot": [
+              4,
+              6.1,
+              4.6
+            ]
+          },
+          "hooks": {
+            "face": "800a07b36034",
+            "ears": "206ae3783f5e",
+            "paint": "b7c7b0e0e163",
+            "pose": "338076dd14a7",
+            "lumps": "e90a2e6a98ab",
+            "tailRadius": "21fe06e5ee83"
+          },
+          "hookMask": 629,
+          "family": "longhair",
+          "signature": "face:800a07b36034||ears:206ae3783f5e||paint:b7c7b0e0e163|pose:338076dd14a7",
+          "known": true,
+          "cppStatus": "implemented",
+          "cppSupports": 629,
+          "suggestedFamily": "",
+          "coats": [
+            "longhair"
+          ]
         }
       }
     },
@@ -1639,6 +1896,70 @@
         "pose": "3f037753a372",
         "lumps": "b7a484c99648"
       }
+    },
+    {
+      "key": "silver",
+      "title": "银渐层",
+      "rig": "local",
+      "coat": "silver",
+      "animationAnimal": "silver",
+      "owner": "silver",
+      "animalScale": 1,
+      "family": "silver",
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:30c372ebdf45|pose:83643ac852a3",
+      "known": true,
+      "cppStatus": "implemented",
+      "hookMask": 181,
+      "hooks": {
+        "face": "800a07b36034",
+        "ears": "206ae3783f5e",
+        "paint": "30c372ebdf45",
+        "pose": "83643ac852a3",
+        "tailPaint": "65dd2b4260e6"
+      }
+    },
+    {
+      "key": "devon",
+      "title": "三花德文",
+      "rig": "local",
+      "coat": "devon",
+      "animationAnimal": "devon",
+      "owner": "devon",
+      "animalScale": 1,
+      "family": "devon",
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:d69816e145c6|pose:4088d14e2b4e",
+      "known": true,
+      "cppStatus": "implemented",
+      "hookMask": 309,
+      "hooks": {
+        "face": "800a07b36034",
+        "ears": "206ae3783f5e",
+        "paint": "d69816e145c6",
+        "pose": "4088d14e2b4e",
+        "tailShape": "a4fdde8905fb"
+      }
+    },
+    {
+      "key": "longhair",
+      "title": "蓝灰英长",
+      "rig": "local",
+      "coat": "longhair",
+      "animationAnimal": "longhair",
+      "owner": "longhair",
+      "animalScale": 1,
+      "family": "longhair",
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:b7c7b0e0e163|pose:338076dd14a7",
+      "known": true,
+      "cppStatus": "implemented",
+      "hookMask": 629,
+      "hooks": {
+        "face": "800a07b36034",
+        "ears": "206ae3783f5e",
+        "paint": "b7c7b0e0e163",
+        "pose": "338076dd14a7",
+        "lumps": "e90a2e6a98ab",
+        "tailRadius": "21fe06e5ee83"
+      }
     }
   ],
   "families": [
@@ -1756,6 +2077,45 @@
       "cppStatus": "implemented",
       "skins": [
         "rabbit"
+      ],
+      "rigs": {
+        "local": true
+      },
+      "suggested": ""
+    },
+    {
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:30c372ebdf45|pose:83643ac852a3",
+      "family": "silver",
+      "known": true,
+      "cppStatus": "implemented",
+      "skins": [
+        "silver"
+      ],
+      "rigs": {
+        "local": true
+      },
+      "suggested": ""
+    },
+    {
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:d69816e145c6|pose:4088d14e2b4e",
+      "family": "devon",
+      "known": true,
+      "cppStatus": "implemented",
+      "skins": [
+        "devon"
+      ],
+      "rigs": {
+        "local": true
+      },
+      "suggested": ""
+    },
+    {
+      "signature": "face:800a07b36034||ears:206ae3783f5e||paint:b7c7b0e0e163|pose:338076dd14a7",
+      "family": "longhair",
+      "known": true,
+      "cppStatus": "implemented",
+      "skins": [
+        "longhair"
       ],
       "rigs": {
         "local": true

@@ -339,7 +339,9 @@ struct RigRenderer {
             case 20: { // OP_RECT_RADIAL
                 uint32_t argb = (uint32_t)c[i++]; float alphaMul = (float)c[i++];
                 float x = (float)c[i++], y = (float)c[i++], w = (float)c[i++], h = (float)c[i++];
-                float cx = (float)c[i++], cy = (float)c[i++], r0 = (float)c[i++], r1 = (float)c[i++];
+                float cx = (float)c[i++], cy = (float)c[i++];
+                float ix = (float)c[i++], iy = (float)c[i++];
+                float r0 = (float)c[i++], r1 = (float)c[i++];
                 int ns = (int)c[i++];
                 std::vector<D2D1_GRADIENT_STOP> gs; makeStops(gs, c + i, ns, alphaMul); i += ns * 2;
                 if (r1 > 0.0001f && r0 > 0.0f) {
@@ -348,7 +350,7 @@ struct RigRenderer {
                 }
                 ComPtr<ID2D1GradientStopCollection> stops;
                 rigHrCheck(rt->CreateGradientStopCollection(gs.data(), (UINT32)gs.size(), &stops), "Radial stops");
-                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES gp{ D2D1_POINT_2F{cx, cy}, D2D1_POINT_2F{0, 0}, r1, r1 };
+                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES gp{ D2D1_POINT_2F{cx, cy}, D2D1_POINT_2F{ix - cx, iy - cy}, r1, r1 };
                 ComPtr<ID2D1RadialGradientBrush> brush;
                 rigHrCheck(rt->CreateRadialGradientBrush(gp, stops.Get(), &brush), "Radial brush");
                 rt->SetTransform(toD2D(m));

@@ -59,6 +59,11 @@ void App::settings(bool save){
         gEnglish=english;
         pet.tightFollow=tightFollow&&supportsRestCycle(pet.coat);
         pet.tightWake=tightWake;
+        pet.tightSit=tightSit;
+        pet.tightProne=tightProne;
+        pet.tightRestPosition=tightRest;
+        pet.tightDizzy=tightDizzy;
+        pet.tightBoardExit=tightBoard;
         pet.capHz=effectiveHz();
     }
 

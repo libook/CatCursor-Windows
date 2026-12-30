@@ -21,7 +21,7 @@ node tools\rig\golden_regress.cjs --quick
 node tools\rig\golden_regress.cjs --skin black --json dist\golden.json
 ```
 
-当前 12 款皮肤（`black/orange/calico/golden/panda/maodie/dog/pug/dachshund/retriever/hamster/rabbit`）
+当前 15 款皮肤（`black/orange/calico/golden/panda/maodie/dog/pug/dachshund/retriever/hamster/rabbit/silver/devon/longhair`）
 的全量 108 样本基线均已通过，回归阈值在 `golden_regress.cjs` 里（默认
 `avgMAE<=1.5`、`avgPSNR>=34`、`worstMAE<=3.0`）：
 
@@ -32,20 +32,29 @@ node tools\rig\golden_regress.cjs --skin black --json dist\golden.json
 | calico | 0.773 | 37.44 | 1.163 |
 | golden | 0.861 | 38.02 | 1.231 |
 | panda | 0.874 | 36.73 | 1.330 |
-| maodie | 0.853 | 37.18 | 1.159 |
+| maodie | 1.092 | 35.19 | 1.444 |
 | dog | 0.885 | 36.70 | 1.255 |
 | pug | 0.849 | 36.92 | 1.209 |
 | dachshund | 1.133 | 34.67 | 1.814 |
 | retriever | 0.773 | 37.33 | 1.067 |
 | hamster | 0.864 | 36.48 | 2.117 |
 | rabbit | 0.923 | 35.20 | 1.485 |
+| silver | 0.954 | 36.62 | 1.279 |
+| devon | 0.995 | 36.83 | 1.500 |
+| longhair | 0.995 | 37.26 | 1.381 |
+
+说明：上表为旧 16 段经典动作的黄金回归基线；新休息周期/推球片段（NK 18..67）
+由 `node tools\rig\export_rest_clips.cjs`（加 `--check` 校验）生成到
+`src/rig/rest_clips_gen.h`，覆盖银渐层、三花德文、蓝灰英长的专属片段与五只猫
+共享片段，导出后已通过 `src/rig/skins.json` 加载、`rig_test --render` 抽帧与
+三花德文全 905 帧边界核对。
 
 ## 数据流
 
 ```
 Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs ─┐
 Resources/upstream/animals.js (VM, 上游金毛) ───────────────────────────┤
-src/rig/skins.json (12 款皮肤的 key/title/rig/coat/animal) ─────────────┤
+src/rig/skins.json (15 款皮肤的 key/title/rig/coat/animal) ─────────────┤
                                                                         ▼
                                       tools/rig/export_animals.cjs
                                            │              │
@@ -129,8 +138,10 @@ struct CanineHooks final : AnimalHooks {
 | `hamster` | hamster | face/ears/skull/paint/pose | 精确移植（驼背姿态、圆耳、腮囊凸包、脸颊/鼻子贴花、奶油肚皮） |
 | `rabbit` | rabbit | face/ears/skull/lumps/paint/pose | 精确移植（长耳、尾球、门牙/粉鼻贴花、浅色胸腹、动作曲线） |
 
-说明：12 款皮肤现在全部由 `rig_test --list-skins` 标记为 `renderable=1`，并通过
-全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。桌面程序 `src/main.cpp`
+说明：15 款皮肤现在全部由 `rig_test --list-skins` 标记为 `renderable=1`，并通过
+全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。v1.8 新增的
+silver/devon/longhair 与五只猫的新休息周期/推球片段（`src/rig/rest_clips_gen.h`）
+由 C++ 矢量渲染器按 `NewClipKind` 18..67 解码绘制；桌面程序 `src/main.cpp`
 现已默认使用该 C++ 实时矢量渲染器（`graphics.h` 调用 `rig_renderer.h` + `rig_engine.h`），
 发行包不内嵌预烘焙帧；低占用模式按需把帧写入 `%LOCALAPPDATA%\CatCursor\frame-cache` 复用。
 `rig_test` 与 `golden_regress.cjs` 继续用于验证视觉一致性和新动物移植。

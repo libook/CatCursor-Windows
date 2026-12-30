@@ -9,6 +9,7 @@
 #include <cstring>
 #include <vector>
 #include <array>
+#include <functional>
 
 namespace cc {
 
@@ -80,6 +81,10 @@ struct AnimalSpec {
     bool eyes = true, mouth = true;
     bool earLoose = false;
     double bubble = 0;
+    double limbDefinition = 0;
+    double legSegments = 0;
+    bool floorBridges = true;
+    double pupilCloseAt = 1e9;
     ColorSpec colors;
 };
 
@@ -92,6 +97,7 @@ class RigEngine;
 enum HookBit : uint32_t {
     HK_FACE = 1u << 0, HK_FACE_UNDER = 1u << 1, HK_EARS = 1u << 2, HK_SKULL = 1u << 3,
     HK_PAINT = 1u << 4, HK_POSE = 1u << 5, HK_LUMPS = 1u << 6,
+    HK_TAIL_PAINT = 1u << 7, HK_TAIL_SHAPE = 1u << 8, HK_TAIL_RADIUS = 1u << 9,
 };
 struct HookEar {
     double x=0, y=0, z=0, a=0, b=0, hw=0, hh=0, th=0;
@@ -123,6 +129,10 @@ struct AnimalHooks {
     virtual bool paint(RigEngine&, DrawSink&, const Pose&, bool /*hi*/) const { return false; }
     virtual bool faceUnder(RigEngine&, DrawSink&, const Pose&, double /*F*/, bool /*hi*/) const { return false; }
     virtual bool face(RigEngine&, DrawSink&, const Pose&, double /*F*/, bool /*hi*/) const { return false; }
+    // Optional fork hooks: custom tail radius/curve and tail coat painting.
+    virtual double tailRadius(double /*u*/, const AnimalSpec&) const { return -1; }
+    virtual bool tailShape(Skeleton&, const Pose&, const AnimalSpec&) const { return false; }
+    virtual void tailPaint(RigEngine&, DrawSink&, const Pose&) const {}
 };
 
 inline AnimalSpec blackCatSpec(const char* coat = "black") {
@@ -225,8 +235,15 @@ struct DrawSink {
     }
     void fillRectRadial(double x, double y, double w, double h,
                         double cx, double cy, double r0, double r1, const std::vector<GradStop>& stops) {
+        fillRectRadialFocal(x, y, w, h, cx, cy, cx, cy, r0, r1, stops);
+    }
+    // Canvas createRadialGradient(innerX, innerY, r0, outerX, outerY, r1):
+    // outer circle centre/radius plus a separate inner focal centre.
+    void fillRectRadialFocal(double x, double y, double w, double h,
+                             double ox, double oy, double ix, double iy, double r0, double r1,
+                             const std::vector<GradStop>& stops) {
         put(OP_RECT_RADIAL); put((double)st.fill); put(clamp(st.alpha)); put(x); put(y); put(w); put(h);
-        put(cx); put(cy); put(r0); put(r1); put((double)stops.size());
+        put(ox); put(oy); put(ix); put(iy); put(r0); put(r1); put((double)stops.size());
         for (const auto& s : stops) { put(s.t); put((double)s.argb); }
     }
     double scaleX() const { return std::hypot(M[0], M[1]); }
@@ -287,7 +304,13 @@ struct Skeleton {
     Vec3 dir(const Vec3& p) const { return F.dir(p); }
     Vec3 hp(double x, double y, double z) const { return head + hx*x + hy*y + hz*z; }
     double tailR0 = 4.5, tailR1 = 1.7, tailN = 12;
-    double tr(double n) const { return lerp(tailR0, tailR1, std::pow(clamp(n, 0.0, tailN) / tailN, 0.9)); }
+    const AnimalHooks* hooks = nullptr;
+    const AnimalSpec* spec = nullptr;
+    double tr(double n) const {
+        double u = clamp(n, 0.0, tailN) / tailN;
+        if (hooks && spec) { double r = hooks->tailRadius(u, *spec); if (r >= -0.5) return r; }
+        return lerp(tailR0, tailR1, std::pow(u, 0.9));
+    }
 };
 
 struct IKResult { Vec3 knee, paw; };
@@ -410,6 +433,8 @@ inline Skeleton solveSkeleton(const Pose& Q, const AnimalSpec& spec, const Anima
     o.legBR = solveLeg(Q.legBR, -1, false);
 
     // tail
+    o.tailR0 = spec.tailR0; o.tailR1 = spec.tailR1; o.tailN = spec.tailN;
+    o.hooks = hooks; o.spec = &spec;
     {
         const Pose::Tail& O = Q.tail;
         const int H = std::min(12, std::max(1, (int)std::lround(spec.tailN)));
@@ -444,7 +469,7 @@ inline Skeleton solveSkeleton(const Pose& Q, const AnimalSpec& spec, const Anima
             x = norm3(x - MA * dot(x, MA));
             Vec3 cV = TA[n - 1];
             Vec3 UV = cV + MA * aA;
-            double dV = NA + lerp(spec.tailR0, spec.tailR1, std::pow(n / (double)H, 0.9));
+            double dV = NA + o.tr(n);
             if (Cq && UV.y < dV) {
                 Vec3 GV = UV, FV = x;
                 double KV = clamp((dV - UV.y) / aA, 0, 1);
@@ -474,6 +499,7 @@ inline Skeleton solveSkeleton(const Pose& Q, const AnimalSpec& spec, const Anima
             TA[n] = UV;
         }
         for (int i = 0; i < 13; i++) o.tail[i] = TA[i];
+        if (hooks) hooks->tailShape(o, Q, spec);
     }
 
     o.tailR0 = spec.tailR0; o.tailR1 = spec.tailR1; o.tailN = spec.tailN;
@@ -630,7 +656,7 @@ public:
             double x = front ? spec.frontR[0] : lerp(spec.backR[0][0], spec.backR[0][1], G);
             double gA = front ? spec.frontR[1] : lerp(spec.backR[1][0], spec.backR[1][1], G);
             double TA = spec.pawR;
-            int NA = hi ? 8 : 4;
+            double NA = spec.legSegments > 0 ? spec.legSegments : (hi ? 8 : 4);
             for (int Dq = 0; Dq <= NA; Dq++) {
                 double bq = (double)Dq / NA;
                 T(1 + O, qbez(aA, MA_, H.paw, bq), (1-bq)*(1-bq)*x + 2*bq*(1-bq)*gA + bq*bq*TA, X);
@@ -933,7 +959,9 @@ public:
     }
 
     bool partUsed[9]{};
-    void Aq(double o, int ssStep, const Pose& Q, const Skeleton& y) {
+    double frontSeparation = 0;
+    std::function<void(RigEngine&, const Pose&)> adjustTail;
+    void Aq(double o, int ssStep, const Pose& Q, const Skeleton& y, double sep = 0) {
         mA(o);
         int J = pA * 0, Jn = FA * pA;
         (void)J;
@@ -953,7 +981,7 @@ public:
         double X = Q.root.y;
         double A = y.up;
         double e = (1 - ss(y.pelvis.y - X, 17, 24)) * (1 - ss(std::fabs(Q.root.roll), 0.2, 0.6));
-        if (e > 0.02) {
+        if (e > 0.02 && spec.floorBridges) {
             struct RI { int i; double up; };
             std::vector<RI> rl;
             for (const auto& h : segs) if (h.rim == 1 && h.part != 5) rl.push_back({h.b, std::max(0.0, pq_[h.b] - X - 5)});
@@ -963,14 +991,14 @@ public:
                 if (I >= (int)rl.size()) break;
                 for (int E = I + 1; E < 4; E++) {
                     if (E >= (int)rl.size()) break;
-                    bA(fld[0], rl[I].i, rl[E].i, ssStep, 0, 14*(1-e) + 1.2*std::max(rl[I].up, rl[E].up));
+                    bA(fld[0], rl[I].i, rl[E].i, ssStep, 0, 14*(1-e) + 1.2*std::max(rl[I].up, rl[E].up) + (I==0&&E==1 ? sep*36 : 0));
                 }
                 if (I < 2 && A > 0.05) {
-                    bA(fld[0], (int)chestAt, rl[I].i, ssStep, 0, 14*(1 - e*A) + 1.2*rl[I].up);
+                    bA(fld[0], (int)chestAt, rl[I].i, ssStep, 0, 14*(1 - e*A) + 1.2*rl[I].up + sep*11);
                 }
             }
         }
-        double a = 0.5 + 4.5 * (1 - e);
+        double a = 0.5 + 4.5 * (1 - e) * (1 - spec.limbDefinition * 0.72);
         auto hfun = [](double i, double I, double E) {
             double S = E - std::abs(i - I);
             return (i < I ? i : I) - (S > 0 ? (S*S) / E / 4 : 0);
@@ -1122,8 +1150,9 @@ public:
             int G = J.rim;
             int X = 1 << J.part;
             int A = G == 1 ? X : G == 2 ? (X | (1 << 7) | (1 << 8)) : (X | (1 << 6));
-            double e = G == 3 ? 5 : G == 2 ? 0.8 : 0.6;
-            double a = G == 3 ? 14 : G == 2 ? 5 : 3.6;
+            double limb = (G == 1 && J.part != 5) ? spec.limbDefinition : 0.0;
+            double e = G == 3 ? 5 : G == 2 ? 0.8 : 0.6 - 1.55*limb;
+            double a = G == 3 ? 14 : G == 2 ? 5 : 3.6 - 1.45*limb;
             Proj c{0,0,0}; bool hasC = G == 3;
             if (hasC) c = project((J.part == 7 ? sk.earL : sk.earR).tip);
             std::vector<Poly> polys;
@@ -1153,8 +1182,8 @@ public:
                     int gi = clamp((int)std::lround((k - qV) / uq), 0, pA - 1) * FA
                            + clamp((int)std::lround((u - mq) / uq), 0, FA - 1);
                     double uA = -xA[gi];
-                    if (BA > -1e8 && BA < f + 0.4) {
-                        double val = ss(f - BA, e, a) * ss(uA, 0.8, 2.6);
+                    if (BA > -1e8 && BA < f + 0.4 + limb) {
+                        double val = ss(f - BA, e, a) * ss(uA, 0.8 - 0.6*limb, 2.6 - 0.6*limb);
                         if (hasC) val *= 1 - ss(std::hypot(u - c.x, k - c.y), 7, 15);
                         T[I] = (float)val;
                         if (T[I] > 0) W = true;
@@ -1200,7 +1229,7 @@ public:
                         U = std::max(U, T[m]);
                         E++;
                     }
-                    if (S > 9 && U > 0.45) {
+                    if (S > 9 - 3*limb && U > 0.45) {
                         for (int m = I; m < E; m++) {
                             int D = (i + m) % p;
                             if (m == I) o.moveTo(h[D*2], h[D*2+1]);
@@ -1208,7 +1237,7 @@ public:
                         }
                         for (int m = E - 1; m >= I; m--) {
                             int D = (i + m) % p;
-                            double u = T[D] * F;
+                            double u = T[D] * (F + limb*0.38);
                             o.lineTo(h[D*2] - R[D]*u, h[D*2+1] - iA[D]*u);
                         }
                         o.closePath();

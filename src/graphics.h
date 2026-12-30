@@ -19,6 +19,7 @@
 #include "rig/rig_draw.h"
 #include "rig/rig_animals.h"
 #include "rig/rig_renderer.h"
+#include "rig/rest_clips_gen.h"
 #include "rig/yarn_draw.h"
 
 inline void check(bool ok) { if(!ok) throw std::runtime_error("Windows operation failed"); }
@@ -209,11 +210,11 @@ class SpriteSupply {
             [&](cc::DrawSink& ctx){ cc::drawYarn(ctx,f,32,flipped); });
     }
     std::shared_ptr<Sprite> decode(int id,double scale){
-        int kind=(id>>16)&0x1F;
+        int kind=id>>16;
         int coat=(id>>12)&0xF;
         int local=id&0xFFF;
-        if(kind>=ClipBall) return decodeBall(kind==ClipBallFlip,local,scale);
-        check(kind>=0 && kind<ClipBall && coat>=0 && coat<ccgen::kSkinCount && coat<kNumCoats);
+        if(kind==ClipBall||kind==ClipBallFlip) return decodeBall(kind==ClipBallFlip,local,scale);
+        check(coat>=0 && coat<ccgen::kSkinCount && coat<kNumCoats);
         const auto& skins=ccgen::allSkins();
         const auto& skin=skins[coat];
         check(cc::skinRenderable(skin));
@@ -221,6 +222,44 @@ class SpriteSupply {
             engine.setSpec(skin.spec, cc::hooksForSkin(skin));
             currentCoat=coat;
         }
+        double skinScale=skin.animalScale>0 ? skin.animalScale : (skin.spec.scale>0 ? skin.spec.scale : 1.0);
+        double k=2.0*skinScale*scale;
+        if(kind>=NK_PushIdle){
+            check(supportsRestCycle(coat));
+            const auto* rc=ccgen::findRestClip(coat,kind);
+            check(rc!=nullptr);
+            int dir=rc->count>0?local/rc->count:0;
+            int frame=rc->count>0?local%rc->count:0;
+            check(dir>=0 && dir<rc->dirs && frame>=0 && frame<rc->count);
+            const auto& rf=ccgen::restFrame(*rc,local);
+            double vals[70];
+            for(int i=0;i<70;i++) vals[i]=rf.pose[i];
+            cc::Pose pose;
+            cc::arrayToPose(vals,pose);
+            const float* tail=ccgen::restTail(rf.tail);
+            const bool orange=std::strcmp(coats[coat].key,"orange")==0;
+            const double sitT=rc->count>1?double(frame)/double(rc->count-1):0.0;
+            return rasterize((kind<<16)|((coat&15)<<12)|(local&0xFFF),scale,k,
+                cacheFileName(coats[coat].key,scale),
+                [&](cc::DrawSink& ctx){
+                    if(rf.board>0) drawRestBoard(ctx,rf.board);
+                    ctx.save();
+                    if(rf.height!=0) ctx.translate(0,-cc::CE*rf.height);
+                    engine.frontSeparation=orange?0.72*rf.fold:0.0;
+                    if(tail){
+                        engine.adjustTail=[tail](cc::RigEngine& E,const cc::Pose&){
+                            for(int i=0;i<13;i++) E.sk.tail[i]=cc::Vec3{tail[i*3],tail[i*3+1],tail[i*3+2]};
+                        };
+                    }else engine.adjustTail=nullptr;
+                    engine.draw(ctx,pose,k);
+                    engine.adjustTail=nullptr;
+                    engine.frontSeparation=0;
+                    ctx.restore();
+                    if(rf.fold>0) drawRestFoldedLeg(ctx,engine.sk,rf.fold,orange);
+                    if(kind==NK_Sit) drawRestQuestion(ctx,engine.sk,sitT);
+                });
+        }
+        check(kind>=0 && kind<ClipBall);
         const auto& ci=cc::clipTable()[kind];
         int dir=ci.count>0?local/ci.count:0;
         int frame=ci.count>0?local%ci.count:0;
@@ -229,12 +268,68 @@ class SpriteSupply {
         double yaw=ci.dirs==1 ? -cc::PI/4.0 : cc::TAU*dir/ci.dirs;
         const char* styleName=std::strcmp(skin.family,"canine_upstream")==0 ? "retriever" : skin.coat;
         cc::Pose pose=cc::makeFramePose(ci.key,frame,ci.count,yaw,styleName);
-        double skinScale=skin.animalScale>0 ? skin.animalScale : (skin.spec.scale>0 ? skin.spec.scale : 1.0);
-        double k=2.0*skinScale*scale;
+        engine.adjustTail=nullptr;
+        engine.frontSeparation=0;
         int ballOrCat=kind;
         return rasterize((ballOrCat<<16)|((coat&15)<<12)|(local&0xFFF),scale,k,
             cacheFileName(coats[coat].key,scale),
             [&](cc::DrawSink& ctx){ engine.draw(ctx,pose,k); });
+    }
+    static void drawRestBoard(cc::DrawSink& ctx,double amount){
+        if(amount<=0) return;
+        cc::Proj c=cc::project(cc::Vec3{51.0,113.0,9.0});
+        ctx.save();
+        ctx.translate(c.x,c.y);
+        ctx.st.alpha*=amount;
+        ctx.st.join=1;
+        ctx.beginPath();
+        ctx.moveTo(-44,-11); ctx.lineTo(-21,9); ctx.lineTo(37,0); ctx.lineTo(21,-17); ctx.closePath();
+        ctx.setStroke(0xFFF6F6F3u); ctx.st.lw=2; ctx.stroke();
+        ctx.setFill(0xFFA68A76u); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-44,-11); ctx.lineTo(-21,9); ctx.lineTo(37,0);
+        ctx.lineTo(37,5); ctx.lineTo(-21,14); ctx.lineTo(-44,-6); ctx.closePath();
+        ctx.setFill(0xFF776052u); ctx.fill();
+        ctx.setStroke(0xFFE5DED5u); ctx.st.lw=1.2; ctx.stroke();
+        ctx.restore();
+    }
+    static void drawRestFoldedLeg(cc::DrawSink& ctx,const cc::Skeleton& sk,double opacity,bool orange){
+        if(opacity<=0) return;
+        cc::Proj knee=cc::project(sk.legBL.knee), toe=cc::project(sk.legBL.toe);
+        const double startX=knee.x+1, startY=knee.y-4;
+        const double endX=toe.x-2, endY=toe.y-4.5;
+        ctx.save();
+        ctx.st.alpha*=opacity*0.86;
+        ctx.st.cap=1; ctx.st.join=1; ctx.st.lw=1.25;
+        ctx.setStroke(orange?0xFF994A18u:0xFF404040u);
+        ctx.beginPath();
+        ctx.moveTo(startX,startY);
+        ctx.bezierCurveTo(knee.x-6,knee.y-3,knee.x-7,toe.y-3.5,endX,endY);
+        ctx.stroke();
+        ctx.restore();
+    }
+    static void drawRestQuestion(cc::DrawSink& ctx,const cc::Skeleton& sk,double t){
+        auto ease=[](double x){x=std::clamp(x,0.0,1.0);return x*x*(3-2*x);};
+        const double appear=ease(std::min(1.0,std::max(0.0,(t-0.07)/0.13)));
+        const double fade=ease(std::min(1.0,std::max(0.0,(0.91-t)/0.18)));
+        if(appear<=0||fade<=0) return;
+        cc::Proj left=cc::project(sk.earL.tip), right=cc::project(sk.earR.tip);
+        const double x=(left.x+right.x)/2+6;
+        const double y=std::min(left.y,right.y)-7-4*appear;
+        const double pop=0.68+0.32*appear+0.13*std::sin(cc::PI*appear);
+        ctx.save();
+        ctx.translate(x,y); ctx.scale(pop,pop);
+        ctx.st.alpha*=appear*fade;
+        ctx.st.cap=1; ctx.st.join=1;
+        ctx.beginPath();
+        ctx.moveTo(-3.8,-8);
+        ctx.bezierCurveTo(-3.8,-13,4.8,-13,4.8,-8.5);
+        ctx.bezierCurveTo(4.8,-5.4,0.3,-5.6,0.3,-2.9);
+        ctx.setStroke(0xFFF6F3E8u); ctx.st.lw=4.4; ctx.stroke();
+        ctx.setStroke(0xFF6E5137u); ctx.st.lw=2.25; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0.3,1.4,2.05,0,cc::TAU); ctx.setFill(0xFFF6F3E8u); ctx.fill();
+        ctx.beginPath(); ctx.arc(0.3,1.4,1.12,0,cc::TAU); ctx.setFill(0xFF6E5137u); ctx.fill();
+        ctx.restore();
     }
 public:
     static std::vector<int> frameIds(int coat){
@@ -245,6 +340,19 @@ public:
             Clip c{kind,ci.dirs,ci.count};
             const int n=ci.dirs*ci.count;
             for(int local=0;local<n;++local) ids.push_back(spriteId(coat,c,local));
+        }
+        if(supportsRestCycle(coat)){
+            auto add=[&](const ccgen::RestClip* list,int count){
+                for(int i=0;i<count;i++){
+                    Clip c{list[i].kind,list[i].dirs,list[i].count};
+                    const int n=c.dirs*c.count;
+                    for(int local=0;local<n;++local) ids.push_back(spriteId(coat,c,local));
+                }
+            };
+            int n=0;
+            const ccgen::RestClip* own=ccgen::restClipsFor(coat,n);
+            add(own,n);
+            add(ccgen::kRestClips_shared,ccgen::kRestClipCount_shared);
         }
         const Clip ballC{ClipBall,1,32}, flipC{ClipBallFlip,1,32};
         for(int f=0;f<32;++f){
@@ -285,8 +393,8 @@ public:
         const std::wstring catName=cacheFileName(coats[coat].key,scale);
         const std::wstring ballName=cacheFileName("ball",scale);
         for(int id:frameIds(coat)){
-            const int kind=(id>>16)&0x1F;
-            if(!disk->has(kind>=ClipBall?ballName:catName,uint32_t(id))) return false;
+            const int kind=id>>16;
+            if(!disk->has(kind==ClipBall||kind==ClipBallFlip?ballName:catName,uint32_t(id))) return false;
         }
         return true;
     }
@@ -313,9 +421,9 @@ public:
     std::shared_ptr<const Sprite> sprite(int id,double scale){
         if(auto hit=find(id,scale)) return hit;
         if(readDisk){
-            const int kind=(id>>16)&0x1F;
+            const int kind=id>>16;
             const int coat=(id>>12)&0xF;
-            if(kind>=ClipBall){
+            if(kind==ClipBall||kind==ClipBallFlip){
                 if(auto s=loadFromDisk(cacheFileName("ball",scale),id,scale)) return insert(s);
             }else if(coat>=0 && coat<kNumCoats){
                 if(auto s=loadFromDisk(cacheFileName(coats[coat].key,scale),id,scale)) return insert(s);
