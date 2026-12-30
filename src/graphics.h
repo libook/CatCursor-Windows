@@ -52,11 +52,9 @@ class SpriteSupply {
     cc::RigEngine engine;
     RigRenderer renderer;
     cc::DrawSink sink;
-    std::unique_ptr<FrameDiskCache> disk;
+    std::shared_ptr<FrameDiskCache> disk;
     Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
     int currentCoat=-1;
-    double canvasScale=0;
-    int canvasSize=0;
     bool readDisk=false;
     bool writeDisk=false;
     bool retain=true;
@@ -152,9 +150,10 @@ class SpriteSupply {
         return s;
     }
     static int initialCanvas(double scale){
-        // At most 1.05x the widest skin's scale; a 220-world-unit square gives
-        // comfortable clearance, and rasterize() grows it if a frame touches
-        // the border.
+        // Starting canvas for one frame. Each frame computes its canvas from
+        // scratch instead of inheriting the previous frame's grown canvas:
+        // otherwise the raster origin depends on render order/worker and a
+        // few edges can shift by float rounding (see ADR 0007).
         int need=int(std::ceil(220.0*2.0*1.05*scale));
         int bucket=((need+63)/64)*64;
         return std::clamp(bucket,192,1024);
@@ -162,10 +161,7 @@ class SpriteSupply {
     template<class Draw>
     std::shared_ptr<Sprite> rasterize(int id,double scale,double k,const std::wstring& cacheName,Draw draw,bool baked=true){
         auto s=std::make_shared<Sprite>();
-        if(std::fabs(canvasScale-scale)>1e-9 || canvasSize<=0){
-            canvasScale=scale;
-            canvasSize=initialCanvas(scale);
-        }
+        int canvasSize=initialCanvas(scale);
         for(;;){
             check(renderer.init(canvasSize,canvasSize));
             const int w=canvasSize,h=canvasSize;
@@ -209,7 +205,7 @@ class SpriteSupply {
                 std::memcpy(dst+size_t(y)*cw*4,src+size_t(y)*w*4,size_t(cw)*4);
             s->width=cw; s->height=ch;
             s->x=x0-origin; s->y=y0-origin;
-            s->silhouette.scan(dst,cw,ch,s->x,s->y);
+            if(!writeDisk) s->silhouette.scan(dst,cw,ch,s->x,s->y); // bake workers discard the sprite
             s->id=id; s->scale=scale;
             if(baked) writeBaked(cacheName,id,s->x,s->y,cw,ch,reinterpret_cast<const uint32_t*>(dst));
             return s;
@@ -374,15 +370,25 @@ public:
         }
         return ids;
     }
-    void init(bool staging=false){
+    static void checkRenderable(){
         check(ccgen::kSkinCount==kNumCoats);
         const auto& skins=ccgen::allSkins();
         for(int i=0;i<kNumCoats;i++){
             check(std::strcmp(skins[i].key,coats[i].key)==0);
             check(cc::skinRenderable(skins[i]));
         }
-        disk=std::make_unique<FrameDiskCache>();
+    }
+    void init(bool staging=false){
+        checkRenderable();
+        disk=std::make_shared<FrameDiskCache>();
         disk->init(staging?L"staging":nullptr); // optional; falls back to memory-only if unavailable
+    }
+    // Bake worker: attach the staging cache shared by every worker. The cache
+    // is initialized once per job (call_once), so workers must not wipe or
+    // recreate it here.
+    void initWorker(std::shared_ptr<FrameDiskCache> sharedDisk){
+        checkRenderable();
+        disk=std::move(sharedDisk);
     }
     // Playback mode: decode locally baked PNG frames instead of rasterizing.
     void setBakedMode(bool on){
@@ -393,7 +399,6 @@ public:
         if(on){
             if(disk) disk->closeFiles();
             renderer.shutdown();
-            canvasSize=0; canvasScale=0;
         }else{
             // Leaving baked mode: unmap cache files and drop the WIC factory.
             if(disk) disk->closeFiles();
@@ -423,7 +428,6 @@ public:
         if(disk) disk->closeFiles();
         cache.clear(); used=0;
         renderer.shutdown();
-        canvasSize=0; canvasScale=0;
     }
     void clearMemory(){ cache.clear(); used=0; }
     // Entering settled sleep drops rendered frames once and tightens the LRU
@@ -439,8 +443,6 @@ public:
         cache.clear();
         used=0;
         renderer.shutdown();
-        canvasSize=0;
-        canvasScale=0;
     }
     // Extract the raw 70-channel pose for a stable-gait frame so the runtime can
     // interpolate between gait poses (crisp single skeleton, never a pixel

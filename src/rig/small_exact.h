@@ -713,7 +713,9 @@ struct RabbitExactHooks final : AnimalHooks {
     uint32_t supports() const override {
         return HK_FACE | HK_EARS | HK_SKULL | HK_LUMPS | HK_PAINT | HK_POSE;
     }
-    mutable double lastFold = 0.0; // JS module-global iV (fold from skull hook)
+    // Ear fold is carried in Pose::Ear::fold, written by pose() so skeleton
+    // solving and painting use the same per-frame value regardless of render
+    // order or thread.
 
     void pose(Pose& M, const AnimalSpec&) const override {
         auto Iq = [](double a, double b, double x) { return ss(x, a, b); };
@@ -735,6 +737,7 @@ struct RabbitExactHooks final : AnimalHooks {
         double P = M.eyes.open;
         M.eyes.open = P < 0.42 ? 0.1 * P : lerp(0.042, std::max(P, 0.6), Iq(0.42, 0.5, P));
         M.rabTip = clamp(M.tail.wave, -1.6, 2.2);
+        M.earL.fold = M.earR.fold = M.rabTip;
         M.rabNose = std::sin(M.tail.phase);
         double EA = clamp(std::atan2(M.chest.y - M.pelvis.y,
                                      std::max(4.0, std::hypot(M.chest.x - M.pelvis.x, M.chest.z - M.pelvis.z))),
@@ -744,8 +747,7 @@ struct RabbitExactHooks final : AnimalHooks {
         M.tail.wave = 0; M.tail.phase = 0; M.tail.ground = 0;
     }
 
-    bool skull(const Pose& Q, const AnimalSpec&, std::vector<std::vector<HookSkullLump>>& out) const override {
-        lastFold = Q.rabTip;
+    bool skull(const Pose&, const AnimalSpec&, std::vector<std::vector<HookSkullLump>>& out) const override {
         out.clear();
         out.push_back({ HookSkullLump{12, -8, 8, 9, 8.5, 9.5},
                         HookSkullLump{-12, -8, 8, 9, 8.5, 9.5} });
@@ -753,7 +755,7 @@ struct RabbitExactHooks final : AnimalHooks {
     }
 
     bool ears(int side, const Pose::Ear& e, bool hi, const AnimalSpec&, std::vector<HookEar>& out) const override {
-        out = sm::rabbitEarChain(side, e, lastFold, hi ? 12 : 7);
+        out = sm::rabbitEarChain(side, e, e.fold, hi ? 12 : 7);
         std::reverse(out.begin(), out.end()); // JS Tq(...).reverse(): tip first
         return true;
     }

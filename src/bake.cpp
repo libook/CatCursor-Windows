@@ -1,35 +1,57 @@
 #include "app.h"
+#include <algorithm>
+
+namespace {
+int bakeWorkerCount() {
+        const unsigned hw=std::thread::hardware_concurrency();
+        if(hw==0)return 2;
+        if(hw<=2)return 1;
+        return int(std::min<unsigned>(hw-1,6));
+}
+}
 
 double App::spriteScale() const { return pet.dpi*pet.size/200.0; }
     uint64_t App::targetKey(int coat,double scale) {
     return (uint64_t(uint32_t(coat))<<32)|uint32_t(std::llround(scale*10000.0));
 }
 
-void App::bakeThreadProc(HWND control,BakeJob* job) {
+void App::bakeWorkerProc(HWND control,BakeJob* job) {
         HRESULT co=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
         SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
-        bool ok=false;
         try{
             SpriteSupply worker;
-            worker.init(true);
+            std::call_once(job->stagingOnce,[job]{
+                if(job->staging)job->staging->init(L"staging");
+            });
+            worker.initWorker(job->staging);
             worker.setWriteDisk(true);
             worker.setRetain(false);
             const double scale=job->scale;
-            for(int id:job->ids){
-                if(job->cancel.load(std::memory_order_relaxed)) break;
-                worker.sprite(id,scale);
+            for(;;){
+                if(job->cancel.load(std::memory_order_relaxed))break;
+                const int i=job->next.fetch_add(1,std::memory_order_relaxed);
+                if(i>=job->total)break;
+                worker.sprite(job->ids[size_t(i)],scale);
                 job->done.fetch_add(1,std::memory_order_relaxed);
-                if(worker.writeFailureCount()>0) break;
+                if(worker.writeFailureCount()>0){
+                    job->failures.fetch_add(1,std::memory_order_relaxed);
+                    job->cancel.store(true,std::memory_order_relaxed);
+                    break;
+                }
             }
-            ok=!job->cancel.load() && worker.writeFailureCount()==0 &&
-               job->done.load()==int(job->ids.size());
         }catch(const std::exception& e){
             ccLog(L"bake worker exception: %hs",e.what());
-        }catch(...){ ccLog(L"bake worker exception"); }
-        job->ok.store(ok);
+            job->failures.fetch_add(1,std::memory_order_relaxed);
+            job->cancel.store(true,std::memory_order_relaxed);
+        }catch(...){
+            ccLog(L"bake worker exception");
+            job->failures.fetch_add(1,std::memory_order_relaxed);
+            job->cancel.store(true,std::memory_order_relaxed);
+        }
         if(SUCCEEDED(co))CoUninitialize();
-        if(control)PostMessageW(control,kBakeDoneMessage,WPARAM(job->generation),0);
-    }
+        if(job->alive.fetch_sub(1,std::memory_order_acq_rel)==1 && control)
+            PostMessageW(control,kBakeDoneMessage,WPARAM(job->generation),0);
+}
 
 std::wstring App::bakeHint() const {
         if(bake){
@@ -40,7 +62,7 @@ std::wstring App::bakeHint() const {
             return buf;
         }
         return tr(L"更改即时生效并自动保存",L"Changes apply instantly and are saved automatically");
-    }
+}
 
 void App::removeStaging() {
         std::wstring dir=pet.supply.diskDirectory();
@@ -57,14 +79,14 @@ void App::removeStaging() {
             FindClose(h);
         }
         RemoveDirectoryW((dir+L"staging").c_str());
-    }
+}
 
 void App::cancelBake() {
         if(!bake)return;
-        bake->cancel.store(true);
-        if(bake->thread.joinable())bake->thread.join();
+        bake->cancel.store(true,std::memory_order_relaxed);
+        for(auto& t:bake->threads)if(t.joinable())t.join();
         bake.reset();
-    }
+}
 
 void App::startBake(int coat,double scale,uint64_t key) {
         cancelBake();
@@ -73,11 +95,26 @@ void App::startBake(int coat,double scale,uint64_t key) {
         job->generation=++bakeGeneration;
         job->ids=SpriteSupply::frameIds(coat);
         job->total=int(job->ids.size());
+        job->staging=std::make_shared<FrameDiskCache>();
+        job->startTick=GetTickCount64();
+        const int workers=std::max(1,std::min(job->total,bakeWorkerCount()));
+        job->workers=workers;
+        job->alive.store(workers);
         HWND w=control;BakeJob* raw=job.get();
         bake=job;
-        bake->thread=std::thread([w,raw]{ bakeThreadProc(w,raw); });
-        ccLog(L"bake start coat=%d scale=%.4f frames=%d",coat,scale,job->total);
-    }
+        try{
+            job->threads.reserve(size_t(workers));
+            for(int i=0;i<workers;i++)
+                job->threads.emplace_back([w,raw]{ bakeWorkerProc(w,raw); });
+        }catch(...){
+            job->cancel.store(true,std::memory_order_relaxed);
+            for(auto& t:job->threads)if(t.joinable())t.join();
+            bake.reset();
+            ccLog(L"bake start failed coat=%d scale=%.4f: thread creation",coat,scale);
+            return;
+        }
+        ccLog(L"bake start coat=%d scale=%.4f frames=%d workers=%d",coat,scale,job->total,workers);
+}
 
 bool App::finalizeBake() {
         std::wstring dir=pet.supply.diskDirectory();
@@ -105,13 +142,17 @@ bool App::finalizeBake() {
         pet.supply.pruneDisk(keep);
         removeStaging();
         return true;
-    }
+}
 
 void App::finishBake(uint64_t generation) {
         if(!bake||bake->generation!=generation)return;
-        if(bake->thread.joinable())bake->thread.join();
+        for(auto& t:bake->threads)if(t.joinable())t.join();
+        if(bake->staging)bake->staging->closeFiles();
         const int coat=bake->coat;const double scale=bake->scale;const uint64_t key=bake->key;
-        const bool ok=bake->ok.load();
+        const uint64_t elapsed=GetTickCount64()-bake->startTick;
+        const int failures=bake->failures.load();
+        const bool ok=!bake->cancel.load() && failures==0 &&
+                      bake->done.load()==bake->total;
         bake.reset();
         if(!baked){ removeStaging(); return; }
         const double cur=spriteScale();
@@ -121,18 +162,21 @@ void App::finishBake(uint64_t generation) {
         }
         if(!ok){
             bakeFailedKey=key;
-            ccLog(L"bake failed coat=%d scale=%.4f",coat,scale);
+            ccLog(L"bake failed coat=%d scale=%.4f failures=%d elapsed_ms=%llu",
+                  coat,scale,failures,(unsigned long long)elapsed);
         }else if(finalizeBake()){
             bakeReadyKey=key;
             pet.supply.reloadBaked();
             dirty=true;
-            ccLog(L"bake ready coat=%d scale=%.4f",coat,scale);
+            ccLog(L"bake ready coat=%d scale=%.4f elapsed_ms=%llu",
+                  coat,scale,(unsigned long long)elapsed);
         }else{
             bakeFailedKey=key;
-            ccLog(L"bake finalize failed coat=%d scale=%.4f",coat,scale);
+            ccLog(L"bake finalize failed coat=%d scale=%.4f elapsed_ms=%llu",
+                  coat,scale,(unsigned long long)elapsed);
         }
         refreshSettings();
-    }
+}
 
 void App::ensureBake() {
         if(benchmark)return;
@@ -151,7 +195,7 @@ void App::ensureBake() {
             return;
         }
         startBake(pet.coat,scale,key);
-    }
+}
 
 void App::onBakeTargetChanged() {
         if(!baked){
@@ -165,7 +209,7 @@ void App::onBakeTargetChanged() {
         pet.supply.clearMemory();
         ensureBake();
         refreshSettings();
-    }
+}
 
 void App::setBaked(bool on) {
         if(baked==on)return;
@@ -176,4 +220,4 @@ void App::setBaked(bool on) {
         dirty=true;
         if(on)ensureBake();
         refreshSettings();
-    }
+}

@@ -188,15 +188,20 @@ struct DogPoseScalar { double SE=cc::SE, CE=cc::CE; };
 
 class DogHooks : public AnimalHooks {
 public:
-    mutable DogConfig C;
     uint32_t col(uint32_t v) const { return 0xFF000000u | v; }
 
     const char* family() const override { return "canine"; }
     uint32_t supports() const override { return HK_EARS|HK_SKULL|HK_PAINT|HK_POSE; }
-    void sync(const AnimalSpec& sp) const { C = dogConfigFor(sp); }
+    // Hooks are shared singletons; keep per-frame config thread-local so
+    // concurrent bake workers (and the realtime fallback) cannot race.
+    const DogConfig& sync(const AnimalSpec& sp) const {
+        thread_local DogConfig C;
+        C = dogConfigFor(sp);
+        return C;
+    }
 
     void pose(Pose& p, const AnimalSpec& sp) const override {
-        sync(sp);
+        const DogConfig& C = sync(sp);
         double low = C.LOW, lng = C.LONG;
         if (low > 0 || lng > 0) {
             double xA = clamp((p.pelvis.y - 12) / 10.0, 0, 1);
@@ -207,13 +212,13 @@ public:
         // JS IV(p): rotate [0,-1,0] by root then head as (x,y,z) = (t,l,q)
         double dir[3] = {0, -1, 0};
         auto rot = [&](double v[3], double yaw, double pitch, double roll) {
-            double t = v[0], l = v[1], q = v[2], C, w, V;
-            C = std::cos(yaw); w = std::sin(yaw);
-            V = t * C - q * w; q = t * w + q * C; t = V;
-            C = std::cos(pitch); w = std::sin(pitch);
-            V = l * C + q * w; q = -l * w + q * C; l = V;
-            C = std::cos(roll); w = std::sin(roll);
-            V = t * C + l * w; l = -t * w + l * C; t = V;
+            double t = v[0], l = v[1], q = v[2], cs, w, V;
+            cs = std::cos(yaw); w = std::sin(yaw);
+            V = t * cs - q * w; q = t * w + q * cs; t = V;
+            cs = std::cos(pitch); w = std::sin(pitch);
+            V = l * cs + q * w; q = -l * w + q * cs; l = V;
+            cs = std::cos(roll); w = std::sin(roll);
+            V = t * cs + l * w; l = -t * w + l * cs; t = V;
             v[0] = t; v[1] = l; v[2] = q;
         };
         rot(dir, p.root.yaw, p.root.pitch, p.root.roll);
@@ -235,13 +240,13 @@ public:
     }
 
     bool ears(int side, const Pose::Ear& pe, bool hi, const AnimalSpec& sp, std::vector<HookEar>& out) const override {
-        sync(sp);
+        const DogConfig& C = sync(sp);
         out = dogEars(C, side, pe, hi);
         return true;
     }
 
     bool skull(const Pose& p, const AnimalSpec& sp, std::vector<std::vector<HookSkullLump>>& out) const override {
-        sync(sp);
+        const DogConfig& C = sync(sp);
         auto mk = [](const DogEll& e) { HookSkullLump l; l.x=e.x; l.y=e.y; l.z=e.z; l.rx=e.r[0]; l.ry=e.r[1]; l.rz=e.r[2]; return l; };
         double bA = dogMouthOpen(p);
         auto vq = [&](double j) {
@@ -284,7 +289,7 @@ public:
 
     bool paint(RigEngine& E, DrawSink& o, const Pose& P, bool hi) const override {
         const AnimalSpec& sp = E.spec;
-        sync(sp);
+        const DogConfig& C = sync(sp);
         const Skeleton& sk = E.sk;
         auto colFur = col(sp.colors.fur), colTan = col(sp.colors.tan), colEar = col(sp.colors.ear);
         auto colMouth = col(sp.colors.mouth), colTongue = col(sp.colors.tongue), colNose = col(sp.colors.nose), colRim = col(sp.colors.rim);
