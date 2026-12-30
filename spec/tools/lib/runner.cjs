@@ -405,7 +405,9 @@ function runConformance({
       let l2HardFail = false;
       for (const g of goldens) {
         const start = Date.now();
-        const requires = Array.isArray(g.requires) ? g.requires : [];
+        const requires = Array.isArray(g.requires) && g.requires.length
+          ? g.requires
+          : (typeof g.capability === 'string' && g.capability ? [g.capability] : []);
         const missing = requires.filter(c => !declaredSet.has(c));
         for (const c of requires) ensureCapEntry(c);
         const res = makeEmptyResult(g.id || `l2-${report.stages.l2.results.length}`, 'L2', { requires, missingCapabilities: missing });

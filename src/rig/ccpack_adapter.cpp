@@ -17,6 +17,7 @@
 #include "ccpack_eval.h"
 #include "rig_renderer.h"
 #include "rig_animals.h"
+#include "ccpack_caps.h"
 #include "rig_draw.h"
 
 using namespace ccpack;
@@ -146,8 +147,15 @@ static int doRender(const JValue& envelope, const std::set<std::string>& disable
             if (pa.isArr()) for (const auto& v : pa.a) pv.push_back(v.numOr(0));
             if (pv.size() >= 70) {
                 cc::Pose pose; cc::arrayToPose(pv.data(), pose);
+                std::set<std::string> activeCaps;
+                const JValue& cmds = response.get("result").get("drawCommands");
+                if (cmds.isArr()) for (const auto& c : cmds.a) {
+                    if (c.get("op").isStr() && c.get("op").s == "capability" && c.get("capability").isStr())
+                        activeCaps.insert(c.get("capability").s);
+                }
+                ccpack::caps::FilterHooks filtered(hooks, &activeCaps);
                 cc::RigEngine oldEngine;
-                oldEngine.setSpec(oldSkin->spec, hooks);
+                oldEngine.setSpec(oldSkin->spec, &filtered);
                 oldEngine.draw(sink, pose, sx);
                 drawn = true;
             }

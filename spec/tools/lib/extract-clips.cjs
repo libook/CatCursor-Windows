@@ -212,8 +212,8 @@ function poseArray(p) {
     ];
 }
 
-function makeRecorder(upstream) {
-    const { CatRig, CatPose } = upstream;
+function makeRecorder(upstream, rigOverride) {
+    const { CatRig, CatPose } = rigOverride || upstream;
     return function recordFrame(out, pose, coat, adjustTail, meta = {}) {
         const raw = CatPose.make(pose);
         let tail = null;
@@ -359,9 +359,11 @@ function extractShared({ upstream, contracts, classicTable }) {
 }
 
 function extractClassicForSkin({ upstream, contracts, classicTable }, skin, variant) {
-    const { CatClips } = upstream;
+    const useUpstreamRig = skin.rig === 'upstream' && !!(upstream.upstreamAnim && upstream.upstreamAnim.CatClips);
+    const clipRig = useUpstreamRig ? upstream.upstreamAnim : upstream;
+    const { CatClips } = clipRig;
     const out = { frames: [], clipFrames: [] };
-    const recordFrame = makeRecorder(upstream);
+    const recordFrame = makeRecorder(upstream, clipRig);
     const prevAnimal = CatClips.animal;
     if (variant && variant.animal) CatClips.animal = variant.animal;
     try {

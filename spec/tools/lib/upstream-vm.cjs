@@ -66,6 +66,23 @@ function loadUpstream(root) {
         vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
     }
     loadModule(path.join(src, 'cat_models.cjs'));
+    // Upstream macOS animal bundle (golden/dog/pug/dachshund/hamster/rabbit)
+    // used by rig:"upstream" skins' classic clips. Kept in its own context so
+    // its CatClips/CatRig globals do not collide with the local truth rig.
+    const animCtx = vm.createContext({ console: sandbox.console });
+    vm.runInContext('globalThis.window = globalThis;', animCtx, { filename: 'cc-upstream-anim-init.js' });
+    const animFile = path.join(src, 'animals.js');
+    vm.runInContext(fs.readFileSync(animFile, 'utf8'), animCtx, { filename: animFile });
+    const animGlobal = vm.runInContext('globalThis', animCtx);
+    const upstreamAnim = {
+        context: animCtx,
+        CatRig: animGlobal.CatRig,
+        CatClips: animGlobal.CatClips,
+        CatPose: animGlobal.CatPose,
+    };
+    if (!upstreamAnim.CatRig || !upstreamAnim.CatClips || !upstreamAnim.CatPose) {
+        throw new Error('animals.js did not define CatRig/CatClips/CatPose');
+    }
     const skins = loadModule(path.join(tools, 'rig', 'skins.cjs'));
     const silverRest = loadModule(path.join(src, 'silver_rest.cjs'));
     const breedRest = loadModule(path.join(src, 'breed_rest.cjs'));
@@ -83,6 +100,7 @@ function loadUpstream(root) {
         skinsModule: skins,
         silverRest,
         breedRest,
+        upstreamAnim,
         logs,
     };
 }
