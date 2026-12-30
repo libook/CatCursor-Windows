@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catcursor.local/spec/schemas/pack.schema.json",
+  "title": "CatCursor binary asset pack layout v1.0",
+  "description": "Machine-readable description of the .ccpack binary layout. All multi-byte integers and floats are little-endian. Offsets and section lengths are absolute file offsets / byte lengths. This schema documents the decoded layout; binary validity is enforced by spec/tools/validate-pack.cjs.",
+  "x-format-version": { "major": 1, "minor": 0 },
+  "x-endianness": "little-endian",
+  "x-alignment": 8,
+  "type": "object",
+  "required": ["header", "toc", "sections"],
+  "properties": {
+    "header": {
+      "type": "object",
+      "description": "64-byte fixed file header at offset 0.",
+      "x-byte-size": 64,
+      "required": ["magic", "formatMajor", "formatMinor", "flags", "sectionCount", "tocOffset", "fileSize", "contentDigest"],
+      "properties": {
+        "magic": { "const": "CCPACK\u0000\u0000", "x-offset": 0, "x-type": "u8[8]" },
+        "formatMajor": { "type": "integer", "const": 1, "x-offset": 8, "x-type": "u16" },
+        "formatMinor": { "type": "integer", "minimum": 0, "x-offset": 10, "x-type": "u16" },
+        "flags": { "type": "integer", "const": 0, "x-offset": 12, "x-type": "u32" },
+        "sectionCount": { "type": "integer", "minimum": 0, "x-offset": 16, "x-type": "u32" },
+        "tocOffset": { "type": "integer", "minimum": 64, "x-offset": 20, "x-type": "u32" },
+        "fileSize": { "type": "integer", "minimum": 64, "x-offset": 24, "x-type": "u64" },
+        "contentDigest": {
+          "description": "SHA-256 of header bytes [0,32) concatenated with file bytes [64,fileSize); the digest field itself is excluded.",
+          "x-offset": 32,
+          "x-type": "u8[32]"
+        }
+      }
+    },
+    "toc": {
+      "type": "array",
+      "description": "Fixed 32-byte entries sorted by section type ascending. Offsets and lengths must be 8-byte aligned/bounded; sections must not overlap.",
+      "x-entry-size": 32,
+      "items": {
+        "type": "object",
+        "required": ["type", "version", "flags", "offset", "byteLength", "itemCount", "elementStride", "crc32", "reserved"],
+        "properties": {
+          "type": { "type": "integer", "x-offset": 0, "x-type": "u32" },
+          "version": { "type": "integer", "const": 1, "x-offset": 4, "x-type": "u16" },
+          "flags": {
+            "type": "integer",
+            "const": 0,
+            "description": "Reserved. Bit 0 is reserved for optional per-section DEFLATE; v1.0 requires 0.",
+            "x-offset": 6,
+            "x-type": "u16"
+          },
+          "offset": { "type": "integer", "x-offset": 8, "x-type": "u32" },
+          "byteLength": { "type": "integer", "x-offset": 12, "x-type": "u32" },
+          "itemCount": { "type": "integer", "x-offset": 16, "x-type": "u32" },
+          "elementStride": { "type": "integer", "x-offset": 20, "x-type": "u32" },
+          "crc32": { "type": "integer", "x-offset": 24, "x-type": "u32" },
+          "reserved": { "type": "integer", "const": 0, "x-offset": 28, "x-type": "u32" }
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "description": "Typed sections keyed by hexadecimal section type. Unknown section types are skipped with a warning by v1 readers.",
+      "properties": {
+        "0x0001": {
+          "title": "STRINGS",
+          "x-stride": null,
+          "description": "Packed UTF-8 strings: repeated (u16 byteLength, u8[byteLength] UTF-8). Entry 0 must be the empty string at byte offset 0. Other sections reference string-table entries by byte offset to the u16 length field."
+        },
+        "0x0010": {
+          "title": "FRAMES",
+          "x-stride": 296,
+          "description": "Shared frame pool. 73 little-endian float32 values followed by one int32 tail-curve index (-1 = none)."
+        },
+        "0x0011": {
+          "title": "TAILS",
+          "x-stride": 156,
+          "description": "Shared tail-curve pool. 39 little-endian float32 values (13 points x xyz)."
+        },
+        "0x0020": {
+          "title": "SKINS",
+          "x-stride": 64,
+          "x-record": [
+            { "name": "key", "type": "stringOffset", "offset": 0 },
+            { "name": "title", "type": "stringOffset", "offset": 4 },
+            { "name": "rig", "type": "stringOffset", "offset": 8 },
+            { "name": "animal", "type": "stringOffset", "offset": 12 },
+            { "name": "coat", "type": "stringOffset", "offset": 16 },
+            { "name": "owner", "type": "stringOffset", "offset": 20 },
+            { "name": "family", "type": "stringOffset", "offset": 24 },
+            { "name": "hookFamily", "type": "stringOffset", "offset": 28 },
+            { "name": "animalScale", "type": "f64", "offset": 32 },
+            { "name": "clipStart", "type": "u32", "offset": 40 },
+            { "name": "clipCount", "type": "u32", "offset": 44 },
+            { "name": "capabilityStart", "type": "u32", "offset": 48 },
+            { "name": "capabilityCount", "type": "u32", "offset": 52 },
+            { "name": "flags", "type": "u32", "offset": 56 },
+            { "name": "reserved", "type": "u32", "offset": 60 }
+          ]
+        },
+        "0x0021": {
+          "title": "CLIPS",
+          "x-stride": 32,
+          "x-record": [
+            { "name": "id", "type": "stringOffset", "offset": 0 },
+            { "name": "contractIndex", "type": "u32", "offset": 4 },
+            { "name": "frameStart", "type": "u32", "offset": 8 },
+            { "name": "frameCount", "type": "u32", "offset": 12 },
+            { "name": "duration", "type": "f64", "offset": 16 },
+            { "name": "loop", "type": "u8", "offset": 24 },
+            { "name": "flags", "type": "u8", "offset": 25 },
+            { "name": "reserved16", "type": "u16", "offset": 26 },
+            { "name": "reserved32", "type": "u32", "offset": 28 }
+          ]
+        },
+        "0x0022": {
+          "title": "CONTRACTS",
+          "x-stride": 32,
+          "x-record": [
+            { "name": "id", "type": "stringOffset", "offset": 0 },
+            { "name": "role", "type": "stringOffset", "offset": 4, "enum": ["idle", "locomotion", "push", "rest", "sleep", "wake", "recovery", "gesture", "action", "prop"] },
+            { "name": "placement", "type": "stringOffset", "offset": 8, "enum": ["stable_envelope", "exact_silhouette", "interactive", "ground", "board", "anchor", "screen"] },
+            { "name": "gaitFamily", "type": "stringOffset", "offset": 12, "enum": ["none", "follow_gait", "walk", "run", "push", "rest"] },
+            { "name": "transition", "type": "stringOffset", "offset": 16, "enum": ["cut", "blend", "hold", "return"] },
+            { "name": "version", "type": "u16", "offset": 20 },
+            { "name": "reserved16", "type": "u16", "offset": 22 },
+            { "name": "flags", "type": "u32", "offset": 24 },
+            { "name": "reserved32", "type": "u32", "offset": 28 }
+          ]
+        },
+        "0x0023": {
+          "title": "CAPABILITY_REFS",
+          "x-stride": 4,
+          "description": "Array of u32 string offsets naming declared capability IDs; skins slice this array via capabilityStart/Count."
+        },
+        "0x0024": {
+          "title": "CAPABILITIES",
+          "x-stride": 16,
+          "x-record": [
+            { "name": "id", "type": "stringOffset", "offset": 0, "pattern": "^[a-z][a-z0-9]*(\\.[a-z0-9-]+)+\\.v([0-9]+)$" },
+            { "name": "version", "type": "u16", "offset": 4 },
+            { "name": "flags", "type": "u16", "offset": 6 },
+            { "name": "reserved", "type": "u32", "offset": 8 },
+            { "name": "reserved2", "type": "u32", "offset": 12 }
+          ]
+        },
+        "0x0030": {
+          "title": "HOOK_PROGRAMS",
+          "x-stride": 24,
+          "x-record": [
+            { "name": "name", "type": "stringOffset", "offset": 0 },
+            { "name": "kind", "type": "stringOffset", "offset": 4, "enum": ["pose", "ears", "skull", "lumps", "tailShape", "tailRadius", "paint", "tailPaint", "face", "faceUnder"] },
+            { "name": "codeOffset", "type": "u32", "offset": 8 },
+            { "name": "codeSize", "type": "u32", "offset": 12 },
+            { "name": "stepLimit", "type": "u32", "offset": 16, "maximum": 100000 },
+            { "name": "reserved", "type": "u32", "offset": 20 }
+          ]
+        },
+        "0x0031": {
+          "title": "HOOK_CODE",
+          "x-stride": null,
+          "description": "Raw core-primitive program bytecode; slices are addressed by HOOK_PROGRAMS entries. itemCount equals byteLength."
+        },
+        "0x0050": {
+          "title": "EVENT_SLOTS",
+          "x-stride": 24,
+          "x-record": [
+            { "name": "slot", "type": "stringOffset", "offset": 0 },
+            { "name": "role", "type": "stringOffset", "offset": 4 },
+            { "name": "candidateStart", "type": "u32", "offset": 8 },
+            { "name": "candidateCount", "type": "u32", "offset": 12 },
+            { "name": "flags", "type": "u32", "offset": 16 },
+            { "name": "reserved", "type": "u32", "offset": 20 }
+          ]
+        },
+        "0x0051": {
+          "title": "EVENT_CANDIDATES",
+          "x-stride": 16,
+          "x-record": [
+            { "name": "clipId", "type": "stringOffset", "offset": 0 },
+            { "name": "role", "type": "stringOffset", "offset": 4 },
+            { "name": "priority", "type": "u32", "offset": 8 },
+            { "name": "flags", "type": "u32", "offset": 12 }
+          ]
+        }
+      }
+    }
+  }
+}
