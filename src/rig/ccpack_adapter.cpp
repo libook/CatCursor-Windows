@@ -213,19 +213,23 @@ static int doBench(const JValue& envelope, const std::set<std::string>& disabled
     const JValue& req = envelope.has("request") ? envelope.get("request") : envelope;
     if (req.get("iterations").isNum() && req.get("iterations").numOr(24) > 0) iterations = (int)req.get("iterations").numOr(24);
     iterations = std::max(1, std::min(iterations, 500));
-    static const char* skins[] = {"black", "orange", "golden", "rabbit"};
     static const char* clips[] = {"clip.idle", "clip.walk", "clip.run", "clip.sit"};
+    std::vector<const Skin*> benchSkins;
+    for (const auto& sk : pack.skins()) if (pack.findClip(sk, "clip.idle")) benchSkins.push_back(&sk);
+    if (benchSkins.empty()) return emitJson(errorResponse("bench", "pack has no benchable skins"), 0);
     Engine engine(pack);
     auto makeReq = [&](int i) {
         JValue env = JValue::obj();
         env["protocolVersion"] = JValue::num(1);
         JValue r = JValue::obj();
-        r["skinKey"] = JValue::str(skins[i % 4]);
-        r["clipId"] = JValue::str(clips[(i / 4) % 4]);
+        const Skin* sk = benchSkins[(size_t)i % benchSkins.size()];
+        const char* cid = clips[(i / (int)benchSkins.size()) % 4];
+        const Clip* cl = pack.findClip(*sk, cid);
+        if (!cl && !sk->clips.empty()) { cl = &sk->clips[0]; cid = cl->contract.c_str(); }
+        r["skinKey"] = JValue::str(sk->key);
+        r["clipId"] = JValue::str(cid);
         r["yawIndex"] = JValue::num(0);
         r["direction"] = JValue::num(1);
-        const Skin* sk = pack.findSkin(r.get("skinKey").s);
-        const Clip* cl = sk ? pack.findClip(*sk, r.get("clipId").s) : nullptr;
         int fc = cl && cl->frameCount > 0 ? cl->frameCount : 1;
         r["frame"] = JValue::num((i * 7) % fc);
         env["request"] = r;
@@ -257,7 +261,7 @@ static int doBench(const JValue& envelope, const std::set<std::string>& disabled
     metrics["skinSwitchMs"] = JValue::num(p95);
     metrics["evalTotalMs"] = JValue::num(totalEval);
     JValue workload = JValue::obj();
-    workload["name"] = JValue::str("eval-batch1");
+    workload["name"] = JValue::str("eval-pack");
     workload["iterations"] = JValue::num(iterations);
     workload["metrics"] = metrics;
     JValue workloads = JValue::arr(); workloads.push(workload);
