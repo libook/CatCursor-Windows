@@ -405,6 +405,10 @@ void App::run(){
                             prevWakeFrameDone=doneAt;
                         }
                     }
+                    if(pet.sleeping!=petDeepSleep){
+                        petDeepSleep=pet.sleeping;
+                        pet.supply.setSleepCache(petDeepSleep);
+                    }
                     if(pet.screen!=rateMonitor)refreshDisplayRate();
                     interval=frameInterval();
                     pet.capHz=1.0/interval;

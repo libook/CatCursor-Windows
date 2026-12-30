@@ -65,14 +65,26 @@ class SpriteSupply {
     // Bound both GDI handles and decoded pixels on high-DPI displays. The cache
     // is dropped when the pet sleeps or is paused. Baked mode keeps a smaller
     // window because WIC PNG decoding is cheap; realtime keeps more frames so
-    // vector rasterization is not repeated during motion.
-    size_t cacheBudget=32*1024*1024;
-    size_t cacheMaxEntries=4096;
+    // vector rasterization is not repeated during motion. Settled sleep uses a
+    // tight budget so breathing/turn frames cannot refill the full cache.
+    static constexpr size_t kRealtimeCacheBudget=32*1024*1024;
+    static constexpr size_t kBakedCacheBudget=16*1024*1024;
+    static constexpr size_t kSleepCacheBudget=8*1024*1024;
+    static constexpr size_t kRealtimeCacheEntries=4096;
+    static constexpr size_t kBakedCacheEntries=512;
+    static constexpr size_t kSleepCacheEntries=128;
+    size_t cacheBudget=kRealtimeCacheBudget;
+    size_t cacheMaxEntries=kRealtimeCacheEntries;
+    bool sleepCache=false;
     struct Entry { std::shared_ptr<Sprite> sprite; uint64_t lastUse=0; };
     std::vector<Entry> cache;
     uint64_t tick=0;
     size_t used=0;
 
+    void applyCacheLimits(){
+        cacheBudget=sleepCache?kSleepCacheBudget:(readDisk?kBakedCacheBudget:kRealtimeCacheBudget);
+        cacheMaxEntries=sleepCache?kSleepCacheEntries:(readDisk?kBakedCacheEntries:kRealtimeCacheEntries);
+    }
     void trimCache(){
         while(!cache.empty() && (cache.size()>=cacheMaxEntries || used>cacheBudget)){
             auto victim=std::min_element(cache.begin(),cache.end(),
@@ -377,8 +389,7 @@ public:
         if(readDisk==on) return;
         readDisk=on;
         cache.clear(); used=0;
-        cacheBudget=on ? 16*1024*1024 : 32*1024*1024;
-        cacheMaxEntries=on ? 512 : 4096;
+        applyCacheLimits();
         if(on){
             if(disk) disk->closeFiles();
             renderer.shutdown();
@@ -411,6 +422,14 @@ public:
         canvasSize=0; canvasScale=0;
     }
     void clearMemory(){ cache.clear(); used=0; }
+    // Entering settled sleep drops rendered frames once and tightens the LRU
+    // budget; waking restores the mode's defaults without discarding frames.
+    void setSleepCache(bool on){
+        if(sleepCache==on) return;
+        sleepCache=on;
+        applyCacheLimits();
+        if(on){ cache.clear(); used=0; }
+    }
     // Free all rendered frames and release Direct2D surfaces (sleep, pause).
     void clear(){
         cache.clear();
