@@ -45,7 +45,7 @@ Windows 版使用 C++ 原生矢量实时绘制动物，动作方向为行走、�
 
 Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node tools\rig\export_animals.cjs --check` 检查生成数据是否最新，`node tools\rig\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `tools` 下的 npm 依赖，仅开发验证用）。
 
-所有动物渲染路径都通过 `Pet::presentCat()` 这个唯一显示入口完成放置：正常跟随与待机步态族使用 `src/animation_contract.h` 的片段契约与 `src/rig/gait_envelope_gen.h` 的稳定碰撞包络（同时约束跟随目标和显示锚点），其余非互动片段按当前帧轮廓保持指针净空（`placement::kPointerClearanceLogicalPx * dpi + 0.5`，约一个字）与顶部围栏（`area.top + placement::kTopFenceLogicalPx * dpi`），拍爪/翻滚/拖动/推球等互动动作保持原贴近手感；稳定步态切换由 `Layer::showCross()` 做连续交叉混合。`tests/native/placement_test.cpp` 会遍历 `coats[]` 中全部皮肤，模拟跟随、屏幕顶部、休息与醒来、平滑移动后停步、包络覆盖与契约完整性，并校验每帧位置与 `presentCat` 调用次数；`tools\build.ps1` 自动编译运行该测试，因此以后新增动物或片段若漏接契约、漏生成包络或放置约束会直接构建失败。新增皮肤或修改步态族几何后运行 `tools\generate-gait-envelopes.cmd` 重新生成包络（见 `docs/adr/0005-contract-driven-animation-and-placement.md`）。
+所有动物渲染路径都通过 `Pet::presentCat()` 这个唯一显示入口完成放置：正常跟随与待机步态族使用 `src/animation_contract.h` 的片段契约与 `src/rig/gait_envelope_gen.h` 的稳定碰撞包络（同时约束跟随目标和显示锚点），其余非互动片段按当前帧轮廓保持指针净空（`placement::kPointerClearanceLogicalPx * dpi + 0.5`，约一个字）与顶部围栏（`area.top + placement::kTopFenceLogicalPx * dpi`），拍爪/翻滚/拖动/推球等互动动作保持原贴近手感；稳定步态切换由 `Pet::presentableGaitSprite()` 做姿态级平滑：从当前姿态向目标帧骨骼姿态插值并实时栅格化为单一清晰矢量轮廓（不走像素交叉淡化，避免双肢/双尾重影与移动拖影），过渡结束后回到正常帧缓存。`tests/native/placement_test.cpp` 会遍历 `coats[]` 中全部皮肤，模拟跟随、屏幕顶部、休息与醒来、平滑移动后停步、包络覆盖与契约完整性，并校验每帧位置与 `presentCat` 调用次数；`tools\build.ps1` 自动编译运行该测试，因此以后新增动物或片段若漏接契约、漏生成包络或放置约束会直接构建失败。新增皮肤或修改步态族几何后运行 `tools\generate-gait-envelopes.cmd` 重新生成包络（见 `docs/adr/0005-contract-driven-animation-and-placement.md`）。
 
 ## C++ 原生矢量渲染器
 

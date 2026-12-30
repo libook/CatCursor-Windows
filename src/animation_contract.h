@@ -4,9 +4,22 @@
 // fail when a registered kind has no contract, no stable placement envelope,
 // or breaks the pointer/top-fence/transition invariants.
 #include <cstddef>
+#include <cmath>
 #include "clips.h"
 
 namespace animation {
+
+// Advance one pose-mixing step toward the target gait pose. All channels are
+// linear except root yaw (pose channel 3, see cc::P_ROOT_YAW), which must take
+// the shortest angular path so switching direction across the 0/2pi seam does
+// not spin the rig the long way around.
+inline void advanceGaitPose(double smooth[70], const double target[70], double alpha) {
+    for (int i = 0; i < 70; ++i) {
+        double d = target[i] - smooth[i];
+        if (i == 3) d = std::remainder(d, kFrameTau);
+        smooth[i] += d * alpha;
+    }
+}
 
 enum class ClipRole {
     Unknown, Idle, Locomotion, Push, Rest, Sleep, Wake, Recovery, Gesture, Action, Prop
@@ -27,7 +40,7 @@ struct ClipContract {
     ClipRole role;
     PlacementClass placement;
     GaitFamily family;
-    double blendTau;      // 0: cut; otherwise cross-fade time constant in seconds
+    double blendTau;      // 0: cut; otherwise pose-mix time constant in seconds
     const char* name;
 };
 

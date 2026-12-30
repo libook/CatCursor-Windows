@@ -27,6 +27,7 @@ struct Checker {
     bool trace = false;
     std::vector<int> traceKind;
     std::vector<double> traceX, traceY, traceBlend, traceLogicX, traceLogicY;
+    std::vector<int> traceLocal;
     // Existing scenarios validate placement on every frame; the long settle
     // trace samples geometry every N frames while checking every clip/anchor.
     int geometryStride = 1;
@@ -43,6 +44,7 @@ struct Checker {
         traceBlend.clear();
         traceLogicX.clear();
         traceLogicY.clear();
+        traceLocal.clear();
     }
 
     void onFrame(const Sprite& fb, double x, double y, int) {
@@ -56,6 +58,7 @@ struct Checker {
             traceBlend.push_back(pet->lastPresentBlended ? pet->lastPresentBlend : 0.0);
             traceLogicX.push_back(pet->x);
             traceLogicY.push_back(pet->y);
+            traceLocal.push_back(fb.id & 0xFFF);
         }
         if (geometryStride > 1 && (frames - 1) % geometryStride != 0) return;
         const double radius = placement::kPointerClearanceLogicalPx * pet->dpi + 0.5;
@@ -201,7 +204,7 @@ void verifyContracts(Pet& pet) {
         }
         if (c.family == animation::GaitFamily::FollowGait) {
             if (c.placement != animation::PlacementClass::StableEnvelope || c.blendTau <= 0) {
-                std::printf("FAIL gait clip kind %d must use stable envelope + cross-fade\n", kind);
+                std::printf("FAIL gait clip kind %d must use stable envelope + pose mixing\n", kind);
                 std::exit(1);
             }
         }
@@ -247,6 +250,73 @@ void verifyContracts(Pet& pet) {
                 std::printf("FAIL coat=%d rest clip kind %d has no contract\n", coat, clips[i].kind);
                 std::exit(1);
             }
+        }
+    }
+    // Pose-level gait interpolation needs a raw pose for every frame of every
+    // stable-gait clip on every skin; a new animal/clip that cannot supply a
+    // pose would silently fall back to a hard cut or broken blend, so fail the
+    // build gate here instead.
+    {
+        auto poseSupply = std::make_unique<SpriteSupply>();
+        int restChecked = 0;
+        const int legacyGait[] = {ClipIdle, ClipWalk, ClipRun};
+        const int nkGait[] = {NK_Idle, NK_SlowWalk, NK_LastStep};
+        for (int coat = 0; coat < kNumCoats; ++coat) {
+            for (int kind : legacyGait) {
+                const auto& ci = table[kind];
+                for (int dir = 0; dir < ci.dirs; ++dir) {
+                    for (int frame = 0; frame < ci.count; ++frame) {
+                        const int id = (kind << 16) | ((coat & 15) << 12) |
+                                       ((dir * ci.count + frame) & 0xFFF);
+                        double pose[70];
+                        if (!poseSupply->gaitPose(id, pose)) {
+                            std::printf("FAIL coat=%d skin=%s gait kind %d dir %d frame %d has no pose for mixing\n",
+                                        coat, coats[coat].key, kind, dir, frame);
+                            std::exit(1);
+                        }
+                    }
+                }
+            }
+            for (int kind : nkGait) {
+                if (!supportsRestCycle(coat)) break;
+                const auto* rc = ccgen::findRestClip(coat, kind);
+                if (!rc) continue;
+                ++restChecked;
+                for (int dir = 0; dir < rc->dirs; ++dir) {
+                    for (int frame = 0; frame < rc->count; ++frame) {
+                        const int id = (kind << 16) | ((coat & 15) << 12) |
+                                       ((dir * rc->count + frame) & 0xFFF);
+                        double pose[70];
+                        if (!poseSupply->gaitPose(id, pose)) {
+                            std::printf("FAIL coat=%d skin=%s rest gait kind %d dir %d frame %d has no pose for mixing\n",
+                                        coat, coats[coat].key, kind, dir, frame);
+                            std::exit(1);
+                        }
+                    }
+                }
+            }
+        }
+        if (restChecked == 0) {
+            std::printf("FAIL no skin supplied rest-cycle gait poses\n");
+            std::exit(1);
+        }
+        // Direction changes across the 0/2pi seam must blend root yaw along the
+        // shortest arc (8-direction walk dir 7 -> dir 0 is +45 deg, not -315).
+        const auto& wi = table[ClipWalk];
+        double pLast[70], p0[70], s[70];
+        const int lastDir = wi.dirs - 1;
+        const int idLast = (ClipWalk << 16) | ((lastDir * wi.count) & 0xFFF);
+        const int id0 = (ClipWalk << 16);
+        if (!poseSupply->gaitPose(idLast, pLast) || !poseSupply->gaitPose(id0, p0)) {
+            std::printf("FAIL cannot sample gait poses for yaw seam test\n");
+            std::exit(1);
+        }
+        std::memcpy(s, pLast, sizeof(s));
+        animation::advanceGaitPose(s, p0, 0.5);
+        const double delta = std::remainder(s[3] - pLast[3], kFrameTau);
+        if (!(delta > 0.0 && delta < kFrameTau / wi.dirs)) {
+            std::printf("FAIL gait pose mixing crossed yaw seam the long way (%.3f rad)\n", delta);
+            std::exit(1);
         }
     }
     // gait() may only return contracted locomotion/idle/push kinds.
@@ -612,7 +682,7 @@ int main() {
             feedSmooth(q);
         }
         const size_t stopStart = checker.traceKind.size();
-        const int smoothHold = restCycle ? 40 : 16;
+        const int smoothHold = restCycle ? 40 : 21;
         for (int i = 0; i < smoothHold && checker.error.empty(); ++i) feedSmooth(q);
         if (!checker.error.empty() || checker.frames != smoothCalls) {
             std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "smooth-stop",
@@ -684,19 +754,36 @@ int main() {
             if (!animation::isStableGait(prev) || !animation::isStableGait(cur)) continue;
             ++gaitTransitions;
             if (!(checker.traceBlend[i] > 0.0 && checker.traceBlend[i] < 1.0)) {
-                std::printf("FAIL coat=%d (%s) skin=%s: gait switch %d->%d bypassed cross-fade\n",
+                std::printf("FAIL coat=%d (%s) skin=%s: gait switch %d->%d bypassed pose mixer\n",
+                            coat, "smooth-stop", coats[coat].key, prev, cur);
+                return 1;
+            }
+            // Transition frames must be vector rasters of the interpolated
+            // pose (synthetic local id >= 0x800), not a raw target frame or a
+            // pixel composite of two sprites (which caused ghost limbs/trails).
+            if (checker.traceLocal[i] < 0x800) {
+                std::printf("FAIL coat=%d (%s) skin=%s: gait switch %d->%d mixed flag but presented raw frame\n",
                             coat, "smooth-stop", coats[coat].key, prev, cur);
                 return 1;
             }
             if (i + 1 < ntraces && !(checker.traceBlend[i + 1] > 0.0)) {
-                std::printf("FAIL coat=%d (%s) skin=%s: cross-fade snapped off after switch %d->%d\n",
+                std::printf("FAIL coat=%d (%s) skin=%s: pose mix snapped off after switch %d->%d\n",
                             coat, "smooth-stop", coats[coat].key, prev, cur);
                 return 1;
             }
         }
         if (gaitTransitions < (restCycle ? 2 : 1)) {
-            std::printf("FAIL coat=%d (%s) skin=%s: gait transition/blend path not exercised (%d)\n",
+            std::printf("FAIL coat=%d (%s) skin=%s: gait transition/pose mix path not exercised (%d)\n",
                         coat, "smooth-stop", coats[coat].key, gaitTransitions);
+            return 1;
+        }
+        // Smoothing must terminate so normal cached frame presentation resumes.
+        if (checker.traceBlend.back() > 0.0 || checker.traceLocal.back() >= 0x800) {
+            std::printf("FAIL coat=%d (%s) skin=%s: pose mixer never returned to cached frames (last mix %.3f local 0x%x, tail kinds",
+                        coat, "smooth-stop", coats[coat].key, checker.traceBlend.back(), checker.traceLocal.back());
+            for (size_t j = ntraces > 12 ? ntraces - 12 : 0; j < ntraces; ++j)
+                std::printf(" %d/%.2f/%03x", checker.traceKind[j], checker.traceBlend[j], checker.traceLocal[j]);
+            std::printf(")\n");
             return 1;
         }
         // 6) Envelope coverage: sampled frames of every gait-family clip must

@@ -61,6 +61,7 @@ class SpriteSupply {
     bool writeDisk=false;
     bool retain=true;
     int writeFailures=0;
+    int transitionSerial=0;
     // Bound both GDI handles and decoded pixels on high-DPI displays. The cache
     // is dropped when the pet sleeps or is paused. Baked mode keeps a smaller
     // window because WIC PNG decoding is cheap; realtime keeps more frames so
@@ -147,7 +148,7 @@ class SpriteSupply {
         return std::clamp(bucket,192,1024);
     }
     template<class Draw>
-    std::shared_ptr<Sprite> rasterize(int id,double scale,double k,const std::wstring& cacheName,Draw draw){
+    std::shared_ptr<Sprite> rasterize(int id,double scale,double k,const std::wstring& cacheName,Draw draw,bool baked=true){
         auto s=std::make_shared<Sprite>();
         if(std::fabs(canvasScale-scale)>1e-9 || canvasSize<=0){
             canvasScale=scale;
@@ -179,7 +180,7 @@ class SpriteSupply {
                 std::memset(bits,0,4);
                 s->id=id; s->scale=scale;
                 uint32_t zero=0;
-                writeBaked(cacheName,id,0,0,1,1,&zero);
+                if(baked) writeBaked(cacheName,id,0,0,1,1,&zero);
                 return s;
             }
             bool clipped=x0<=0||y0<=0||x1>=w-1||y1>=h-1;
@@ -198,7 +199,7 @@ class SpriteSupply {
             s->x=x0-origin; s->y=y0-origin;
             s->silhouette.scan(dst,cw,ch,s->x,s->y);
             s->id=id; s->scale=scale;
-            writeBaked(cacheName,id,s->x,s->y,cw,ch,reinterpret_cast<const uint32_t*>(dst));
+            if(baked) writeBaked(cacheName,id,s->x,s->y,cw,ch,reinterpret_cast<const uint32_t*>(dst));
             return s;
         }
     }
@@ -418,6 +419,64 @@ public:
         canvasSize=0;
         canvasScale=0;
     }
+    // Extract the raw 70-channel pose for a stable-gait frame so the runtime can
+    // interpolate between gait poses (crisp single skeleton, never a pixel
+    // blend of two sprites). Only shared gait clips without board/fold/tail
+    // overrides are eligible; callers fall back to the target frame otherwise.
+    bool gaitPose(int id,double out[70]) const {
+        const int kind=id>>16, coat=(id>>12)&0xF, local=id&0xFFF;
+        if(coat<0 || coat>=kNumCoats) return false;
+        const auto& skins=ccgen::allSkins();
+        if(coat>=ccgen::kSkinCount) return false;
+        const auto& skin=skins[coat];
+        if(kind>=NK_PushIdle){
+            if(!supportsRestCycle(coat)) return false;
+            const auto* rc=ccgen::findRestClip(coat,kind);
+            if(!rc || rc->count<=0) return false;
+            const int dir=local/rc->count, frame=local%rc->count;
+            if(dir<0 || dir>=rc->dirs || frame<0 || frame>=rc->count) return false;
+            const auto& rf=ccgen::restFrame(*rc,local);
+            if(rf.board!=0 || rf.height!=0 || rf.fold!=0 || rf.tail>=0) return false;
+            for(int i=0;i<70;++i) out[i]=rf.pose[i];
+            return true;
+        }
+        if(kind<0 || kind>=ClipBall) return false;
+        const auto& ci=cc::clipTable()[kind];
+        const int dir=ci.count>0?local/ci.count:0;
+        const int frame=ci.count>0?local%ci.count:0;
+        if(dir<0 || dir>=ci.dirs || frame<0 || frame>=ci.count) return false;
+        const double yaw=ci.dirs==1?-cc::PI/4.0:cc::TAU*dir/ci.dirs;
+        const char* styleName=std::strcmp(skin.family,"canine_upstream")==0?"retriever":skin.coat;
+        cc::Pose pose=cc::makeFramePose(ci.key,frame,ci.count,yaw,styleName);
+        cc::poseToArray(pose,out);
+        return true;
+    }
+    // Render an intermediate interpolated gait pose at the display scale. This
+    // bypasses the frame cache (and baked cache writes): only transition frames
+    // use it, and every frame is a crisp vector raster, so moving anchors never
+    // leave trailing ghost images.
+    std::shared_ptr<const Sprite> smoothedGaitSprite(int targetId,const double pose[70],double scale){
+        const int coat=(targetId>>12)&0xF;
+        check(coat>=0 && coat<ccgen::kSkinCount && coat<kNumCoats);
+        const auto& skins=ccgen::allSkins();
+        const auto& skin=skins[coat];
+        check(cc::skinRenderable(skin));
+        if(currentCoat!=coat){
+            engine.setSpec(skin.spec,cc::hooksForSkin(skin));
+            currentCoat=coat;
+        }
+        const double skinScale=skin.animalScale>0?skin.animalScale:(skin.spec.scale>0?skin.spec.scale:1.0);
+        const double k=2.0*skinScale*scale;
+        cc::Pose p;
+        cc::arrayToPose(pose,p);
+        const int synthLocal=(0x800 | (++transitionSerial & 0x7FF));
+        const int id=(targetId & 0xFFFFF000) | (synthLocal & 0xFFF);
+        return rasterize(id,scale,k,L"",[&](cc::DrawSink& ctx){
+            engine.adjustTail=nullptr;
+            engine.frontSeparation=0;
+            engine.draw(ctx,p,k);
+        },false);
+    }
     std::shared_ptr<const Sprite> sprite(int id,double scale){
         if(auto hit=find(id,scale)) return hit;
         if(readDisk){
@@ -439,33 +498,15 @@ struct Layer {
     int last=-1,opacity=0;
     double zoom=0;
     POINT pos{};
-    bool compositeShown=false;
-    std::vector<uint8_t> prev;
-    int prevW=0,prevH=0,prevOx=0,prevOy=0,prevAnchorX=0,prevAnchorY=0;
-    bool hasPrev=false;
-    ~Layer(){ if(dc) DeleteDC(dc);}
-    static const uint8_t* spriteBits(const Sprite& s){
-        if(!s.image) return nullptr;
-        DIBSECTION ds{};
-        if(!GetObjectW(s.image,sizeof(ds),&ds) || !ds.dsBm.bmBits) return nullptr;
-        return static_cast<const uint8_t*>(ds.dsBm.bmBits);
-    }
-    void snapshot(const Sprite& s,int anchorX,int anchorY){
-        const uint8_t* bits=spriteBits(s);
-        if(!bits || s.width<=0 || s.height<=0){ hasPrev=false; return; }
-        const size_t bytes=size_t(s.width)*size_t(s.height)*4;
-        prev.assign(bits,bits+bytes);
-        prevW=s.width; prevH=s.height; prevOx=s.x; prevOy=s.y;
-        prevAnchorX=anchorX; prevAnchorY=anchorY; hasPrev=true;
-    }
-    void hide(){if(last!=-1)ShowWindow(hwnd,SW_HIDE);last=-1;compositeShown=false;hasPrev=false;}
+    ~Layer(){DeleteDC(dc);}
+    void hide(){if(last!=-1)ShowWindow(hwnd,SW_HIDE);last=-1;}
     // UpdateLayeredWindow keeps its own copy and also moves the window, so a
     // new position reuses the same path as a new frame instead of paying for a
     // separate SetWindowPos on top of the layered update. A stationary layer
     // needs no DIBs.
     void show(const Sprite& s,double x,double y,int alpha=255){
         POINT p{LONG(std::round(x))+s.x,LONG(std::round(y))+s.y};
-        if(!compositeShown && last==s.id && zoom==s.scale && alpha==opacity && p.x==pos.x && p.y==pos.y) return;
+        if(last==s.id && zoom==s.scale && alpha==opacity && p.x==pos.x && p.y==pos.y) return;
         auto old=SelectObject(dc,s.image);
         SIZE sz{s.width,s.height}; POINT src{};
         BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(alpha),AC_SRC_ALPHA};
@@ -473,51 +514,6 @@ struct Layer {
         SelectObject(dc,old);
         check(ok!=FALSE);
         if(last==-1) ShowWindow(hwnd,SW_SHOWNOACTIVATE);
-        pos=p;last=s.id;zoom=s.scale;opacity=alpha;compositeShown=false;
-        snapshot(s,LONG(std::round(x)),LONG(std::round(y)));
-    }
-    // Exponential cross-fade to the new target frame: the stored composite is
-    // the previous displayed image, so consecutive gait/stop switches keep
-    // blending from whatever is on screen instead of snapping back to a raw
-    // frame. `factor` is in (0,1); 1 is a hard cut.
-    void showCross(const Sprite& s,double x,double y,int alpha,double factor){
-        if(!hasPrev || factor>=1.0 || !hwnd){ show(s,x,y,alpha); return; }
-        const uint8_t* bits=spriteBits(s);
-        if(!bits || s.width<=0 || s.height<=0){ show(s,x,y,alpha); return; }
-        const double f=std::clamp(factor,0.0,1.0), g=1.0-f;
-        const int bx=s.x,by=s.y,Bx=LONG(std::round(x)),By=LONG(std::round(y));
-        const int ox=prevOx+(prevAnchorX-Bx), oy=prevOy+(prevAnchorY-By);
-        const int minX=std::min(ox,bx), minY=std::min(oy,by);
-        const int maxX=std::max(ox+prevW,bx+s.width), maxY=std::max(oy+prevH,by+s.height);
-        const int w=maxX-minX, h=maxY-minY;
-        std::vector<uint8_t> out(size_t(w)*size_t(h)*4,0);
-        auto add=[&](const uint8_t* src,int sw,int sh,int dx,int dy,double weight){
-            for(int yy=0;yy<sh;++yy) for(int xx=0;xx<sw;++xx){
-                const uint8_t* sp=src+(size_t(yy)*sw+xx)*4;
-                uint8_t* dp=out.data()+(size_t(dy+yy)*w+(dx+xx))*4;
-                for(int c=0;c<4;++c){
-                    int v=int(dp[c])+int(std::lround(sp[c]*weight));
-                    dp[c]=uint8_t(std::clamp(v,0,255));
-                }
-            }
-        };
-        add(prev.data(),prevW,prevH,ox-minX,oy-minY,g);
-        add(bits,s.width,s.height,bx-minX,by-minY,f);
-        BITMAPINFO info{};
-        info.bmiHeader={sizeof(BITMAPINFOHEADER),w,-h,1,32,BI_RGB};
-        void* dstBits=nullptr;
-        HBITMAP bmp=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&dstBits,nullptr,0);
-        check(bmp!=nullptr && dstBits!=nullptr);
-        std::memcpy(dstBits,out.data(),out.size());
-        auto old=SelectObject(dc,bmp);
-        POINT p{Bx+minX,By+minY}; SIZE sz{w,h}; POINT src{};
-        BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(alpha),AC_SRC_ALPHA};
-        BOOL ok=UpdateLayeredWindow(hwnd,nullptr,&p,&sz,dc,&src,0,&blend,ULW_ALPHA);
-        SelectObject(dc,old); DeleteObject(bmp);
-        check(ok!=FALSE);
-        if(last==-1) ShowWindow(hwnd,SW_SHOWNOACTIVATE);
-        pos=p;last=s.id;zoom=s.scale;opacity=alpha;compositeShown=true;
-        prev=std::move(out); prevW=w;prevH=h;prevOx=minX;prevOy=minY;
-        prevAnchorX=Bx;prevAnchorY=By;hasPrev=true;
+        pos=p;last=s.id;zoom=s.scale;opacity=alpha;
     }
 };

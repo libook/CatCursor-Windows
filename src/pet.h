@@ -120,8 +120,15 @@ struct Pet {
     double gestureX=0,gestureY=0,gestureT=-10,gestureReady=-10;
     double capHz=60;
     bool turnSound=false;
-    double gaitBlendUntil=-1;
+    // Pose-level gait smoothing state. Transition frames are rendered from an
+    // interpolated skeleton pose (crisp single image), never a pixel cross-fade
+    // of two sprites: this removes double-limb ghosting and anchor trails.
+    double gaitPoseSmooth[70]{};
+    bool gaitMixing=false;
+    double gaitMixUntil=-1;
+    int lastPresentTargetId=-1;
     int lastGaitKind=-1;
+    void resetGaitMix(){ gaitMixing=false; gaitMixUntil=-1; lastPresentTargetId=-1; lastGaitKind=-1; }
     placement::Silhouette gaitEnv;
     int gaitEnvCoat=-1;
     double gaitEnvScale=0;
@@ -154,7 +161,56 @@ struct Pet {
         }
         return gaitEnv;
     }
-    void presentCat(POINT pointer,const Sprite& fb,const Clip& current,bool interactive,int alpha,double t,double dt){
+    // Smooth transitions inside the stable gait family at the pose level.
+    // While a transition is active the returned sprite is a single vector
+    // raster of the interpolated skeleton; the target frame id (kind/coat bits)
+    // is preserved so placement contracts and diagnostics keep working.
+    std::shared_ptr<const Sprite> presentableGaitSprite(const Clip& current,std::shared_ptr<const Sprite> target,bool interactive,double scale,double t,double dt,double& mixOut){
+        mixOut=0;
+        const auto& contract=animation::clipContract(current.kind);
+        if(interactive || contract.family!=animation::GaitFamily::FollowGait){
+            gaitMixing=false; gaitMixUntil=-1;
+            lastGaitKind=interactive?-1:current.kind;
+            lastPresentTargetId=target?target->id:-1;
+            return target;
+        }
+        if(lastGaitKind!=current.kind){
+            if(lastGaitKind>=0 && animation::isStableGait(lastGaitKind) && !gaitMixing && contract.blendTau>0){
+                double prev[70];
+                if(target && lastPresentTargetId>=0 && supply.gaitPose(lastPresentTargetId,prev)){
+                    std::memcpy(gaitPoseSmooth,prev,sizeof(prev));
+                    gaitMixing=true;
+                }
+            }
+            lastGaitKind=current.kind;
+            if(gaitMixing) gaitMixUntil=std::max(gaitMixUntil,t+std::max(0.12,5*contract.blendTau));
+        }
+        if(!gaitMixing || !target){
+            lastPresentTargetId=target?target->id:-1;
+            return target;
+        }
+        double targetPose[70];
+        if(!supply.gaitPose(target->id,targetPose)){
+            gaitMixing=false; gaitMixUntil=-1;
+            lastPresentTargetId=target->id;
+            return target;
+        }
+        const double tau=contract.blendTau>0?contract.blendTau:0.035;
+        const double step=dt>0?dt:1.0/60.0;
+        double alpha=1-std::exp(-step/tau);
+        if(alpha<=0) alpha=0;
+        animation::advanceGaitPose(gaitPoseSmooth,targetPose,alpha);
+        lastPresentTargetId=target->id;
+        if(t>=gaitMixUntil){
+            gaitMixing=false; gaitMixUntil=-1;
+            return target;
+        }
+        mixOut=alpha;
+        auto smoothed=supply.smoothedGaitSprite(target->id,gaitPoseSmooth,scale);
+        if(!smoothed){ gaitMixing=false; gaitMixUntil=-1; mixOut=0; return target; }
+        return smoothed;
+    }
+    void presentCat(POINT pointer,const Sprite& fb,const Clip& current,bool interactive,int alpha,double mix){
         // Placement affects only the displayed anchor, never the logical
         // follow position directly. Stable gait clips use the coat's gait-family
         // hull (and the follow target is placed with the same hull), so every
@@ -173,30 +229,11 @@ struct Pet {
                 placement::place(pointer.x,pointer.y,showX,showY,fb.silhouette,radius,minTop);
             }
         }
-        double blend=0;
-        if(interactive || contract.family!=animation::GaitFamily::FollowGait){
-            gaitBlendUntil=-1;
-            lastGaitKind=interactive?-1:current.kind;
-        }else{
-            if(lastGaitKind!=current.kind){
-                if(lastGaitKind>=0 && animation::isStableGait(lastGaitKind) && contract.blendTau>0)
-                    gaitBlendUntil=t+std::max(0.12,5*contract.blendTau);
-                else
-                    gaitBlendUntil=-1;
-                lastGaitKind=current.kind;
-            }
-            if(gaitBlendUntil>t && contract.blendTau>0){
-                const double step=dt>0?dt:1.0/60.0;
-                blend=1-std::exp(-step/contract.blendTau);
-                if(blend<0.001) blend=0;
-            }
-        }
-        lastPresentBlended=blend>0;
-        lastPresentBlend=blend;
+        lastPresentBlended=mix>0;
+        lastPresentBlend=mix;
         lastPresentKind=current.kind;
         lastPresentX=showX; lastPresentY=showY;
-        if(presentCatLayer) presentCatLayer(fb,showX,showY,alpha,blend);
-        else if(blend>0) cat.showCross(fb,showX,showY,alpha,blend);
+        if(presentCatLayer) presentCatLayer(fb,showX,showY,alpha,mix);
         else cat.show(fb,showX,showY,alpha);
     }
     void drop(double t){
@@ -300,7 +337,7 @@ struct Pet {
         wakeProgress=0; wakeFrameTime=t; wakeHoldUntil=0; lastMove=t;
         vx=vy=0; released=-10; wake=-10; wakeFull=false; restAnchored=false; pointerSamples=0;
         screen=nullptr; screenDirty=true; nextDisplayCheck=0; initBreed();
-        gaitBlendUntil=-1; lastGaitKind=-1;
+        resetGaitMix();
     }
     bool holdsPosition(double t)const{return rejoining && t<followAfter;}
     bool tracksDuring(Clip clip)const{
@@ -1086,9 +1123,11 @@ struct Pet {
         }
         if(seated || lyingDown || sleeping){restClip=clip; restProgress=progress;}
         int id=spriteId(coat,clip,clip.at(angle,progress));
-        auto fb=supply.sprite(id,s/2);
+        auto target=supply.sprite(id,s/2);
+        double mix=0;
+        auto fb=presentableGaitSprite(clip,target,interactive,s/2,t,dt,mix);
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        presentCat(p,*fb,clip,interactive,catAlpha,t,dt);
+        presentCat(p,*fb,clip,interactive,catAlpha,mix);
         if(followBranch && dt>0){
             // Measure logical locomotion, not the silhouette-dependent display
             // anchor from presentCat(); placement corrections are not travel.
@@ -1139,7 +1178,7 @@ struct Pet {
         if(renderedCoat!=coat){
             renderedCoat=coat; action=Clip{}; duration=0; actionTime=-10;
             wake=-10; wakeFull=false; restAnchored=false; pointerSamples=0;
-            vx=vy=0; released=-10; gaitBlendUntil=-1; lastGaitKind=-1;
+            vx=vy=0; released=-10; resetGaitMix();
         }
         return renderLegacy(p,t,dt);
     }
@@ -1287,7 +1326,7 @@ struct Pet {
             phase=std::fmod(phase+dt*(speed>20?2.27:1.39),1.);
             progress=phase;
         }else if(quiet>.85)hz=15;
-        auto fb=supply.sprite(spriteId(coat,clip,clip.at(angle,progress)),s/2);
+        auto target=supply.sprite(spriteId(coat,clip,clip.at(angle,progress)),s/2);
         double follow=1-std::exp(-dt*(drag?28:(tightFollow?32:15)));
         if(changed){x=ntx;y=nty;}
         else if(!ignoredAsleepMove){
@@ -1297,8 +1336,10 @@ struct Pet {
             // not keep creeping or leave a hidden display displacement.
             if(speed<2.5){x=ntx;y=nty;}
         }
+        double mix=0;
+        auto fb=presentableGaitSprite(clip,target,interactive,s/2,t,dt,mix);
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        presentCat(p,*fb,clip,interactive,catAlpha,t,dt);
+        presentCat(p,*fb,clip,interactive,catAlpha,mix);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);
