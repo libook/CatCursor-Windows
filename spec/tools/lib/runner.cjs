@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const cp = require('node:child_process');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const {
   compareL1Result,
   comparePremulRgba,
@@ -453,7 +454,15 @@ function runConformance({
               res.errors.push('render did not write output file');
             } else {
               const actual = fs.readFileSync(outPath);
-              const expected = fs.readFileSync(resolveMaybe(baseDir, g.image));
+              const expPath = resolveMaybe(baseDir, g.image);
+              let expected = fs.readFileSync(expPath);
+              if (/\.gz$/i.test(expPath)) expected = zlib.gunzipSync(expected);
+              if (g.imageSha256 && sha256Buffer(expected) !== g.imageSha256) {
+                throw new Error(`golden image sha256 mismatch for ${res.id}`);
+              }
+              if (g.imageBytes !== undefined && expected.length !== g.imageBytes) {
+                throw new Error(`golden image length ${expected.length} != expected ${g.imageBytes} for ${res.id}`);
+              }
               try {
                 const metrics = comparePremulRgba(actual, expected, width, height);
                 res.metrics = metrics;

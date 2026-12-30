@@ -84,13 +84,33 @@ function compareCommand(expected, actual, path, errors) {
     const av = actual[k];
     if (EXACT_COMMAND_KEYS.has(k)) {
       compareGeometry(ev, av, 0, `${path}.${k}`, errors);
-    } else if (typeof ev === 'number') {
-      compareScalar(ev, av, L1_COMMAND_FLOAT_TOL, `${path}.${k}`, errors);
-    } else if (Array.isArray(ev)) {
-      compareGeometry(ev, av, L1_COMMAND_FLOAT_TOL, `${path}.${k}`, errors);
     } else {
-      compareGeometry(ev, av, 0, `${path}.${k}`, errors);
+      compareCommandValue(ev, av, `${path}.${k}`, errors);
     }
+  }
+}
+
+function compareCommandValue(ev, av, path, errors) {
+  if (typeof ev === 'number') {
+    compareScalar(ev, av, L1_COMMAND_FLOAT_TOL, path, errors);
+  } else if (Array.isArray(ev)) {
+    if (!Array.isArray(av)) {
+      errors.push(`${path}: expected array of length ${ev.length}, got ${JSON.stringify(av)}`);
+      return;
+    }
+    if (av.length !== ev.length) errors.push(`${path}: array length ${av.length} != expected ${ev.length}`);
+    for (let i = 0; i < Math.min(ev.length, av.length); i++) compareCommandValue(ev[i], av[i], `${path}[${i}]`, errors);
+  } else if (isPlainObject(ev)) {
+    if (!isPlainObject(av)) {
+      errors.push(`${path}: expected object, got ${JSON.stringify(av)}`);
+      return;
+    }
+    for (const k of Object.keys(ev)) {
+      if (!(k in av)) errors.push(`${path}.${k}: missing`);
+      else compareCommandValue(ev[k], av[k], `${path}.${k}`, errors);
+    }
+  } else {
+    compareGeometry(ev, av, 0, path, errors);
   }
 }
 
@@ -117,7 +137,7 @@ function compareL1Result(expected, actual) {
     }
     if (k === 'drawCommands') {
       compareDrawCommands(expected[k], actual[k], errors);
-    } else if (['pose', 'skeleton', 'geometry'].includes(k)) {
+    } else if (['pose', 'skeleton', 'geometry', 'hookOutputs'].includes(k)) {
       compareGeometry(expected[k], actual[k], L1_GEOMETRY_TOL, `result.${k}`, errors);
     } else {
       compareGeometry(expected[k], actual[k], 0, `result.${k}`, errors);

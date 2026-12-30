@@ -157,6 +157,22 @@ returns a canonical `result` object whose recognized fields are:
 | `selectedSlot` | object/string or null | exact |
 | `skippedCapabilities` (top-level) | string array | set/exact in degrade checks |
 
+v1 conformance fixtures additionally lock the following request/result details
+(see `spec/fixtures/conformance/README.md`):
+
+- `direction` is the number of sampled yaw directions in the clip and must
+  divide the clip's frame count; the absolute frame addressed is
+  `yawIndex * (frameCount / direction) + frame`.
+- Colors in `drawCommands` are uppercase `#RRGGBBAA`; `CALL_CAP` emits
+  `{ "op": "capability", "capability": "<id>" }` when active and is omitted
+  with a `capability_skipped` warning when unavailable.
+- Optional `hookOutputs` is an object keyed by hook program name containing the
+  hook's numeric `OUTPUT` map (tolerance `1e-4`).
+- Optional request `eventSlot` selects a slot from `EVENT_SLOTS`; the result's
+  `selectedSlot` is `{ slot, role, clipId, candidateIndex, priority }` for the
+  first candidate whose role equals the slot role and whose clip exists on the
+  skin, or `null` when no candidate applies (natural skip).
+
 ### Draw command comparison
 
 Commands are ordered; op order and list length are exact. Each command is an
@@ -184,6 +200,11 @@ A minimal command stream example:
 ```
 
 ## 5. `render` — raster output (L2)
+
+The runner accepts golden `image` files as raw premultiplied RGBA8 (`.rgba`) or
+gzip-compressed raw bytes (`.rgba.gz`); compressed fixtures also carry
+`imageSha256` (over decompressed raw bytes) and `imageBytes` (`600*600*4`), which
+the runner verifies before pixel comparison.
 
 Request fields add `width`/`height` (default 600) and `useCapabilities`.
 The adapter writes **raw premultiplied RGBA8** bytes to `outPath`:

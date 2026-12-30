@@ -3,11 +3,19 @@
   "$id": "https://catcursor.local/spec/suite.schema.json",
   "title": "CatCursor conformance suite",
   "type": "object",
-  "required": ["schemaVersion"],
+  "required": [
+    "schemaVersion"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "name": { "type": "string" },
-    "packPath": { "type": "string" },
+    "schemaVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "packPath": {
+      "type": "string"
+    },
     "l0": {
       "type": "object",
       "properties": {
@@ -15,13 +23,30 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "pack", "expect"],
+            "required": [
+              "id",
+              "pack",
+              "expect"
+            ],
             "properties": {
-              "id": { "type": "string" },
-              "pack": { "type": "string" },
-              "manifest": { "type": "string" },
-              "expect": { "enum": ["pass", "fail"] },
-              "expectCode": { "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "pack": {
+                "type": "string"
+              },
+              "manifest": {
+                "type": "string"
+              },
+              "expect": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              },
+              "expectCode": {
+                "type": "string"
+              }
             }
           }
         }
@@ -34,26 +59,76 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "request"],
+            "required": [
+              "id",
+              "request"
+            ],
             "properties": {
-              "id": { "type": "string" },
+              "id": {
+                "type": "string"
+              },
               "request": {
                 "type": "object",
-                "required": ["skinKey", "clipId", "yawIndex", "direction", "frame"],
+                "required": [
+                  "skinKey",
+                  "clipId",
+                  "yawIndex",
+                  "direction",
+                  "frame"
+                ],
                 "properties": {
-                  "skinKey": { "type": "string" },
-                  "clipId": { "type": "string" },
-                  "yawIndex": { "type": "integer", "minimum": 0 },
-                  "direction": { "type": "integer", "minimum": 1 },
-                  "frame": { "type": "integer", "minimum": 0 },
-                  "width": { "type": "integer", "minimum": 1 },
-                  "height": { "type": "integer", "minimum": 1 },
-                  "useCapabilities": { "type": "array", "items": { "type": "string" } }
+                  "skinKey": {
+                    "type": "string"
+                  },
+                  "clipId": {
+                    "type": "string"
+                  },
+                  "yawIndex": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "direction": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "frame": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "useCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "eventSlot": {
+                    "type": "string"
+                  },
+                  "packPath": {
+                    "type": "string"
+                  }
                 }
               },
-              "requires": { "type": "array", "items": { "type": "string" } },
-              "expected": { "type": "object" },
-              "expectedWhenMissing": { "type": "object" }
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expected": {
+                "type": "object"
+              },
+              "expectedWhenMissing": {
+                "type": "object"
+              }
             }
           }
         }
@@ -65,36 +140,109 @@
         "thresholds": {
           "type": "object",
           "properties": {
-            "avgMae": { "type": "number", "minimum": 0 },
-            "avgPsnr": { "type": "number" },
-            "worstMae": { "type": "number", "minimum": 0 }
+            "avgMae": {
+              "type": "number",
+              "minimum": 0
+            },
+            "avgPsnr": {
+              "type": "number"
+            },
+            "worstMae": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         "goldens": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "request", "image"],
+            "required": [
+              "id",
+              "request",
+              "image",
+              "width",
+              "height"
+            ],
             "properties": {
-              "id": { "type": "string" },
+              "id": {
+                "type": "string"
+              },
               "request": {
                 "type": "object",
-                "required": ["skinKey", "clipId", "yawIndex", "direction", "frame"],
+                "required": [
+                  "skinKey",
+                  "clipId",
+                  "yawIndex",
+                  "direction",
+                  "frame"
+                ],
                 "properties": {
-                  "skinKey": { "type": "string" },
-                  "clipId": { "type": "string" },
-                  "yawIndex": { "type": "integer", "minimum": 0 },
-                  "direction": { "type": "integer", "minimum": 1 },
-                  "frame": { "type": "integer", "minimum": 0 },
-                  "width": { "type": "integer", "minimum": 1 },
-                  "height": { "type": "integer", "minimum": 1 },
-                  "useCapabilities": { "type": "array", "items": { "type": "string" } }
+                  "skinKey": {
+                    "type": "string"
+                  },
+                  "clipId": {
+                    "type": "string"
+                  },
+                  "yawIndex": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "direction": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "frame": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "useCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
                 }
               },
-              "requires": { "type": "array", "items": { "type": "string" } },
-              "image": { "type": "string" },
-              "width": { "type": "integer", "minimum": 1 },
-              "height": { "type": "integer", "minimum": 1 }
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "image": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "imageSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "imageBytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "category": {
+                "type": "string"
+              },
+              "capability": {
+                "type": "string"
+              }
             }
           }
         }
@@ -103,20 +251,53 @@
     "bench": {
       "type": "object",
       "properties": {
-        "request": { "type": "object" },
-        "workloads": { "type": "array", "items": { "type": ["string", "object"] } },
-        "thresholds": { "type": "object", "additionalProperties": { "type": "number" } }
+        "request": {
+          "type": "object"
+        },
+        "workloads": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
+        },
+        "thresholds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
       }
     },
     "size": {
       "type": "object",
       "properties": {
-        "pack": { "type": "string" },
-        "zip": { "type": "string" },
-        "engineBinary": { "type": "string" },
-        "engineSource": { "type": "array", "items": { "type": "string" } },
-        "capabilityBinary": { "type": "string" },
-        "capabilitySource": { "type": "array", "items": { "type": "string" } }
+        "pack": {
+          "type": "string"
+        },
+        "zip": {
+          "type": "string"
+        },
+        "engineBinary": {
+          "type": "string"
+        },
+        "engineSource": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capabilityBinary": {
+          "type": "string"
+        },
+        "capabilitySource": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     }
   }
