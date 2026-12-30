@@ -26,6 +26,7 @@ const SECTION = Object.freeze({
   HOOK_CODE: 0x0031,
   EVENT_SLOTS: 0x0050,
   EVENT_CANDIDATES: 0x0051,
+  SPECS: 0x0040,
 });
 
 const SECTION_DEFS = Object.freeze({
@@ -39,6 +40,7 @@ const SECTION_DEFS = Object.freeze({
   [SECTION.CAPABILITIES]: { name: 'CAPABILITIES', stride: 16, required: true },
   [SECTION.HOOK_PROGRAMS]: { name: 'HOOK_PROGRAMS', stride: 24, required: true },
   [SECTION.HOOK_CODE]: { name: 'HOOK_CODE', stride: null, required: true, itemCount: 'bytes' },
+  [SECTION.SPECS]: { name: 'SPECS', stride: null, required: false, itemCount: 'bytes' },
   [SECTION.EVENT_SLOTS]: { name: 'EVENT_SLOTS', stride: 24, required: true },
   [SECTION.EVENT_CANDIDATES]: { name: 'EVENT_CANDIDATES', stride: 16, required: true },
 });

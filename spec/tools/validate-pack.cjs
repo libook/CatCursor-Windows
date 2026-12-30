@@ -506,6 +506,32 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
     stats.eventSlots = slotsSec.itemCount;
   }
 
+  // ---------------------------------------------------------------- optional specs (0x0040)
+  const specsSec = sec(SECTION.SPECS);
+  if (specsSec) {
+    if (specsSec.itemCount !== specsSec.data.length) {
+      fail('section_size_mismatch', `SPECS: item_count ${specsSec.itemCount} != byte length ${specsSec.data.length}`, { section: 'SPECS', offset: specsSec.offset });
+    }
+    let specsText;
+    try {
+      specsText = new TextDecoder('utf-8', { fatal: true }).decode(specsSec.data);
+    } catch {
+      fail('invalid_specs', 'SPECS: section is not valid UTF-8', { section: 'SPECS', offset: specsSec.offset });
+    }
+    if (specsText !== undefined) {
+      let parsedSpecs;
+      try {
+        parsedSpecs = JSON.parse(specsText);
+      } catch (err) {
+        fail('invalid_specs', `SPECS: invalid JSON (${err.message})`, { section: 'SPECS', offset: specsSec.offset });
+      }
+      if (parsedSpecs !== undefined && (parsedSpecs === null || typeof parsedSpecs !== 'object' || Array.isArray(parsedSpecs))) {
+        fail('invalid_specs', 'SPECS: JSON root must be an object', { section: 'SPECS', offset: specsSec.offset });
+      }
+    }
+    stats.specsBytes = specsSec.data.length;
+  }
+
   return done(header);
 }
 

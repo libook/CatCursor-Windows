@@ -85,6 +85,7 @@ M0/M1 的首个参考实现是 Windows C++ 引擎，Rust 为第二栈交叉验�
 
 ### 4.5 可选节与未知节
 
+- 已知可选节 `0x0040`（`SPECS`）：canonical UTF-8 JSON 对象，`{ "animals": {...}, "coats": {...} }`，承载不属于钩子/动画的动物规格（身体尺寸、头身比等）与毛色调色板；`elementStride = 0`、`itemCount == byteLength`；validator 仅在存在时校验 UTF-8 与 JSON object，缺省合法。读取方若不了解该节，按未知节跳过并告警即可。
 - 未知节类型必须被 v1 读取方跳过并告警；不得因其存在而拒绝加载。
 - 未知能力 id 必须按语法合法能力登记；引擎执行到未实现能力调用时跳过并告警，不阻止加载。
 - v1.0 节内不压缩；分发层（zip）可对整包 deflate。`flags.bit0` 仅为未来独立分发预留。

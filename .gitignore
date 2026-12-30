@@ -4,3 +4,4 @@ dist/
 tools/node_modules/
 tests/rig/build/
 tests/native/build/
+spec/.cache/

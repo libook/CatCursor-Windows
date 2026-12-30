@@ -6,6 +6,7 @@
 
 - `SPEC.md` — 规范正文（容器、数据模型、版本与错误语义、验收分层）
 - `ADAPTER_PROTOCOL.md` — 跨栈进程级适配器协议 v1（`capabilities`/`eval`/`render`/`bench`、能力降级、L1/L2 比较与报告约定）
+- `CONVERTER.md` — 参考转换器用法、退出码、缓存/漂移检查、当前产物与耗时基线
 - `TERMS.md` — 格式层术语；行为与外观术语沿用仓库根 `GLOSSARY.md`
 - `NOTICE.md`、`LICENSE` — MIT 许可与上游署名
 - `schemas/pack.schema.json` — `.ccpack` 二进制布局的机器可读描述
@@ -16,6 +17,7 @@
 - `schemas/bench.schema.json` — 基准结果（`bench` 命令 `result`）Schema
 - `schemas/size.schema.json` — 体积预算测量报告 Schema
 - `tools/lib/catpack.cjs` — 无依赖的容器读写/哈希/CRC 工具库
+- `tools/convert-assets.cjs` — 参考资产转换器 CLI（JS 上游 → `.ccpack` + 清单，增量缓存与 `--check`）
 - `tools/validate-pack.cjs` — 独立 L0 validator CLI
 - `tools/conformance-runner.cjs` — L0/L1/L2 conformance runner（支持 `pr`/`release`/`all` 模式、能力降级判定、JSON+Markdown 报告）
 - `tools/measure-size.cjs` — 资产包/发布 zip/引擎与能力二进制及源码行数的体积预算测量 CLI
@@ -40,12 +42,17 @@ node spec/tools/conformance-runner.cjs --adapter spec/tools/fixture-adapter.cjs 
 # 测量资产包体积
 node spec/tools/measure-size.cjs --pack spec/fixtures/valid/minimal.ccpack --out size.json
 
+# 转换资产（默认 black+orange；详见 CONVERTER.md）
+node spec/tools/convert-assets.cjs
+node spec/tools/convert-assets.cjs --check
+node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest spec/generated/black-orange.manifest.json
+
 # 运行规范工具测试
-node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs
+node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs
 ```
 
 退出码：`0` 通过（允许未知节/未知能力告警；runner 中缺能力降级成功记 skipped），`1` 校验/对比/预算失败，`2` 用法或 I/O 错误。
 
 ## 当前状态
 
-已完成 M0 前两个切片：工单 #21（容器/清单 schema、独立 validator、正负夹具与测试）与工单 #22（跨栈适配器协议、conformance runner、基准/体积报告 schema 与脚本、夹具适配器自测）。后续工单将在此规范包内继续加入参考转换器、L1/L2 夹具、C++ 参考引擎与 v1.0 定稿。
+已完成 M0 前三个切片：工单 #21（容器/清单 schema、独立 validator、正负夹具与测试）、工单 #22（跨栈适配器协议、conformance runner、基准/体积报告 schema 与脚本、夹具适配器自测）与工单 #23（参考转换器核心、内容哈希增量缓存、漂移检查、`SPECS` 可选节及 black/orange 资产包与测试）。后续工单将在此规范包内继续加入钩子编译器、全部 15 款皮肤、L1/L2 夹具、C++ 参考引擎与 v1.0 定稿。

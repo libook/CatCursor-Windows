@@ -1,0 +1,452 @@
+#!/usr/bin/env node
+'use strict';
+// Reference converter (development / release build time only):
+// upstream JS truth assets -> canonical .ccpack + diffable JSON manifest.
+//
+// Exit codes:
+//   0  conversion succeeded / --check is up to date
+//   1  conversion, validation or --check drift failure
+//   2  usage or I/O error
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+
+const {
+    parseContracts, parseClassicTable, resolveSkinMeta, extractShared, extractRestCoat, extractSkinSpecs,
+} = require('./lib/extract-clips.cjs');
+const { loadUpstream, UPSTREAM_RAWS, UPSTREAM_MODULES } = require('./lib/upstream-vm.cjs');
+const { ConverterCache } = require('./lib/cache.cjs');
+const {
+    CONVERTER_NAME, CONVERTER_VERSION, HOOK_COMPILER_VERSION, buildPackModel,
+} = require('./lib/build-pack.cjs');
+const { sha256Hex, stableStringify, normalizeLineEndings, writeFileAtomic } = require('./lib/canonical.cjs');
+const { validatePackBuffer } = require('./validate-pack.cjs');
+
+const DEFAULT_SKINS = ['black', 'orange'];
+const CACHE_SCHEMA_VERSION = 1;
+const CLIP_SAMPLING_VERSION = 1;
+const INPUT_FILES = [
+    'Resources/upstream/cat.js',
+    'Resources/upstream/calico.js',
+    'Resources/upstream/golden.js',
+    'Resources/upstream/cat_models.cjs',
+    'Resources/upstream/silver_rest.cjs',
+    'Resources/upstream/breed_rest.cjs',
+    'tools/rig/skins.cjs',
+    'src/rig/skins.json',
+    'src/animation_contract.h',
+    'src/rig/pose_clips.h',
+];
+// Files whose content actually drives the zero-hook black/orange clip caches.
+const CLIP_DEPENDENCY_FILES = [
+    'Resources/upstream/cat.js',
+    'tools/rig/skins.cjs',
+    'src/animation_contract.h',
+    'src/rig/pose_clips.h',
+];
+
+function msSince(start) {
+    return Number(process.hrtime.bigint() - start) / 1e6;
+}
+
+function parseArgs(argv) {
+    const opts = {
+        root: path.resolve(__dirname, '..', '..'),
+        skins: null,
+        outDir: null,
+        name: null,
+        cacheDir: null,
+        check: false,
+        noCache: false,
+    };
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        const take = (label) => {
+            if (i + 1 >= argv.length) throw new Error(`missing value for ${label}`);
+            return argv[++i];
+        };
+        if (a === '--root') opts.root = path.resolve(take('--root'));
+        else if (a === '--skins') opts.skins = take('--skins').split(',').map(s => s.trim()).filter(Boolean);
+        else if (a === '--out') opts.outDir = path.resolve(take('--out'));
+        else if (a === '--name') opts.name = take('--name');
+        else if (a === '--cache-dir') opts.cacheDir = path.resolve(take('--cache-dir'));
+        else if (a === '--check') opts.check = true;
+        else if (a === '--no-cache') opts.noCache = true;
+        else if (a === '--help' || a === '-h') opts.help = true;
+        else throw new Error(`unknown option: ${a}`);
+    }
+    if (!opts.outDir) opts.outDir = path.join(opts.root, 'spec', 'generated');
+    if (!opts.cacheDir) opts.cacheDir = path.join(opts.root, 'spec', '.cache', 'converter');
+    return opts;
+}
+
+function usage() {
+    return [
+        'usage: node spec/tools/convert-assets.cjs [options]',
+        '  --root <dir>        repository root (default: repo containing this script)',
+        '  --skins <a,b>       skin keys to include (default: black,orange for the zero-hook slice)',
+        '  --out <dir>         output directory (default: <root>/spec/generated)',
+        '  --name <base>       output basename without extension (default: selected skin keys joined by "-")',
+        '  --cache-dir <dir>   content-addressed incremental cache (default: <root>/spec/.cache/converter)',
+        '  --no-cache          bypass cache reads/writes (full cold conversion)',
+        '  --check             cold recompute and compare against existing pack/manifest; never writes',
+        'Exit codes: 0 = ok/up-to-date, 1 = conversion/drift/validation failure, 2 = usage/I/O error.',
+    ].join('\n');
+}
+
+function loadRegistry(root) {
+    const file = path.join(root, 'src', 'rig', 'skins.json');
+    const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(rows)) throw new Error('src/rig/skins.json must be an array');
+    const map = new Map();
+    for (const row of rows) {
+        if (!row || typeof row.key !== 'string' || !row.key) throw new Error('invalid skin entry in skins.json');
+        if (map.has(row.key)) throw new Error(`duplicate skin key "${row.key}" in skins.json`);
+        map.set(row.key, { key: row.key, title: row.title, rig: row.rig, coat: row.coat, animal: row.animal });
+    }
+    return { rows, map };
+}
+
+function selectSkins(registry, requested) {
+    let keys;
+    if (requested && requested.length > 0) {
+        if (requested.length === 1 && requested[0] === 'all') keys = registry.rows.map(r => r.key);
+        else keys = requested;
+    } else {
+        keys = DEFAULT_SKINS.slice();
+    }
+    const seen = new Set();
+    const out = [];
+    for (const key of keys) {
+        if (seen.has(key)) throw new Error(`skin "${key}" requested more than once`);
+        seen.add(key);
+        const row = registry.map.get(key);
+        if (!row) throw new Error(`skin "${key}" not found in src/rig/skins.json`);
+        out.push(row);
+    }
+    if (out.length === 0) throw new Error('no skins selected');
+    return out;
+}
+
+function hashInputs(root, files) {
+    const out = [];
+    for (const rel of files) {
+        const abs = path.join(root, ...rel.split('/'));
+        const buf = fs.readFileSync(abs);
+        out.push({ path: rel, sha256: sha256Hex(buf) });
+    }
+    return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+function resolveUpstreamCommit(root, files) {
+    const paths = files.map(f => f.path);
+    try {
+        let r = cp.spawnSync('git', ['log', '-1', '--format=%H', '--', ...paths], {
+            cwd: root, encoding: 'utf8', timeout: 15000,
+        });
+        let commit = (r.stdout || '').trim();
+        if (r.status === 0 && /^[0-9a-f]{40}$/.test(commit)) return commit;
+        r = cp.spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 15000 });
+        commit = (r.stdout || '').trim();
+        if (r.status === 0 && /^[0-9a-f]{40}$/.test(commit)) return commit;
+    } catch {
+        // fall through to unknown
+    }
+    return 'unknown';
+}
+
+function cacheKeys(root, registry, selected, contractsHash, inputFiles) {
+    const inputHashMap = new Map(inputFiles.map(f => [f.path, f.sha256]));
+    const depHashes = CLIP_DEPENDENCY_FILES.map(p => {
+        if (!inputHashMap.has(p)) throw new Error(`missing dependency hash for ${p}`);
+        return `${p}:${inputHashMap.get(p)}`;
+    }).join('\n');
+    const sharedKey = sha256Hex(stableStringify({
+        schema: CACHE_SCHEMA_VERSION,
+        sampling: CLIP_SAMPLING_VERSION,
+        dependencies: sha256Hex(depHashes),
+        contracts: contractsHash,
+    }));
+    const skins = new Map();
+    for (const s of selected) {
+        skins.set(s.key, sha256Hex(stableStringify({
+            schema: CACHE_SCHEMA_VERSION,
+            sampling: CLIP_SAMPLING_VERSION,
+            sharedKey,
+            skin: { key: s.key, rig: s.rig, animal: s.animal, coat: s.coat },
+        })));
+    }
+    void registry;
+    return { sharedKey, skins };
+}
+
+function buildManifest({ packBuffer, packFile, upstreamCommit, upstreamFiles, model }) {
+    const sha = sha256Hex(packBuffer);
+    return {
+        schemaVersion: 1,
+        formatVersion: { major: 1, minor: 0 },
+        converter: { name: CONVERTER_NAME, version: CONVERTER_VERSION },
+        hookCompiler: { version: HOOK_COMPILER_VERSION },
+        upstream: {
+            commit: upstreamCommit,
+            files: upstreamFiles.map(f => ({ path: f.path, sha256: f.sha256 })),
+        },
+        pack: {
+            file: packFile,
+            sha256: sha,
+            sizeBytes: packBuffer.length,
+            sectionCount: model.breakdown.length,
+        },
+        skins: model.manifestSkins,
+    };
+}
+
+function extractColdOrIncremental({ root, selected, contracts, classicTable, cache, useCache }) {
+    const sharedKey = cache.keys.sharedKey;
+    let shared = useCache ? cache.read('shared', sharedKey) : null;
+    const sharedState = shared ? 'hit' : 'miss';
+    const skinData = new Map();
+    const skinCacheState = new Map();
+    for (const s of selected) {
+        const key = cache.keys.skins.get(s.key);
+        const data = useCache ? cache.read(s.key, key) : null;
+        if (data) {
+            skinData.set(s.key, data);
+            skinCacheState.set(s.key, 'hit');
+        } else {
+            skinCacheState.set(s.key, 'miss');
+            skinData.set(s.key, null);
+        }
+    }
+    const needVm = !shared || selected.some(s => !skinData.get(s.key));
+    let upstream = null;
+    let vmLoadMs = 0;
+    let extractMs = 0;
+    if (needVm) {
+        const tVm = process.hrtime.bigint();
+        upstream = loadUpstream(root);
+        vmLoadMs = msSince(tVm);
+        if (!shared) {
+            const t = process.hrtime.bigint();
+            shared = extractShared({ upstream, contracts, classicTable });
+            extractMs += msSince(t);
+            if (useCache && shared) cache.write('shared', sharedKey, shared);
+        }
+        for (const s of selected) {
+            if (skinData.get(s.key)) continue;
+            const meta = resolveSkinMeta(upstream, s);
+            const t = process.hrtime.bigint();
+            const rest = extractRestCoat({ upstream, contracts }, s);
+            const specs = extractSkinSpecs(upstream, s);
+            extractMs += msSince(t);
+            const data = {
+                clips: rest.clips,
+                meta,
+                specs,
+            };
+            skinData.set(s.key, data);
+            if (useCache) cache.write(s.key, cache.keys.skins.get(s.key), data);
+        }
+    }
+    const skinsMeta = selected.map(s => {
+        const data = skinData.get(s.key);
+        if (!data || !data.meta) throw new Error(`missing metadata for skin ${s.key}`);
+        return {
+            key: s.key,
+            title: s.title,
+            rig: s.rig,
+            animal: s.animal,
+            coat: s.coat,
+            owner: data.meta.owner,
+            family: data.meta.family,
+            hookFamily: data.meta.hookFamily,
+            animalScale: data.meta.animalScale,
+        };
+    });
+    return {
+        shared,
+        skinData,
+        skinsMeta,
+        sharedState,
+        skinCacheState,
+        stats: {
+            vmLoaded: needVm,
+            vmLoadMs: Number(vmLoadMs.toFixed(2)),
+            extractMs: Number(extractMs.toFixed(2)),
+        },
+    };
+}
+
+function flattenJsonDiff(expected, actual, prefix = '', out = []) {
+    if (out.length >= 25) return out;
+    if (Object.is(expected, actual)) return out;
+    if (typeof expected !== typeof actual || expected === null || actual === null ||
+        Array.isArray(expected) !== Array.isArray(actual) || typeof expected !== 'object') {
+        out.push(`${prefix || '<root>'}: expected ${JSON.stringify(expected)} actual ${JSON.stringify(actual)}`);
+        return out;
+    }
+    if (Array.isArray(expected)) {
+        const n = Math.max(expected.length, actual.length);
+        for (let i = 0; i < n && out.length < 25; i++) {
+            if (i >= expected.length) out.push(`${prefix}[${i}]: unexpected item ${JSON.stringify(actual[i])}`);
+            else if (i >= actual.length) out.push(`${prefix}[${i}]: missing item ${JSON.stringify(expected[i])}`);
+            else flattenJsonDiff(expected[i], actual[i], `${prefix}[${i}]`, out);
+        }
+        return out;
+    }
+    const keys = [...new Set([...Object.keys(expected), ...Object.keys(actual)])].sort();
+    for (const k of keys) {
+        if (out.length >= 25) break;
+        const p = prefix ? `${prefix}.${k}` : k;
+        if (!(k in expected)) out.push(`${p}: unexpected field ${JSON.stringify(actual[k])}`);
+        else if (!(k in actual)) out.push(`${p}: missing field (expected ${JSON.stringify(expected[k])})`);
+        else flattenJsonDiff(expected[k], actual[k], p, out);
+    }
+    return out;
+}
+
+function checkOutputs(outDir, name, packBuffer, manifestText) {
+    const packFile = path.join(outDir, `${name}.ccpack`);
+    const manifestFile = path.join(outDir, `${name}.manifest.json`);
+    const diffs = [];
+    if (!fs.existsSync(packFile)) {
+        diffs.push(`pack: missing ${packFile}`);
+    } else {
+        const actual = fs.readFileSync(packFile);
+        if (!actual.equals(packBuffer)) {
+            let first = -1;
+            const n = Math.min(actual.length, packBuffer.length);
+            for (let i = 0; i < n; i++) {
+                if (actual[i] !== packBuffer[i]) { first = i; break; }
+            }
+            if (first < 0 && actual.length !== packBuffer.length) first = n;
+            diffs.push(`pack: content differs (expected sha256 ${sha256Hex(packBuffer)} ${packBuffer.length} B, actual sha256 ${sha256Hex(actual)} ${actual.length} B, first_diff_offset ${first})`);
+        }
+    }
+    if (!fs.existsSync(manifestFile)) {
+        diffs.push(`manifest: missing ${manifestFile}`);
+    } else {
+        const rawActual = fs.readFileSync(manifestFile);
+        let actualText = rawActual.toString('utf8');
+        if (actualText.charCodeAt(0) === 0xfeff) actualText = actualText.slice(1);
+        if (normalizeLineEndings(actualText) !== normalizeLineEndings(manifestText)) {
+            const lines = [];
+            try {
+                const actualJson = JSON.parse(actualText);
+                const expectedJson = JSON.parse(manifestText);
+                flattenJsonDiff(expectedJson, actualJson).forEach(x => lines.push(x));
+                if (lines.length === 0) lines.push('JSON values are equal but text formatting/order differs');
+            } catch (e) {
+                lines.push(`manifest is not valid JSON (${e.message})`);
+            }
+            diffs.push('manifest: content differs');
+            for (const l of lines) diffs.push(`  ${l}`);
+        }
+    }
+    return { packFile, manifestFile, diffs };
+}
+
+function main(argv = process.argv.slice(2)) {
+    let opts;
+    try {
+        opts = parseArgs(argv);
+    } catch (err) {
+        console.error(`ERROR usage: ${err.message}`);
+        console.error(usage());
+        return 2;
+    }
+    if (opts.help) {
+        console.log(usage());
+        return 0;
+    }
+
+    const tTotal = process.hrtime.bigint();
+    try {
+        const registry = loadRegistry(opts.root);
+        const selected = selectSkins(registry, opts.skins);
+        const name = opts.name || (selected.length === registry.rows.length && selected.every((s, i) => s.key === registry.rows[i].key)
+            ? 'animals'
+            : selected.map(s => s.key).join('-'));
+
+        const inputFiles = hashInputs(opts.root, INPUT_FILES);
+        const contracts = parseContracts(opts.root);
+        const classicTable = parseClassicTable(opts.root);
+        const contractsHash = sha256Hex(stableStringify(contracts));
+        const keys = cacheKeys(opts.root, registry, selected, contractsHash, inputFiles);
+
+        const useCache = !opts.check && !opts.noCache;
+        const cache = new ConverterCache(opts.cacheDir, { enabled: useCache });
+        cache.keys = keys;
+
+        const tBuildStart = process.hrtime.bigint();
+        const extracted = extractColdOrIncremental({
+            root: opts.root, selected, contracts, classicTable, cache, useCache,
+        });
+        const model = buildPackModel({
+            skins: extracted.skinsMeta,
+            contracts,
+            shared: extracted.shared,
+            skinData: extracted.skinData,
+        });
+        const packFile = `${name}.ccpack`;
+        const upstreamCommit = resolveUpstreamCommit(opts.root, inputFiles);
+        const manifest = buildManifest({
+            packBuffer: model.packBuffer,
+            packFile,
+            upstreamCommit,
+            upstreamFiles: inputFiles,
+            model,
+        });
+        const manifestText = JSON.stringify(manifest, null, 2) + '\n';
+        const buildMs = msSince(tBuildStart);
+
+        // Self-check with the independent validator before writing anything.
+        const validation = validatePackBuffer(model.packBuffer, { manifest });
+        if (!validation.ok) {
+            for (const e of validation.errors) console.error(`ERROR validate [${e.code}] ${e.message}`);
+            for (const w of validation.warnings) console.warn(`WARN validate [${w.code}] ${w.message}`);
+            return 1;
+        }
+
+        if (opts.check) {
+            const result = checkOutputs(opts.outDir, name, model.packBuffer, manifestText);
+            if (result.diffs.length > 0) {
+                console.error(`STALE: ${name} is out of date (${result.diffs.length} difference line(s))`);
+                for (const line of result.diffs) console.error(line);
+                return 1;
+            }
+            console.log(`OK: ${name} up to date (${model.packBuffer.length} B, sha256 ${sha256Hex(model.packBuffer)}, ${model.stats.frames} frames, ${model.stats.tails} tails, ${model.stats.clips} clips, ${selected.length} skins; cold total ${msSince(tTotal).toFixed(1)} ms)`);
+            return 0;
+        }
+
+        fs.mkdirSync(opts.outDir, { recursive: true });
+        writeFileAtomic(path.join(opts.outDir, packFile), model.packBuffer);
+        writeFileAtomic(path.join(opts.outDir, `${name}.manifest.json`), manifestText);
+
+        const stats = extracted.stats;
+        const hitSkins = [...extracted.skinCacheState.entries()].filter(([, v]) => v === 'hit').map(([k]) => k);
+        const missSkins = [...extracted.skinCacheState.entries()].filter(([, v]) => v === 'miss').map(([k]) => k);
+        console.log(
+            `converted ${selected.map(s => s.key).join(',')} -> ${path.join(opts.outDir, packFile)} ` +
+            `(${model.packBuffer.length} B, sha256 ${sha256Hex(model.packBuffer)}, ` +
+            `${model.stats.frames} frames, ${model.stats.tails} tails, ${model.stats.clips} clips, ${model.breakdown.length} sections) ` +
+            `cache[enabled=${useCache} hits=${cache.hits} misses=${cache.misses} corrupt=${cache.corrupt} writes=${cache.writes} ` +
+            `shared=${extracted.sharedState} hitSkins=${hitSkins.join('|') || '-'} missSkins=${missSkins.join('|') || '-'}] ` +
+            `time[vm=${stats.vmLoadMs}ms extract=${stats.extractMs}ms build=${buildMs.toFixed(1)}ms total=${msSince(tTotal).toFixed(1)}ms]`
+        );
+        return 0;
+    } catch (err) {
+        if (err && err.code === 'ENOENT') {
+            console.error(`ERROR io: ${err.message}`);
+            return 2;
+        }
+        console.error(`ERROR convert: ${err && err.stack ? err.stack : err}`);
+        return 1;
+    }
+}
+
+if (require.main === module) {
+    process.exitCode = main(process.argv.slice(2));
+}
+
+module.exports = { main, parseArgs, INPUT_FILES, CLIP_DEPENDENCY_FILES };

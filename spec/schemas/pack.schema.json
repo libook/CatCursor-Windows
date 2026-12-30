@@ -158,6 +158,12 @@
           "x-stride": null,
           "description": "Raw core-primitive program bytecode; slices are addressed by HOOK_PROGRAMS entries. itemCount equals byteLength."
         },
+        "0x0040": {
+          "title": "SPECS",
+          "x-optional": true,
+          "x-stride": null,
+          "description": "Optional canonical UTF-8 JSON object holding extracted animal geometry and coat palette specs: {\"animals\":{...},\"coats\":{...}}. itemCount equals byteLength. v1 readers that do not use SPECS still validate and skip it cleanly."
+        },
         "0x0050": {
           "title": "EVENT_SLOTS",
           "x-stride": 24,
