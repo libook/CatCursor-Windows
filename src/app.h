@@ -96,7 +96,7 @@ struct App {
     bool elevated=false,hinted=false;
     double hintTime=-10;
     DWORD selfIL=0;
-    bool baked=false,sounds=true,idleTest=false,sleeping=false,english=false,updatesEnabled=true;
+    bool baked=false,sounds=true,idleTest=false,sleepTest=false,sleeping=false,english=false,updatesEnabled=true;
     bool autoQuiet=true,quiet=false,resetLoopStats=false;
     bool tightFollow=false,tightSit=true,tightProne=true,tightWake=true,
          tightRest=false,tightDizzy=false,tightBoard=false;
