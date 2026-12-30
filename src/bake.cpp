@@ -154,7 +154,12 @@ void App::ensureBake() {
     }
 
 void App::onBakeTargetChanged() {
-        if(!baked)return;
+        if(!baked){
+            // Realtime frames are keyed by coat/scale; drop frames that can no
+            // longer match so the old coat or size does not sit in the LRU.
+            pet.supply.clearMemory();
+            return;
+        }
         cancelBake();
         bakeReadyKey=0;bakeFailedKey=0;
         pet.supply.clearMemory();
