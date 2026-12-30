@@ -53,6 +53,10 @@ struct RestBreed {
 struct Pet {
     SpriteSupply supply;
     Layer cat,yarn;
+    // Injectable display seam for headless placement tests; production leaves
+    // this empty and shows through `cat`. Every animal render path must call
+    // `presentCat()` so no skin can bypass pointer clearance/top-fence rules.
+    std::function<void(const Sprite&,double,double,int)> presentCatLayer;
     HMONITOR screen=nullptr;
     RECT area{};
     double dpi=1,x=0,y=0,angle=-pi/4,phase=0,lastMove=0,actionTime=-10;
@@ -122,6 +126,30 @@ struct Pet {
     }
     void playLegacy(Clip clip,double seconds,double t){
         action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;wakeFull=false;restAnchored=false;
+    }
+    static bool gestureClip(const Clip& clip){
+        switch(clip.kind){
+        case ClipPawLeft: case ClipPawRight: case ClipPawBoth:
+        case ClipRoll: case ClipSpinFall: case ClipPurr360: case ClipMeow:
+        case NK_Roll: case NK_SpinFall:
+            return true;
+        default:
+            return false;
+        }
+    }
+    // Gestures keep the original close-hover feel. Rest-cycle transitions and
+    // wake/recovery clips live in `action` too, but stay under placement rules.
+    bool gestureActive(double t)const{
+        return duration>0 && t-actionTime<duration && gestureClip(action);
+    }
+    void presentCat(POINT pointer,const Sprite& fb,bool interactive,int alpha){
+        if(!interactive && !fb.silhouette.empty()){
+            const double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
+            const double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
+            placement::place(pointer.x,pointer.y,x,y,fb.silhouette,radius,minTop);
+        }
+        if(presentCatLayer) presentCatLayer(fb,x,y,alpha);
+        else cat.show(fb,x,y,alpha);
     }
     void drop(double t){
         if(!drag)return;
@@ -897,6 +925,8 @@ struct Pet {
         double progress=.5;
         int hz=std::min(120,int(std::max(1.0,capHz)));
         const auto* breedPtr=breedRest();
+        double preX=x,preY=y;
+        bool followBranch=false;
         if(breedPtr) sleeping=false;
         if(holdsPosition(t)){
             clip=action; progress=duration>0?(t-actionTime)/duration:0;
@@ -918,6 +948,7 @@ struct Pet {
             rest(t,s,homeX,homeY,clip,progress,hz);
         }else{
             restStart=-1;
+            followBranch=true;
             double ax=p.x-x,ay=p.y-y;
             if((dx||dy||drag||rejoining) && std::hypot(ax,ay)>6*s &&
                (!stepIntoFollow || t-followAfter>=1./60)){
@@ -929,7 +960,7 @@ struct Pet {
             double tx=p.x-gap*std::sin(angle), ty=p.y-gap*.42*std::cos(angle);
             double ex=std::sin(angle),ey=.42*std::cos(angle),el=std::hypot(ex,ey);
             double nx=ex/el,ny=ey/el;
-            double ballDist=drag?(20.4*s+12*dpi+1.5):0;
+            double ballDist=drag?(20.4*s+placement::kPointerClearanceLogicalPx*dpi+1.5):0;
             double bcx=p.x-ballDist*nx,bcy=p.y-ballDist*ny;
             if(drag){
                 tx=bcx-48*s*ex; ty=bcy-48*s*ey;
@@ -955,8 +986,6 @@ struct Pet {
             }
             double stepX=(tx-x)*follow,stepY=(ty-y)*follow;
             x+=stepX; y+=stepY;
-            if(dt>0) travelSpeed+=(std::hypot(stepX,stepY)/(s*dt)-travelSpeed)*(1-std::exp(-dt*18));
-            if(stepIntoFollow && (t-followAfter>=followStepSeconds || travelSpeed>walkSpeed)) stepIntoFollow=false;
             if(drag){
                 if(dt>0) pushSpeed+=(std::hypot(dx,dy)/(s*dt)-pushSpeed)*(1-std::exp(-dt*23));
                 clip=gait(pushSpeed,true);
@@ -1001,14 +1030,23 @@ struct Pet {
         int id=spriteId(coat,clip,clip.at(angle,progress));
         auto fb=supply.sprite(id,s/2);
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        cat.show(*fb,x,y,catAlpha);
+        const bool interactive=drag || gestureActive(t);
+        presentCat(p,*fb,interactive,catAlpha);
+        if(followBranch && dt>0){
+            // travelSpeed must reflect the displayed (placement-constrained)
+            // movement; otherwise chasing an unconstrained target near the
+            // pointer makes the anchor oscillate toward and back from the
+            // pointer circle and never settles into rest.
+            travelSpeed+=(std::hypot(x-preX,y-preY)/(s*dt)-travelSpeed)*(1-std::exp(-dt*18));
+            if(stepIntoFollow && (t-followAfter>=followStepSeconds || travelSpeed>walkSpeed)) stepIntoFollow=false;
+        }
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);
                 vy=std::clamp(.65*vy+.35*dy/dt,-1100*s,1100*s);
                 double ex=std::sin(angle),ey=.42*std::cos(angle),el=std::hypot(ex,ey);
                 double nx=ex/el,ny=ey/el;
-                double ballDist=20.4*s+12*dpi+1.5;
+                double ballDist=20.4*s+placement::kPointerClearanceLogicalPx*dpi+1.5;
                 ballX=p.x-ballDist*nx; ballY=p.y-ballDist*ny+15.75*s;
                 if(std::sin(angle)>.08) flipped=true;
                 else if(std::sin(angle)<-.08) flipped=false;
@@ -1139,7 +1177,7 @@ struct Pet {
         // only the ball's offset from the pointer is measured as true distance.
         double ex=std::sin(angle),ey=.42*std::cos(angle),el=std::hypot(ex,ey);
         double nx=ex/el,ny=ey/el;
-        double ballDist=drag?(20.4*s+12*dpi+1.5):0;
+        double ballDist=drag?(20.4*s+placement::kPointerClearanceLogicalPx*dpi+1.5):0;
         double bcx=p.x-ballDist*nx,bcy=p.y-ballDist*ny;
         double gap=drag?0:36*s;
         double tx=drag?bcx-48*s*ex:p.x-gap*ex;
@@ -1152,7 +1190,8 @@ struct Pet {
         if(turnSound && !(t-actionTime<duration && action.kind==black_purr360.kind))silenceHappy();
         if(interactive) ty=std::clamp(ty,area.top+80*s,area.bottom-12*s);
         else ty=std::min(ty,area.bottom-12*s);
-        double radius=12*dpi+0.5,minTop=area.top+44*dpi;
+        double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
+        double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
         double ntx=tx,nty=ty;
         Clip clip=black_idle;
 double progress=std::fmod(t/4,1.),hz=capHz,speed=0;
@@ -1206,10 +1245,8 @@ double progress=std::fmod(t/4,1.),hz=capHz,speed=0;
             x+=(ntx-x)*follow;y+=(nty-y)*follow;
             if(speed<.3){x=ntx;y=nty;}
         }
-        if(!interactive && !fb->silhouette.empty())
-            placement::place(p.x,p.y,x,y,fb->silhouette,radius,minTop);
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        cat.show(*fb,x,y,catAlpha);
+        presentCat(p,*fb,interactive,catAlpha);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);

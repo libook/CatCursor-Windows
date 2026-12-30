@@ -82,13 +82,17 @@ Requires Windows 10/11 x64 and Visual Studio 2022 or newer with **Desktop develo
 The build script:
 
 1. Compiles `main.cpp` in `src/` with MSVC (C++ animal models, motion curves, coat hooks and Direct2D renderer are built in), links the resource file and Common Controls, Direct2D, WIC, XAudio2, MMDevice API, WinHTTP, Version API and DWM API, and produces `dist\native\CatCursor.exe` (version resource from `src\app.rc`).
-2. Packages `dist\CatCursor-Windows-x64.zip` (containing `CatCursor.exe`, `LICENSE`, `README.md` and `README.en.md`) and prints its SHA-256.
+2. Builds and runs the placement regression test (`tests\native\placement_test.cpp`), which loops over every animal in `coats[]` and checks pointer clearance and the top fence in follow, rest and wake frames, so future animals cannot omit placement constraints.
+3. Packages `dist\CatCursor-Windows-x64.zip` (containing `CatCursor.exe`, `LICENSE`, `README.md` and `README.en.md`) and prints its SHA-256.
 
 If you only change C++ code, run `tools\build.cmd` directly; no pre-generation step is needed.
 
 Verification and performance checks:
 
 ```powershell
+# Placement regression: loops over all skins and verifies pointer clearance/top fence (build.ps1 runs this automatically)
+.\tests\native\build_test.cmd; .\tests\native\build\placement_test.exe
+
 # Golden-frame regression: compare native rendering with the repo's JS CatRig truth
 # (requires Node.js and the npm dependencies under tools; development only)
 node tools\rig\golden_regress.cjs --quick

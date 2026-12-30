@@ -12,6 +12,11 @@
 
 namespace placement {
 
+// Shared desktop placement policy used by every animal render path: keep the
+// silhouette about one character away from the pointer and below the top strip.
+inline constexpr double kPointerClearanceLogicalPx = 12.0;
+inline constexpr double kTopFenceLogicalPx = 44.0;
+
 struct ClearPoint {
     float x, y;  // silhouette boundary pixel centre relative to the sprite anchor
 };
