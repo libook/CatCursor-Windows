@@ -383,6 +383,8 @@ struct Pack {
 
     const Skin* findSkin(const std::string& key) const { for (const auto& s : skins_) if (s.key == key) return &s; return nullptr; }
     const std::vector<Skin>& skins() const { return skins_; }
+    const std::vector<HookProgram>& hooks() const { return hooks_; }
+    const JValue& specs() const { return specs_; }
     const Clip* findClip(const Skin& skin, const std::string& id) const {
         for (const auto& c : skin.clips) if (c.contract == id) return &c;
         for (const auto& c : skin.clips) if (c.id == id) return &c;

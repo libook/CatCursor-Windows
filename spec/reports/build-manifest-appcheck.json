@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-30T18:41:13.337Z",
+  "engine": {
+    "name": "catcursor-cpp",
+    "apiMajor": 1
+  },
+  "asset": {
+    "path": "spec/generated/animals.ccpack",
+    "rawBytes": 568496,
+    "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+    "manifestSha256": "a7ed028af34ba1af144cd7e534b052933ee01b6b09b3bf974f8c9af37dd3d14c",
+    "manifestPackSha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+    "embeddedPath": "spec/generated/embedded/animals.ccpack.deflate",
+    "embeddedBytes": 413437,
+    "embeddedSha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+  },
+  "artifacts": {
+    "exe": {
+      "path": "tests/native/build/appcheck/CatCursor.exe",
+      "bytes": 4254208,
+      "sha256": "af870dd6568a5a1b846cfb11718d362a2d2dbf7c46166e890c0f440ba2cbb432",
+      "deflateBytes": 3190456
+    },
+    "zip": {
+      "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+      "bytes": 3216210,
+      "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac"
+    }
+  }
+}

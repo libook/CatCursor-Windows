@@ -282,6 +282,9 @@ function extractColdOrIncremental({ root, selected, contracts, classicTable, cac
             const hooksBuilt = buildHookPrograms(upstream, s, meta);
             const rest = extractRestCoat({ upstream, contracts }, s);
             const specs = extractSkinSpecs(upstream, s);
+            // Exact per-skin spec is authoritative for rendering scale too (animals
+            // sharing a coat name across local/upstream rigs can differ).
+            if (specs && specs.animal && Number(specs.animal.scale)) meta.animalScale = Number(specs.animal.scale);
             let classic;
             if (variantSet.has(s.key)) {
                 const variantClips = s.rig === 'upstream' && upstream.upstreamAnim ? upstream.upstreamAnim.CatClips : upstream.CatClips;

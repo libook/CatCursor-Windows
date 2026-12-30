@@ -93,7 +93,7 @@ struct Skeleton;
 struct DrawSink;
 class RigEngine;
 
-// Hook capability bits; keep in sync with tools/export_animals.cjs.
+// Hook capability bits; pack-side CCIR programs are the source of truth.
 enum HookBit : uint32_t {
     HK_FACE = 1u << 0, HK_FACE_UNDER = 1u << 1, HK_EARS = 1u << 2, HK_SKULL = 1u << 3,
     HK_PAINT = 1u << 4, HK_POSE = 1u << 5, HK_LUMPS = 1u << 6,

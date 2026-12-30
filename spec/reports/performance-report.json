@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-30T18:46:11.556Z",
+  "adapter": "tests/rig/build/ccpack_adapter.exe",
+  "pack": "spec/generated/animals.ccpack",
+  "runs": 3,
+  "rawRuns": [
+    {
+      "evalTotalMs": 41.5579999089241,
+      "firstFrameMs": 0.4948999881744385,
+      "fps": 1818.1817787737893,
+      "memoryMiB": 22.0859375,
+      "singleFrameMsP50": 0.550000011920929,
+      "singleFrameMsP95": 1.4158999919891357,
+      "skinSwitchMs": 1.4158999919891357,
+      "steadyCpuPercent": 88.67238901049879
+    },
+    {
+      "evalTotalMs": 35.8380001783371,
+      "firstFrameMs": 0.5063999891281128,
+      "fps": 2000.800214376358,
+      "memoryMiB": 22.08203125,
+      "singleFrameMsP50": 0.49980002641677856,
+      "singleFrameMsP95": 1.1811000108718872,
+      "skinSwitchMs": 1.1811000108718872,
+      "steadyCpuPercent": 90.06627217354702
+    },
+    {
+      "evalTotalMs": 32.19199997186661,
+      "firstFrameMs": 0.3867000341415405,
+      "fps": 2159.8272160472698,
+      "memoryMiB": 22.15625,
+      "singleFrameMsP50": 0.46299999952316284,
+      "singleFrameMsP95": 1.191100001335144,
+      "skinSwitchMs": 1.191100001335144,
+      "steadyCpuPercent": 91.28520101598984
+    }
+  ],
+  "median": {
+    "firstFrameMs": 0.4948999881744385,
+    "singleFrameMsP50": 0.49980002641677856,
+    "singleFrameMsP95": 1.191100001335144,
+    "skinSwitchMs": 1.191100001335144,
+    "fps": 2000.800214376358,
+    "memoryMiB": 22.0859375
+  },
+  "baseline": {
+    "firstFrameMs": 0.6,
+    "singleFrameMsP50": 0.5,
+    "singleFrameMsP95": 1.5,
+    "skinSwitchMs": 1.5,
+    "fps": 1800,
+    "memoryMiB": 24
+  },
+  "limits": {
+    "firstFrameMs": 1.2,
+    "singleFrameMsP50": 1,
+    "singleFrameMsP95": 3,
+    "skinSwitchMs": 3,
+    "memoryMiB": 48,
+    "fps": 900
+  },
+  "checks": {
+    "firstFrameMs": true,
+    "singleFrameMsP50": true,
+    "singleFrameMsP95": true,
+    "skinSwitchMs": true,
+    "memoryMiB": true,
+    "fps": true
+  },
+  "ok": true
+}

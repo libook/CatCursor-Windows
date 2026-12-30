@@ -93,9 +93,14 @@ Verification and performance checks:
 # Placement regression: loops over all skins and verifies pointer clearance/top fence (build.ps1 runs this automatically)
 .\tests\native\build_test.cmd; .\tests\native\build\placement_test.exe
 
-# Golden-frame regression: compare native rendering with the repo's JS CatRig truth
-# (requires Node.js and the npm dependencies under tools; development only)
-node tools\rig\golden_regress.cjs --quick
+# Cold asset-pack check: recompute conversion and compare byte-for-byte with spec\generated\animals.ccpack/manifests
+node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals --check
+
+# Size budget gate (raw/DEFLATE pack sizes and the 3.8 MB release zip hard cap)
+node spec\tools\check-size-gate.cjs
+
+# Compatibility, unknown-capability skip and paired rollback verification
+node spec\tools\verify-compat-gates.cjs
 
 # Measure real-time rendering, local baked playback and idle sleep in turn (-Sleep appends ~65s deep-sleep and wake timing)
 .\tools\measure.ps1
@@ -120,10 +125,11 @@ git push origin v1.6.0
 ## Repository layout
 
 - `src/`: native Windows C++/Win32 sources and resources, including `main.cpp`, real-time renderer bridge `graphics.h`, clip metadata `clips.h`, local bake cache `frame_cache.h`, PNG codec `frame_png.h` and update checker `updates.h`.
-- `src/rig/`: C++ native vector renderer and the 15 ported skins, used directly by the desktop app; see [PORTING.md](src/rig/PORTING.md).
-- `tools/`: build and packaging script `build.ps1`, performance test `measure.ps1`, and development-only `rig/` data export and golden-regression tools.
-- `tests/rig/`: renderer test harness `rig_test.cpp` and its build script; `tests/preview/calico.html` is the calico color check page.
-- `Resources/`: `Sounds/` contains the embedded sound WAVs; `upstream/` holds upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, plus `cat_models.cjs`, `silver_rest.cjs`, `breed_rest.cjs` used by the new rest cycle) used as porting source and golden-regression truth.
+- `src/rig/`: C++ animal-asset driver engine (`ccpack_core.h`/`ccpack_eval.h`) and the 15 skin paint backends; the desktop app loads only the embedded `animals.ccpack`; see [PORTING.md](src/rig/PORTING.md) and [spec/SPEC.md](spec/SPEC.md).
+- `tools/`: build and packaging script `build.ps1`, performance test `measure.ps1`, build manifest writer `write-build-manifest.cjs`, and `rig/` skin registry/placement envelope tools.
+- `tests/rig/`: standalone C++ conformance adapter `ccpack_adapter.cpp` and build script `build_ccpack.cmd`; `tests/preview/calico.html` is the calico color check page.
+- `Resources/`: `Sounds/` contains the embedded sound WAVs; `upstream/` holds upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, plus `cat_models.cjs`, `silver_rest.cjs`, `breed_rest.cjs` used by the new rest cycle) used as conversion input and pixel truth.
+- `spec/`: asset format specification, converter, fixtures, tests, reports and gates; the only runtime asset is `spec/generated/animals.ccpack` plus JSON manifests.
 - `Assets/`: application icon and the 15-skin preview image.
 
 ## License

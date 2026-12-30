@@ -1,0 +1,51 @@
+{
+  "gates": {
+    "packHashAndVersionLock": {
+      "ok": true,
+      "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "formatVersion": 100,
+      "manifestLocked": true
+    },
+    "highMajorRejected": {
+      "ok": true,
+      "error": "unsupported pack major version 2"
+    },
+    "unknownCapabilitySkipped": {
+      "ok": true,
+      "skin": "retriever",
+      "skippedCapabilities": [
+        "cc.raster.unknown-x.v1"
+      ],
+      "replacedStrings": 1
+    },
+    "pairedRollback": {
+      "ok": true,
+      "rollbackPolicy": "Engine and asset pack are always released as a pair: rollback replaces exe+embedded pack together and verifies build-manifest.json asset.sha256 == animals.manifest.json pack.sha256. Current engine accepts frozen batch1..4 packs for fixture/rollback checks.",
+      "legacyPacksReadable": [
+        {
+          "pack": "spec/generated/batch1.ccpack",
+          "sha256": "ebf8981c7f620c4148d88f5060e69ed0663eb11a1fccfe6f29b89ca2cd5a8033",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch2.ccpack",
+          "sha256": "11d7944621904002b416e08e63afde0e50f6544b6e90c7a73e4baaf0203ef2d4",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch3.ccpack",
+          "sha256": "cc5f84d6cd6650f323623d67a370b61f321ad8c38b0ea577289d71e66b244f3f",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch4.ccpack",
+          "sha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa",
+          "formatVersion": 100
+        }
+      ],
+      "newPackEval": true,
+      "oldPackEval": true
+    }
+  },
+  "ok": true
+}

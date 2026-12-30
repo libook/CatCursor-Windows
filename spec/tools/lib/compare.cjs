@@ -147,7 +147,7 @@ function compareL1Result(expected, actual) {
 }
 
 // L2: inputs are 600x600 premultiplied RGBA8 buffers (RGB already multiplied by
-// alpha). Matches the historical golden_regress metric shape: union of pixels
+// alpha). Matches the historical L2 golden metric shape: union of pixels
 // with non-zero alpha, 4-channel mean absolute error, PSNR from MSE, per-image
 // MAE used for the worst-image threshold.
 function comparePremulRgba(actual, expected, width = 600, height = 600) {

@@ -228,8 +228,7 @@ Response `result`:
 }
 ```
 
-L2 comparison uses the same metric shape as the historical
-`tools/rig/golden_regress.cjs`:
+L2 comparison uses the metric shape of the retired historical golden harness:
 
 - union = pixels where either image has `alpha > 0`;
 - per-channel absolute differences on the 4 premultiplied channels;

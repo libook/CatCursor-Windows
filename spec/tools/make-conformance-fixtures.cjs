@@ -295,14 +295,14 @@ function loadRenderers() {
     require(path.join(SRC, 'calico.js'));
     require(path.join(SRC, 'golden.js'));
     require(path.join(SRC, 'cat_models.cjs'));
-    require(path.join(SRC, 'breed_rest.cjs'));
+    const breedRest = require(path.join(SRC, 'breed_rest.cjs'));
     const local = { CatRig: globalThis.CatRig, CatClips: globalThis.CatClips, CatPose: globalThis.CatPose };
     const upstreamAnim = { console };
     upstreamAnim.globalThis = upstreamAnim;
     vm.createContext(upstreamAnim);
     vm.runInContext(fs.readFileSync(path.join(SRC, 'animals.js'), 'utf8'), upstreamAnim, { filename: 'animals.js' });
     const skins = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'rig', 'skins.json'), 'utf8'));
-    return { createCanvas, stylePose, local, upstreamAnim, skins };
+    return { createCanvas, stylePose, local, upstreamAnim, skins, breedRest };
 }
 
 function makeRenderer(env, skinDef) {
@@ -340,13 +340,20 @@ function makeRenderer(env, skinDef) {
         rig.CatRig.draw(ctx, pose, { coat: skinDef.coat });
         return end();
     };
-    const renderPackPose = (poseArray) => {
+    const renderPackPose = (poseArray, frameGeom) => {
         const pose = ref.reconstructPose(poseArray);
         // Local rig supplies all new-rest / push-gait skins; CatPose.make fills defaults.
         const P = env.local.CatPose.make ? env.local.CatPose.make(pose) : pose;
-        env.local.CatRig.coat = skinDef.coat;
+        const board = Number(frameGeom && frameGeom.board) || 0;
+        const liftHeight = Number(frameGeom && frameGeom.height) || 0;
+        const CE = Math.cos(22 * Math.PI / 180);
         begin();
+        if (board > 0 && env.breedRest && env.breedRest.drawBoard) env.breedRest.drawBoard(ctx, board);
+        ctx.save();
+        if (liftHeight !== 0) ctx.translate(0, -CE * liftHeight);
+        env.local.CatRig.coat = skinDef.coat;
         env.local.CatRig.draw(ctx, P, { coat: skinDef.coat });
+        ctx.restore();
         return end();
     };
     return { renderClassic, renderPackPose, animalScale };
@@ -426,7 +433,8 @@ function buildL2(manifest) {
         const abs = ref.resolveFrameIndex(clip, yi, dirs, f);
         const fr = ref.frameAt(model, clip, abs);
         const r = makeRenderer(env, skinDef);
-        const raw = r.renderPackPose(fr.pose);
+        const geom = fr.geometry || fr.geom || fr;
+        const raw = r.renderPackPose(fr.pose, geom);
         let nz = 0; for (let i = 3; i < raw.length; i += 4) if (raw[i]) nz++;
         if (!nz) throw new Error(`extra golden ${id} rendered empty`);
         const g = writeGolden(id, raw, { request: { skinKey, clipId: cid, yawIndex: yi, direction: dirs, frame: f, width: 600, height: 600 }, category: cat, nonEmptyPixels: nz });

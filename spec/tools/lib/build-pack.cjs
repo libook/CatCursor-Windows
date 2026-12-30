@@ -338,13 +338,21 @@ function buildPackModel({ skins, contracts, shared, skinData, poolCompression = 
     const hookCodeBuf = Buffer.concat(hookCodeChunks);
 
     // Assembly stats / specs
-    const speciesSpecs = { animals: {}, coats: {} };
+    // Per-skin exact specs disambiguate upstream names that collide across
+    // projects (e.g. local golden-shaded vs retriever golden animal/coat).
+    const speciesSpecs = { animals: {}, coats: {}, skinSpecs: {} };
     for (const skin of skins) {
         const data = skinData.get(skin.key);
         const spec = data.specs;
         if (spec) {
-            if (spec.animalName) speciesSpecs.animals[spec.animalName] = spec.animal;
-            if (spec.coatName) speciesSpecs.coats[spec.coatName] = spec.coat;
+            speciesSpecs.skinSpecs[skin.key] = {
+                animalName: spec.animalName,
+                coatName: spec.coatName,
+                animal: spec.animal,
+                coat: spec.coat,
+            };
+            if (spec.animalName && !(spec.animalName in speciesSpecs.animals)) speciesSpecs.animals[spec.animalName] = spec.animal;
+            if (spec.coatName && !(spec.coatName in speciesSpecs.coats)) speciesSpecs.coats[spec.coatName] = spec.coat;
         }
     }
     const specsBuf = Buffer.from(stableStringify(speciesSpecs), 'utf8');

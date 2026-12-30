@@ -177,14 +177,16 @@ void verifyEnvelopeCoverage(Pet& pet, int coat, std::string& error) {
                 checkClip(kind, table[kind].dirs, table[kind].count);
                 continue;
             }
-            const auto* rc = ccgen::findRestClip(coat, kind);
-            if (!rc) {
+            const char* contract = catpack_host::restContract(kind);
+            const int dirs = catpack_host::restDirs(kind);
+            int count = 0;
+            if (!contract || !catpack_host::clipShape(coats[coat].key, contract, dirs, count)) {
                 char buf[120];
                 std::snprintf(buf, sizeof(buf), "missing rest clip kind %d", kind);
                 error = buf;
                 return;
             }
-            checkClip(kind, rc->dirs, rc->count);
+            checkClip(kind, dirs, count);
         }
     } else {
         const auto* table = cc::clipTable();
@@ -242,13 +244,17 @@ void verifyContracts(Pet& pet) {
             std::printf("FAIL coat=%d skin=%s has no gait envelope\n", coat, coats[coat].key);
             std::exit(1);
         }
-        int n = 0;
-        const auto* clips = ccgen::restClipsFor(coat, n);
-        for (int i = 0; i < n; ++i) {
-            if (clips[i].kind < 0 || clips[i].kind >= animation::kClipContractCount ||
-                animation::clipContract(clips[i].kind).role == animation::ClipRole::Unknown) {
-                std::printf("FAIL coat=%d rest clip kind %d has no contract\n", coat, clips[i].kind);
-                std::exit(1);
+        if (supportsRestCycle(coat)) {
+            for (int kind = NK_PushIdle; kind <= NK_RearRecover2; ++kind) {
+                const char* contract = catpack_host::restContract(kind);
+                int count = 0;
+                if (!contract || !catpack_host::clipShape(coats[coat].key, contract,
+                                                          catpack_host::restDirs(kind), count) || count <= 0) continue;
+                if (kind < 0 || kind >= animation::kClipContractCount ||
+                    animation::clipContract(kind).role == animation::ClipRole::Unknown) {
+                    std::printf("FAIL coat=%d rest clip kind %d has no contract\n", coat, kind);
+                    std::exit(1);
+                }
             }
         }
     }
@@ -279,13 +285,15 @@ void verifyContracts(Pet& pet) {
             }
             for (int kind : nkGait) {
                 if (!supportsRestCycle(coat)) break;
-                const auto* rc = ccgen::findRestClip(coat, kind);
-                if (!rc) continue;
+                const char* contract = catpack_host::restContract(kind);
+                const int dirs = catpack_host::restDirs(kind);
+                int count = 0;
+                if (!contract || !catpack_host::clipShape(coats[coat].key, contract, dirs, count)) continue;
                 ++restChecked;
-                for (int dir = 0; dir < rc->dirs; ++dir) {
-                    for (int frame = 0; frame < rc->count; ++frame) {
+                for (int dir = 0; dir < dirs; ++dir) {
+                    for (int frame = 0; frame < count; ++frame) {
                         const int id = (kind << 16) | ((coat & 15) << 12) |
-                                       ((dir * rc->count + frame) & 0xFFF);
+                                       ((dir * count + frame) & 0xFFF);
                         double pose[70];
                         if (!poseSupply->gaitPose(id, pose)) {
                             std::printf("FAIL coat=%d skin=%s rest gait kind %d dir %d frame %d has no pose for mixing\n",

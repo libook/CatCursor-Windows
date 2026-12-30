@@ -1,11 +1,11 @@
 {
   "ticket": 33,
-  "generatedAt": "2026-12-30T16:56:38.112Z",
+  "generatedAt": "2026-12-30T18:46:29.489Z",
   "batch4Pack": {
     "path": "spec/generated/batch4.ccpack",
-    "rawBytes": 2412944,
-    "rawSha256": "1f858ba676213ccb93df13c3f6ce4551b2a12799ed8b377b4e9e55fada4d9812",
-    "deflateBytes": 424387,
+    "rawBytes": 2416008,
+    "rawSha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa",
+    "deflateBytes": 424492,
     "rawBudget": 2800000,
     "deflateBudget": 700000,
     "rawOk": true,
@@ -71,15 +71,15 @@
   },
   "fullPack": {
     "path": "spec/generated/animals.ccpack",
-    "rawBytes": 553472,
-    "rawSha256": "848363ba18dd700afeb16d34136b39623efed1c09a2e40cce17ad03eef9757a2",
-    "deflateBytes": 413598,
+    "rawBytes": 568496,
+    "rawSha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+    "deflateBytes": 414362,
     "rawBudget": 2800000,
     "deflateBudget": 700000,
     "rawOk": true,
     "deflateOk": true,
     "embeddedPath": "spec/generated/embedded/animals.ccpack.deflate",
-    "embeddedBytes": 412701,
+    "embeddedBytes": 413437,
     "pool": {
       "frames": 18258,
       "clips": 493,
@@ -114,8 +114,8 @@
     },
     "pack": {
       "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\batch4.ccpack",
-      "bytes": 2412944,
-      "sha256": "1f858ba676213ccb93df13c3f6ce4551b2a12799ed8b377b4e9e55fada4d9812"
+      "bytes": 2416008,
+      "sha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa"
     },
     "l1": {
       "pass": true,
@@ -301,29 +301,29 @@
         "stack": "cpp",
         "version": "1.9.0"
       },
-      "packBytes": 2412944,
+      "packBytes": 2416008,
       "summary": {
-        "evalTotalMs": 25.029199957847595,
-        "firstFrameMs": 1.0598999857902527,
-        "fps": 2735.977865886463,
-        "memoryMiB": 14.25390625,
-        "singleFrameMsP50": 0.3655000329017639,
-        "singleFrameMsP95": 0.604699969291687,
-        "skinSwitchMs": 0.604699969291687,
-        "steadyCpuPercent": 93.83264019598762
+        "evalTotalMs": 18.32890009880066,
+        "firstFrameMs": 0.5710999965667725,
+        "fps": 3287.3110486675264,
+        "memoryMiB": 14.33203125,
+        "singleFrameMsP50": 0.3041999936103821,
+        "singleFrameMsP95": 0.32749998569488525,
+        "skinSwitchMs": 0.32749998569488525,
+        "steadyCpuPercent": 95.4128302478451
       },
       "workloads": [
         {
           "iterations": 60,
           "metrics": {
-            "evalTotalMs": 25.029199957847595,
-            "firstFrameMs": 1.0598999857902527,
-            "fps": 2735.977865886463,
-            "memoryMiB": 14.25390625,
-            "singleFrameMsP50": 0.3655000329017639,
-            "singleFrameMsP95": 0.604699969291687,
-            "skinSwitchMs": 0.604699969291687,
-            "steadyCpuPercent": 93.83264019598762
+            "evalTotalMs": 18.32890009880066,
+            "firstFrameMs": 0.5710999965667725,
+            "fps": 3287.3110486675264,
+            "memoryMiB": 14.33203125,
+            "singleFrameMsP50": 0.3041999936103821,
+            "singleFrameMsP95": 0.32749998569488525,
+            "skinSwitchMs": 0.32749998569488525,
+            "steadyCpuPercent": 95.4128302478451
           },
           "name": "eval-pack"
         }
@@ -335,42 +335,42 @@
         "stack": "cpp",
         "version": "1.9.0"
       },
-      "packBytes": 553472,
+      "packBytes": 568496,
       "summary": {
-        "evalTotalMs": 21.755500078201294,
-        "firstFrameMs": 0.26249998807907104,
-        "fps": 3528.581520919569,
-        "memoryMiB": 21.41796875,
-        "singleFrameMsP50": 0.2833999991416931,
-        "singleFrameMsP95": 0.7576000094413757,
-        "skinSwitchMs": 0.7576000094413757,
-        "steadyCpuPercent": 91.44924084622966
+        "evalTotalMs": 22.974199950695038,
+        "firstFrameMs": 0.38850003480911255,
+        "fps": 3155.5694321665696,
+        "memoryMiB": 22.16796875,
+        "singleFrameMsP50": 0.31690001487731934,
+        "singleFrameMsP95": 0.7617999911308289,
+        "skinSwitchMs": 0.7617999911308289,
+        "steadyCpuPercent": 90.47560909117787
       },
       "workloads": [
         {
           "iterations": 60,
           "metrics": {
-            "evalTotalMs": 21.755500078201294,
-            "firstFrameMs": 0.26249998807907104,
-            "fps": 3528.581520919569,
-            "memoryMiB": 21.41796875,
-            "singleFrameMsP50": 0.2833999991416931,
-            "singleFrameMsP95": 0.7576000094413757,
-            "skinSwitchMs": 0.7576000094413757,
-            "steadyCpuPercent": 91.44924084622966
+            "evalTotalMs": 22.974199950695038,
+            "firstFrameMs": 0.38850003480911255,
+            "fps": 3155.5694321665696,
+            "memoryMiB": 22.16796875,
+            "singleFrameMsP50": 0.31690001487731934,
+            "singleFrameMsP95": 0.7617999911308289,
+            "skinSwitchMs": 0.7617999911308289,
+            "steadyCpuPercent": 90.47560909117787
           },
           "name": "eval-pack"
         }
       ]
     },
     "coldRenderBatch4": {
-      "p50": 117.8685,
-      "p95": 129.3488,
+      "p50": 149.7547,
+      "p95": 158.4925,
       "samples": 30
     },
     "coldRenderFull": {
-      "p50": 110.8203,
-      "p95": 120.6048,
+      "p50": 145.5035,
+      "p95": 154.1529,
       "samples": 20
     },
     "regressionLimits": {
@@ -384,16 +384,16 @@
   },
   "distribution": {
     "exePath": "tests/native/build/appcheck/CatCursor.exe",
-    "exeBytes": 6734848,
-    "exeDeflateBytes": 3721953,
-    "zipBytes": 3756465,
+    "exeBytes": 4254208,
+    "exeDeflateBytes": 3190456,
+    "zipBytes": 3216210,
     "targetBytes": 3500000,
     "hardCapBytes": 3800000,
-    "targetOk": false,
+    "targetOk": true,
     "hardCapOk": true,
-    "zipTargetOk": false,
+    "zipTargetOk": true,
     "zipHardCapOk": true,
-    "sizeNote": "single consolidated pack replaces three per-batch resources; MSVC /O1 /GL /Gy + /LTCG keeps the exe under the 3.8 MB hard cap. The 3.5 MB target remains a stretch goal until #34 retires the legacy render path."
+    "sizeNote": "single consolidated pack replaces three per-batch resources; after #34 retires legacy generated headers/exporters, MSVC /O1 /GL /Gy + /LTCG keeps exe DEFLATE9 and release zip under both the 3.8 MB hard cap and the 3.5 MB target."
   },
   "validation": {
     "l0l1l2": "spec/reports/batch4-conformance.json: 645/645 pass (188 L1 + 456 L2; 324 classic + 107 rest + 15 push + 7 capability + 18 high-board extras)",

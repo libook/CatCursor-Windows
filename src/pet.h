@@ -277,13 +277,16 @@ struct Pet {
     }
     bool isBreedCoat()const{return coat==12||coat==13||coat==14;}
     Clip nk(int kind)const{
-        const auto* c=ccgen::findRestClip(coat,kind);
-        if(!c) return Clip{};
-        return Clip{kind,c->dirs,c->count};
+        const char* contract=catpack_host::restContract(kind);
+        const int dirs=catpack_host::restDirs(kind);
+        int count=0;
+        if(!contract || !catpack_host::clipShape(coats[coat].key,contract,dirs,count)) return Clip{};
+        return Clip{kind,dirs,count};
     }
     double nkDur(int kind)const{
-        const auto* c=ccgen::findRestClip(coat,kind);
-        return c?double(c->duration):0.0;
+        const char* contract=catpack_host::restContract(kind);
+        if(!contract) return 0.0;
+        return catpack_host::clipDuration(coats[coat].key,contract,0.0);
     }
     bool tfRest()const{return tightFollow&&tightRestPosition;}
     bool tfSit()const{return tightFollow&&tightSit;}

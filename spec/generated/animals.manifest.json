@@ -58,8 +58,8 @@
   },
   "pack": {
     "file": "animals.ccpack",
-    "sha256": "848363ba18dd700afeb16d34136b39623efed1c09a2e40cce17ad03eef9757a2",
-    "sizeBytes": 553472,
+    "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+    "sizeBytes": 568496,
     "sectionCount": 13
   },
   "pool": {

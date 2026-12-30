@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "checks": {
+    "animals": {
+      "path": "spec/generated/animals.ccpack",
+      "rawBytes": 568496,
+      "deflateBytes": 413433,
+      "rawLimit": 2800000,
+      "deflateLimit": 700000,
+      "rawOk": true,
+      "deflateOk": true,
+      "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "embedded": {
+        "bytes": 413437,
+        "sha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+      }
+    },
+    "batch4": {
+      "path": "spec/generated/batch4.ccpack",
+      "rawBytes": 2416008,
+      "deflateBytes": 419304,
+      "rawLimit": 2800000,
+      "deflateLimit": 700000,
+      "rawOk": true,
+      "deflateOk": true,
+      "sha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa",
+      "embedded": null
+    },
+    "exe": {
+      "path": "tests/native/build/appcheck/CatCursor.exe",
+      "bytes": 4254208,
+      "deflateBytes": 3190456,
+      "sha256": "af870dd6568a5a1b846cfb11718d362a2d2dbf7c46166e890c0f440ba2cbb432",
+      "hardCap": 3800000,
+      "target": 3500000
+    },
+    "zip": {
+      "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+      "bytes": 3216210,
+      "deflateBytes": null,
+      "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac",
+      "hardCap": 3800000,
+      "target": 3500000
+    }
+  },
+  "failures": [],
+  "warnings": []
+}

@@ -331,12 +331,13 @@ test('host ships one consolidated embedded resource and switches all 15 skins by
     assert.ok(/animals\.ccpack\.deflate/.test(rc));
     assert.equal((rc.match(/IDR_CATPACK\b/g) || []).length, 2, 'one define + one RCDATA reference');
     assert.ok(!/batch[123]\.ccpack\.deflate/.test(rc), 'legacy per-batch resources should not be embedded');
-    const m = /#define CATCURSOR_NEW_RIG_SKINS "([^"]+)"/.exec(host);
-    assert.ok(m);
-    const list = m[1].split(',');
+    assert.ok(!/CATCURSOR_NEW_RIG/.test(host), 'legacy migration switch must be removed');
+    assert.ok(!/enabledForSkin/.test(host), 'legacy per-skin gate must be removed');
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec', 'generated', 'animals.manifest.json'), 'utf8'));
+    const keys = manifest.skins.map(s => s.key);
     for (const k of ['black', 'orange', 'golden', 'rabbit', 'dog', 'pug', 'dachshund', 'hamster',
         'calico', 'panda', 'maodie', 'retriever', 'silver', 'devon', 'longhair']) {
-        assert.ok(list.includes(k), `missing default skin ${k}`);
+        assert.ok(keys.includes(k), `missing skin ${k}`);
     }
     const report = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec', 'reports', 'batch4-report.json'), 'utf8'));
     assert.ok(report.fullPack.rawOk && report.fullPack.deflateOk);

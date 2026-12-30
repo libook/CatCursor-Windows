@@ -1,0 +1,280 @@
+{
+  "ticket": 34,
+  "generatedAt": "2026-12-30T18:48:56.527Z",
+  "checks": {
+    "retired": true,
+    "source": true,
+    "artifacts": true,
+    "workflows": true,
+    "size": true,
+    "compatibility": true,
+    "performance": true,
+    "l1Fixture": true,
+    "l2Full": true,
+    "batch4": true,
+    "degrade": true,
+    "buildManifest": true
+  },
+  "ok": true,
+  "retired": {
+    "files": [
+      {
+        "path": "src/rig/animals_gen.h",
+        "absent": true
+      },
+      {
+        "path": "src/rig/rest_clips_gen.h",
+        "absent": true
+      },
+      {
+        "path": "src/rig/port-manifest.json",
+        "absent": true
+      },
+      {
+        "path": "tools/rig/export_animals.cjs",
+        "absent": true
+      },
+      {
+        "path": "tools/rig/export_rest_clips.cjs",
+        "absent": true
+      },
+      {
+        "path": "tools/rig/known_hooks.json",
+        "absent": true
+      },
+      {
+        "path": "tools/rig/golden_regress.cjs",
+        "absent": true
+      },
+      {
+        "path": "tests/rig/rig_test.cpp",
+        "absent": true
+      },
+      {
+        "path": "tests/rig/build_test.cmd",
+        "absent": true
+      }
+    ],
+    "allAbsent": true
+  },
+  "sourceCheck": {
+    "noMigrationSwitch": true,
+    "singlePack": true,
+    "noLegacyHeaders": true,
+    "packBackedSpecs": true
+  },
+  "artifactCheck": {
+    "appRcSinglePack": true,
+    "generatedPackOnly": true
+  },
+  "workflowCheck": {
+    "prHasCheck": true,
+    "prHasL1": true,
+    "nightlyHasL2": true,
+    "nightlyHasBench3": true,
+    "sizeGateWired": true,
+    "releaseHasDeepGates": true
+  },
+  "sizeGate": {
+    "animals": {
+      "path": "spec/generated/animals.ccpack",
+      "rawBytes": 568496,
+      "deflateBytes": 413433,
+      "rawLimit": 2800000,
+      "deflateLimit": 700000,
+      "rawOk": true,
+      "deflateOk": true,
+      "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "embedded": {
+        "bytes": 413437,
+        "sha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+      }
+    },
+    "batch4": {
+      "path": "spec/generated/batch4.ccpack",
+      "rawBytes": 2416008,
+      "deflateBytes": 419304,
+      "rawLimit": 2800000,
+      "deflateLimit": 700000,
+      "rawOk": true,
+      "deflateOk": true,
+      "sha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa",
+      "embedded": null
+    },
+    "exe": {
+      "path": "tests/native/build/appcheck/CatCursor.exe",
+      "bytes": 4254208,
+      "deflateBytes": 3190456,
+      "sha256": "af870dd6568a5a1b846cfb11718d362a2d2dbf7c46166e890c0f440ba2cbb432",
+      "hardCap": 3800000,
+      "target": 3500000
+    },
+    "zip": {
+      "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+      "bytes": 3216210,
+      "deflateBytes": null,
+      "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac",
+      "hardCap": 3800000,
+      "target": 3500000
+    },
+    "warnings": []
+  },
+  "compatibility": {
+    "packHashAndVersionLock": {
+      "ok": true,
+      "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "formatVersion": 100,
+      "manifestLocked": true
+    },
+    "highMajorRejected": {
+      "ok": true,
+      "error": "unsupported pack major version 2"
+    },
+    "unknownCapabilitySkipped": {
+      "ok": true,
+      "skin": "retriever",
+      "skippedCapabilities": [
+        "cc.raster.unknown-x.v1"
+      ],
+      "replacedStrings": 1
+    },
+    "pairedRollback": {
+      "ok": true,
+      "rollbackPolicy": "Engine and asset pack are always released as a pair: rollback replaces exe+embedded pack together and verifies build-manifest.json asset.sha256 == animals.manifest.json pack.sha256. Current engine accepts frozen batch1..4 packs for fixture/rollback checks.",
+      "legacyPacksReadable": [
+        {
+          "pack": "spec/generated/batch1.ccpack",
+          "sha256": "ebf8981c7f620c4148d88f5060e69ed0663eb11a1fccfe6f29b89ca2cd5a8033",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch2.ccpack",
+          "sha256": "11d7944621904002b416e08e63afde0e50f6544b6e90c7a73e4baaf0203ef2d4",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch3.ccpack",
+          "sha256": "cc5f84d6cd6650f323623d67a370b61f321ad8c38b0ea577289d71e66b244f3f",
+          "formatVersion": 100
+        },
+        {
+          "pack": "spec/generated/batch4.ccpack",
+          "sha256": "f69700c7d7ab65ba9edb447a225712f12ee78b152ccee5c26ea07f8d0623eaaa",
+          "formatVersion": 100
+        }
+      ],
+      "newPackEval": true,
+      "oldPackEval": true
+    }
+  },
+  "performance": {
+    "runs": 3,
+    "median": {
+      "firstFrameMs": 0.4948999881744385,
+      "singleFrameMsP50": 0.49980002641677856,
+      "singleFrameMsP95": 1.191100001335144,
+      "skinSwitchMs": 1.191100001335144,
+      "fps": 2000.800214376358,
+      "memoryMiB": 22.0859375
+    },
+    "baseline": {
+      "firstFrameMs": 0.6,
+      "singleFrameMsP50": 0.5,
+      "singleFrameMsP95": 1.5,
+      "skinSwitchMs": 1.5,
+      "fps": 1800,
+      "memoryMiB": 24
+    },
+    "limits": {
+      "firstFrameMs": 1.2,
+      "singleFrameMsP50": 1,
+      "singleFrameMsP95": 3,
+      "skinSwitchMs": 3,
+      "memoryMiB": 48,
+      "fps": 900
+    },
+    "checks": {
+      "firstFrameMs": true,
+      "singleFrameMsP50": true,
+      "singleFrameMsP95": true,
+      "skinSwitchMs": true,
+      "memoryMiB": true,
+      "fps": true
+    }
+  },
+  "conformance": {
+    "l1Fixture": {
+      "pass": 96,
+      "pack": {
+        "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\all-skins.ccpack",
+        "bytes": 2769624,
+        "sha256": "cae671224e76aa87f1a57b37a1ca934f9b889babd5d13d4c1d428e40ece43d1b"
+      }
+    },
+    "l2Full": {
+      "sampleCount": 1641,
+      "skippedCount": 0,
+      "pass": true,
+      "avgMae": 0.8395561242319868,
+      "avgPsnr": 37.644632590229335,
+      "worstMae": 2.0397907111943674,
+      "limits": {
+        "avgMae": 1.5,
+        "avgPsnr": 34,
+        "worstMae": 3
+      }
+    },
+    "batch4": {
+      "pass": 645,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "capabilityDegrade": {
+      "pass": 0,
+      "fail": 0,
+      "skipped": 7,
+      "degradedPass": 7,
+      "degradedFail": 0,
+      "stageFailures": []
+    }
+  },
+  "buildManifest": {
+    "schema": 1,
+    "generatedAt": "2026-12-30T18:41:13.337Z",
+    "engine": {
+      "name": "catcursor-cpp",
+      "apiMajor": 1
+    },
+    "asset": {
+      "path": "spec/generated/animals.ccpack",
+      "rawBytes": 568496,
+      "sha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "manifestSha256": "a7ed028af34ba1af144cd7e534b052933ee01b6b09b3bf974f8c9af37dd3d14c",
+      "manifestPackSha256": "ee308dd4f1e6eba407d1772a8059b5c6f21d306ec557a9655b1f90bc3854894f",
+      "embeddedPath": "spec/generated/embedded/animals.ccpack.deflate",
+      "embeddedBytes": 413437,
+      "embeddedSha256": "c8bf41104df309bdfb4b149171354d844dea98170bd482b33d5799cd1ffed51f"
+    },
+    "artifacts": {
+      "exe": {
+        "path": "tests/native/build/appcheck/CatCursor.exe",
+        "bytes": 4254208,
+        "sha256": "af870dd6568a5a1b846cfb11718d362a2d2dbf7c46166e890c0f440ba2cbb432",
+        "deflateBytes": 3190456
+      },
+      "zip": {
+        "path": "tests/native/build/appcheck/CatCursor-Windows-x64.zip",
+        "bytes": 3216210,
+        "sha256": "f1a597a9860d05ccd31afa53bae7063f3b48a42d09d882a076875744b13546ac"
+      }
+    }
+  },
+  "hostEvidence": {
+    "placement": "tests/native/build/placement_test.exe: all 15 skins PASS (run 2026-12-30)",
+    "embeddedProbe": "tests/native/build/host_pack_probe2.exe: single loaded pack, all 15 skins eval ok; devon nk.doze board=1 height=113; retriever pushWalk ok",
+    "localBake": "tests/native/build/bake_probe.exe isolated LOCALAPPDATA: 7/7 skins written+read, 0 failures"
+  }
+}

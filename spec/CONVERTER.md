@@ -95,8 +95,8 @@ node spec/tools/measure-size.cjs --pack spec/generated/all-skins.ccpack --out si
 
 | 命令 | 耗时 |
 |---|---:|
-| 旧导出器 `node tools/rig/export_animals.cjs --check` | ~1.04 s |
-| 旧导出器 `node tools/rig/export_rest_clips.cjs --check` | ~2.43 s |
+| 已退役旧导出器（历史基线，不再随仓库提供） `export_animals.cjs --check` | ~1.04 s |
+| 已退役旧导出器（历史基线，不再随仓库提供） `export_rest_clips.cjs --check` | ~2.43 s |
 | 转换器冷跑 `--no-cache`（black+orange） | ~1.2 s |
 | 转换器冷跑 `--no-cache --skins golden,rabbit`（含 7 个钩子程序编译） | ~1.2 s |
 | 转换器冷跑 `--no-cache --skins all`（15 皮肤/全量 rest/45 钩子程序） | ~2.9–3.5 s |
@@ -112,3 +112,10 @@ node spec/tools/measure-size.cjs --pack spec/generated/all-skins.ccpack --out si
 转换器的 classic 与全部 rest 配方（shared、black、orange、silver、devon、longhair）已与上游/旧导出器比对通过：旧 `src/rig/rest_clips_gen.h` 常量 `kRestClipCount_shared=10`、black=13、orange=13、silver=28、devon=22、longhair=27、`kRestFrameCount=6787`、`kRestTailCount=3051` 与全量包 `pool`/帧池计数一致（rest 池 7,952 - classic 1,165 = 6,787 帧；`pool.tailRefs=3051`）。旧 header 的尾索引以 `tails.length / 39` 浮点写出，属于旧导出器展示 bug，新转换器输出正确整数尾索引。发现并避免的旧问题写入 `spec/tests/converter.test.cjs`、`spec/tests/pool-budget.test.cjs` 回归。
 
 #26 还修复了 `build-pack.cjs` 的一个既有缺陷：`frameStart`/`tailIndex` 错把 Buffer 数组长度当字节长度，导致旧包内片段帧区间与尾索引整体错误（validator 未检查内容关联故未暴露）；修复后全部包重新生成。`TAILS` 节现按 156 B 内容寻址去重，`spec/tests/pool-budget.test.cjs` 验证 15 皮肤逻辑尾引用合计 3,051、唯一曲线 1,685、每皮肤片段数、体积预算门禁与 `--check` 冷跑。
+
+## #34 数据精度与退役说明（2026-12-30）
+
+- `SPECS` 节新增 `skinSpecs[<skinKey>] = { animalName, coatName, animal, coat }`，按皮肤 key 精确保存规格与渲染缩放；`animals`/`coats` 兼容映射改为先见优先，修复 local `golden` 与 upstream `retriever`（`golden`）同名覆盖导致 retriever 规格串用的问题。
+- `extractSkinSpecs` 对 upstream rig 皮肤使用 `upstreamAnim.CatRig`，retriever 恢复为 skull `[26.4,21.6,21.2]`、word `WOOF`、kind `dog`、earMelt 3、head 0.93、scale 1.04；转换器同时把该精确规格中的 `scale` 写回皮肤记录。
+- 旧 `export_animals.cjs` / `export_rest_clips.cjs` / `golden_regress.cjs` / `known_hooks.json` / `port-manifest.json` 与生成头 `animals_gen.h` / `rest_clips_gen.h`、`rig_test.cpp` / `build_test.cmd` 已全部删除；生成物只保留 `.ccpack` 与 JSON 清单/覆盖报告。
+- 生产包 `animals.ccpack` 与批 4 包已按修复后的转换器重生成；`--check` 为唯一漂移门禁。

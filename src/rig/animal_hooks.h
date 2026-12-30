@@ -1,6 +1,7 @@
 // Species hook registry for the native C++ rig.
 //
-// Data comes from the generated animals_gen.h. Behaviour is implemented once
+// Legacy DrawSink backend declarations; runtime asset data comes from the
+// embedded animals.ccpack (SKINS/SPECS/CCIR hook programs), not generated headers.
 // per reusable JS hook family (for example all dogs share one canine adapter),
 // and every skin in skins.json currently has a complete adapter.
 #pragma once

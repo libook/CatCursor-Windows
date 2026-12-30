@@ -143,13 +143,14 @@ test('size budget helper enforces raw and DEFLATE caps and emits section composi
     assert.equal(small.ok, true);
 });
 
-test('converter --check cold run passes for full all-skins pack (including budget gate)', () => {
+test('converter --check cold run passes for full 15-skin production pack (including budget gate)', () => {
     const r = cp.spawnSync(process.execPath, [
         CONVERTER, '--check', '--no-cache', '--skins', 'all',
-        '--out', GENERATED, '--name', 'all-skins',
+        '--classic-variants', 'rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever',
+        '--out', GENERATED, '--name', 'animals',
     ], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
     assert.equal(r.status, 0, r.stderr + r.stdout);
-    assert.match(r.stdout, /^OK: all-skins up to date \(2769624 B/);
+    assert.match(r.stdout, /^OK: animals up to date \(\d+ B/);
     assert.doesNotMatch(r.stderr, /BUDGET FAIL/);
 });
 

@@ -162,7 +162,7 @@ function main() {
             targetOk: dist.exeDeflateBytes <= TARGET, hardCapOk: dist.exeDeflateBytes <= HARD,
             zipTargetOk: dist.zipBytes !== undefined ? dist.zipBytes <= TARGET : null,
             zipHardCapOk: dist.zipBytes !== undefined ? dist.zipBytes <= HARD : null,
-            sizeNote: 'single consolidated pack replaces three per-batch resources; MSVC /O1 /GL /Gy + /LTCG keeps the exe under the 3.8 MB hard cap. The 3.5 MB target remains a stretch goal until #34 retires the legacy render path.',
+            sizeNote: 'single consolidated pack replaces three per-batch resources; after #34 retires legacy generated headers/exporters, MSVC /O1 /GL /Gy + /LTCG keeps exe DEFLATE9 and release zip under both the 3.8 MB hard cap and the 3.5 MB target.',
         } : null,
         validation: {
             l0l1l2: 'spec/reports/batch4-conformance.json: 645/645 pass (188 L1 + 456 L2; 324 classic + 107 rest + 15 push + 7 capability + 18 high-board extras)',
@@ -191,7 +191,7 @@ function main() {
 - 高板/休息几何：devon 唯一帧池中 783 帧 \`board>0\`、745 帧 \`height>0\`（最大抬升 ${Math.max(...geometry.map(v => v.coverage.height)).toFixed(2)}）；18 张 highboard L2 黄金与 19 条 geometry L1 均通过；银渐层/蓝灰英长 0 帧高板。
 - 能力开启/关闭：7/7 能力在关闭时 \`skipped + degradedPass\`，均带 \`capability_skipped\` 告警，其余像素保持非空；逐像素差异与开启/关闭切换测试通过。
 - 运行时：批 4 单帧求值 P50 **${s.singleFrameMsP50.toFixed(3)} ms**、P95 **${s.singleFrameMsP95.toFixed(3)} ms**、首帧 **${s.firstFrameMs.toFixed(3)} ms**、切皮肤 **${s.skinSwitchMs.toFixed(3)} ms**、内存 **${s.memoryMiB.toFixed(2)} MiB**；全量包 P50 **${fsSum.singleFrameMsP50.toFixed(3)} ms**、P95 **${fsSum.singleFrameMsP95.toFixed(3)} ms**、首帧 **${fsSum.firstFrameMs.toFixed(3)} ms**、切皮肤 **${fsSum.skinSwitchMs.toFixed(3)} ms**、内存 **${fsSum.memoryMiB.toFixed(2)} MiB**。冷启动渲染进程 P50/P95：批 4 ${coldB4.p50.toFixed(1)}/${coldB4.p95.toFixed(1)} ms，全量 ${coldFull.p50.toFixed(1)}/${coldFull.p95.toFixed(1)} ms，均在退化上限内。
-- 发行物：宿主改为单一嵌入资源 \`animals.ccpack.deflate\`（${embFull ? embFull.toLocaleString() : '-'} B）；appcheck exe ${dist ? dist.exeBytes.toLocaleString() : '-'} B，整 exe DEFLATE9 **${dist ? dist.exeDeflateBytes.toLocaleString() : '-'} B**（≤ 3.8 MB 硬上限：${dist && dist.hardCapOk ? '通过' : '未通过'}；≤ 3.5 MB 目标：${dist && dist.targetOk ? '通过' : '未达（硬上限已过，待 #34 退役旧渲染路径继续收敛）'}）${dist && dist.zipBytes ? `；发行 zip ${dist.zipBytes.toLocaleString()} B` : ''}。
+- 发行物：宿主改为单一嵌入资源 \`animals.ccpack.deflate\`（${embFull ? embFull.toLocaleString() : '-'} B）；appcheck exe ${dist ? dist.exeBytes.toLocaleString() : '-'} B，整 exe DEFLATE9 **${dist ? dist.exeDeflateBytes.toLocaleString() : '-'} B**（≤ 3.8 MB 硬上限：${dist && dist.hardCapOk ? '通过' : '未通过'}；≤ 3.5 MB 目标：${dist && dist.targetOk ? '通过' : '未达（硬上限已过）'}）${dist && dist.zipBytes ? `；发行 zip ${dist.zipBytes.toLocaleString()} B` : ''}。
 - 验证：放置回归 15/15 PASS；隔离 \`LOCALAPPDATA\` 本地烘焙探针为 calico/panda/maodie/retriever/silver/devon/longhair 写入 7 条缓存、0 失败、baked 模式读取有效；嵌入单包探针 15 款 \`enabled=1/eval=1\`，devon \`nk.doze\` 返回 board=1/height=113。
 
 ## 覆盖范围

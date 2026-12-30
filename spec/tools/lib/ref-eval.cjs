@@ -186,11 +186,12 @@ function buildInputs(model, skin, frame, upstream) {
         for (let i = 0; i < 13; i++) sk['tail' + i] = { x: frame.tail[i * 3], y: frame.tail[i * 3 + 1], z: frame.tail[i * 3 + 2] };
         sk.tail = Array.from({ length: 13 }, (_, i) => sk['tail' + i]);
     }
-    const palette = Object.assign({}, model.specs.coats[skin.coat] || {});
+    const perSkin = model.specs.skinSpecs && model.specs.skinSpecs[skin.key];
+    const palette = Object.assign({}, (perSkin ? perSkin.coat : model.specs.coats[skin.coat]) || {});
     for (const [k, v] of Object.entries(COAT_FALLBACK)) if (!palette[k]) palette[k] = v;
     const coat = {};
     for (const k of ['fur', 'rim', 'light', 'pink', 'nose', 'cream', 'back', 'tip', 'ear', 'stripe', 'eye', 'lid', 'pupil', 'mouth']) coat[k] = parseHex(palette[k], COAT_FALLBACK[k] || '#000000FF');
-    const animal = model.specs.animals[skin.animal] || model.specs.animals.cat || { dim: {}, scale: 1 };
+    const animal = (perSkin ? perSkin.animal : null) || model.specs.animals[skin.animal] || model.specs.animals.cat || { dim: {}, scale: 1 };
     const dim = animal.dim || {};
     const inputs = {
         ctx: { globalAlpha: 1 }, coat,

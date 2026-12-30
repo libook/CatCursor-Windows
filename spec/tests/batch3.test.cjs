@@ -176,13 +176,13 @@ test('disabling a batch3 raster capability skips its layer with warning and rest
     }
 });
 
-test('host migration switch includes all 15 skins with the consolidated pack', () => {
+test('host uses consolidated pack for all 15 skins with no migration switch', () => {
     const host = fs.readFileSync(path.join(ROOT, 'src', 'catpack_host.h'), 'utf8');
-    const m = /#define CATCURSOR_NEW_RIG_SKINS "([^"]+)"/.exec(host);
-    assert.ok(m, 'CATCURSOR_NEW_RIG_SKINS macro missing');
-    const list = m[1].split(',');
-    for (const k of ['black', 'orange', 'golden', 'rabbit', 'dog', 'pug', 'dachshund', 'hamster',
-        'calico', 'panda', 'maodie', 'retriever', 'silver', 'devon', 'longhair']) assert.ok(list.includes(k), `missing ${k}`);
+    assert.ok(!/CATCURSOR_NEW_RIG/.test(host), 'legacy migration switch must be removed');
     assert.ok(/IDR_CATPACK\b/.test(host) && /kMaxPacks = 1/.test(host));
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec', 'generated', 'animals.manifest.json'), 'utf8'));
+    const keys = manifest.skins.map(s => s.key);
+    for (const k of ['black', 'orange', 'golden', 'rabbit', 'dog', 'pug', 'dachshund', 'hamster',
+        'calico', 'panda', 'maodie', 'retriever', 'silver', 'devon', 'longhair']) assert.ok(keys.includes(k), `missing ${k}`);
     assert.ok(fs.existsSync(path.join(ROOT, 'spec', 'generated', 'embedded', 'animals.ccpack.deflate')), 'consolidated embedded pack missing');
 });
