@@ -195,10 +195,14 @@ void App::init(HINSTANCE hinst){
         timerHighRes=timer!=nullptr;
         if(!timer)timer=CreateWaitableTimer(nullptr,FALSE,nullptr);
         check(timer!=nullptr);
-        // Include the real recovery process in measurements. Its event stays
-        // unset for the whole benchmark, so neither process changes the cursor.
-        laser.init();
-        if(benchmark){ refreshDisplayRate(true); return; }
+        if(benchmark){
+            // Include the real recovery process in measurements. Its event
+            // stays unset for the whole benchmark, so neither process changes
+            // the cursor.
+            laser.init();
+            refreshDisplayRate(true);
+            return;
+        }
         activeInstance=this;
         foregroundHook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
             onForegroundChanged,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
@@ -289,7 +293,6 @@ void App::run(){
         int sleepFrames=0;
         bool sawRest=false;
         double sleepFirstAt=-1,wakeTrigger=-1,wakeFirst=-1,wakeMaxGap=0,prevWakeFrameDone=-1;
-        HANDLE waits[]{timer,laser.guard};
         double start=now();
         while(!quit){
             MSG msg;
@@ -481,9 +484,13 @@ void App::run(){
                 DWORD wakeWait=DWORD(std::max(1.,std::ceil(remaining*1000)));
                 if(timeout==INFINITE||wakeWait<timeout)timeout=wakeWait;
             }
-            DWORD result=MsgWaitForMultipleObjectsEx(2,waits,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+            HANDLE waitHandles[2]{timer,nullptr};
+            DWORD waitCount=1;
+            if(laser.guard)waitHandles[waitCount++]=laser.guard;
+            DWORD result=MsgWaitForMultipleObjectsEx(waitCount,waitHandles,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if(result==WAIT_OBJECT_0)armed=-1;
-            check(result!=WAIT_FAILED && result!=WAIT_OBJECT_0+1);
+            check(result!=WAIT_FAILED);
+            if(waitCount>1)check(result!=WAIT_OBJECT_0+1);
         }
         ccLog(L"main loop finished: quit=%d failed=%d",quit?1:0,failed?1:0);
         check(!failed);
