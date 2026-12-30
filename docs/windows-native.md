@@ -45,6 +45,8 @@ Windows 版使用 C++ 原生矢量实时绘制动物，动作方向为行走、�
 
 Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node tools\rig\export_animals.cjs --check` 检查生成数据是否最新，`node tools\rig\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `tools` 下的 npm 依赖，仅开发验证用）。
 
+所有动物渲染路径都通过 `Pet::presentCat()` 这个唯一显示入口调用 `placement::place()`：非互动帧按当前帧轮廓保持指针净空（`placement::kPointerClearanceLogicalPx * dpi + 0.5`，约一个字）与顶部围栏（`area.top + placement::kTopFenceLogicalPx * dpi`），拍爪/翻滚/拖动/推球等互动动作保持原贴近手感。`tests/native/placement_test.cpp` 会遍历 `coats[]` 中全部皮肤，模拟跟随、屏幕顶部、休息与醒来场景并校验每帧位置与 `presentCat` 调用次数；`tools\build.ps1` 自动编译运行该测试，因此以后新增动物若漏接放置约束会直接构建失败。
+
 ## C++ 原生矢量渲染器
 
 `src/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，15 款皮肤的经典动作已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/rig/golden_regress.cjs`）；新休息周期/推球片段由 `tools/rig/export_rest_clips.cjs` 从 `Resources/upstream/silver_rest.cjs`、`breed_rest.cjs`、`cat_models.cjs` 与合并后的 `cat.js` 导出到 `src/rig/rest_clips_gen.h`，并在 `src/clips.h` 以 `NewClipKind` 18..67 接入。桌面程序通过 `graphics.h` 与 `clips.h` 接入该渲染器，共享渲染器实现位于 `src/rig/rig_renderer.h`，测试与回归工具见 [src/rig/PORTING.md](../src/rig/PORTING.md)。
