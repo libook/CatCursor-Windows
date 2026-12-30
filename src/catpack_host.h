@@ -1,7 +1,7 @@
 // Native host bridge between CatCursor's sprite/state machine and the CatPack
-// v1 C++ engine. Internal migration switch: batch-1/batch-2 skins use the new
-// path by default; all other skins stay on the legacy engine until their batch
-// lands. No user-facing setting is exposed.
+// v1 C++ engine. Internal migration switch: batch-1..3 skins use the new
+// path by default; batch-4 skins stay on the legacy engine until #33 lands.
+// No user-facing setting is exposed.
 #pragma once
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -22,18 +22,21 @@
 #ifndef IDR_CATPACK2
 #define IDR_CATPACK2 901
 #endif
+#ifndef IDR_CATPACK3
+#define IDR_CATPACK3 902
+#endif
 #ifndef CATCURSOR_NEW_RIG_SKINS
-#define CATCURSOR_NEW_RIG_SKINS "black,orange,golden,rabbit,dog,pug,dachshund,hamster"
+#define CATCURSOR_NEW_RIG_SKINS "black,orange,golden,rabbit,dog,pug,dachshund,hamster,calico,panda,maodie,retriever"
 #endif
 
 namespace catpack_host {
 
 struct Host {
-    static constexpr int kMaxPacks = 2;
+    static constexpr int kMaxPacks = 3;
     bool loadTried = false;
     bool loaded = false;
     ccpack::Pack packs[kMaxPacks];
-    bool packOk[kMaxPacks]{false, false};
+    bool packOk[kMaxPacks]{false, false, false};
     std::string loadError;
     std::atomic<uint64_t> evalCount{0};
     std::atomic<uint64_t> packLoads{0};
@@ -74,7 +77,7 @@ inline bool ensurePack() {
     if (h.loadTried) return h.loaded;
     h.loadTried = true;
     std::string err;
-    const int ids[Host::kMaxPacks] = {IDR_CATPACK, IDR_CATPACK2};
+    const int ids[Host::kMaxPacks] = {IDR_CATPACK, IDR_CATPACK2, IDR_CATPACK3};
     HMODULE mod = GetModuleHandleW(nullptr);
     bool anyResource = false;
     for (int i = 0; i < Host::kMaxPacks; i++) {
@@ -104,7 +107,9 @@ inline bool ensurePack() {
     }
     const char* candidates[] = {
         "spec/generated/batch1.ccpack", "spec/generated/batch2.ccpack",
-        "spec/generated/all-skins.ccpack", "../spec/generated/all-skins.ccpack",
+        "spec/generated/batch3.ccpack",
+        "../spec/generated/batch1.ccpack", "../spec/generated/batch2.ccpack",
+        "../spec/generated/batch3.ccpack",
     };
     int slot = 0;
     for (const char* p : candidates) {

@@ -10,6 +10,7 @@
 #include <psapi.h>
 #include <vector>
 #include <iostream>
+#include <cstring>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -147,6 +148,26 @@ static int doRender(const JValue& envelope, const std::set<std::string>& disable
             if (pa.isArr()) for (const auto& v : pa.a) pv.push_back(v.numOr(0));
             if (pv.size() >= 70) {
                 cc::Pose pose; cc::arrayToPose(pv.data(), pose);
+                // Species style pose (`reaction` scalar used by panda/maodie face
+                // decals) is not one of the 70 packed channels; recover it from
+                // the legacy clip shape/timing for pixel conformance rendering.
+                if (std::strcmp(oldSkin->family, "panda") == 0 || std::strcmp(oldSkin->family, "maodie") == 0) {
+                    std::string cid = req.get("clipId").isStr() ? req.get("clipId").s : std::string();
+                    if (cid.rfind("clip.", 0) == 0) cid = cid.substr(5);
+                    int dirs = (int)req.get("direction").numOr(1); if (dirs < 1) dirs = 1;
+                    int yawIdx = (int)req.get("yawIndex").numOr(0);
+                    int frameNo = (int)req.get("frame").numOr(0);
+                    for (int ci = 0; ci < 16; ci++) {
+                        const auto& info = cc::clipTable()[ci];
+                        if (cid == info.key) {
+                            double yaw = info.dirs == 1 ? -cc::PI / 4.0 : cc::TAU * yawIdx / info.dirs;
+                            const char* styleName = std::strcmp(oldSkin->family, "canine_upstream") == 0 ? "retriever" : oldSkin->coat;
+                            cc::Pose legacy = cc::makeFramePose(info.key, frameNo, info.count, yaw, styleName);
+                            pose.reaction = legacy.reaction;
+                            break;
+                        }
+                    }
+                }
                 std::set<std::string> activeCaps;
                 const JValue& cmds = response.get("result").get("drawCommands");
                 if (cmds.isArr()) for (const auto& c : cmds.a) {

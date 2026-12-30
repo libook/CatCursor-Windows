@@ -132,13 +132,13 @@ test('batch2 classic and new rest/push goldens pass L2 pixel gates', () => {
     assert.equal(gate.pass, true, JSON.stringify(gate));
 });
 
-test('host default migration switch includes batch1 and batch2 skins and keeps batch3/4 legacy', () => {
+test('host default migration switch includes batch1 and batch2 skins and keeps batch4 legacy', () => {
     const host = fs.readFileSync(path.join(ROOT, 'src', 'catpack_host.h'), 'utf8');
     const m = /#define CATCURSOR_NEW_RIG_SKINS "([^"]+)"/.exec(host);
     assert.ok(m, 'CATCURSOR_NEW_RIG_SKINS macro missing');
     const list = m[1].split(',');
     for (const k of ['black', 'orange', 'golden', 'rabbit', 'dog', 'pug', 'dachshund', 'hamster']) assert.ok(list.includes(k), `missing ${k}`);
-    for (const k of ['calico', 'panda', 'maodie', 'retriever', 'silver', 'devon', 'longhair']) assert.ok(!list.includes(k), `${k} should stay legacy`);
+    for (const k of ['silver', 'devon', 'longhair']) assert.ok(!list.includes(k), `${k} should stay legacy`);
     assert.ok(/IDR_CATPACK2/.test(host) && /loadEmbeddedPack/.test(host));
     assert.ok(fs.existsSync(path.join(ROOT, 'spec', 'generated', 'embedded', 'batch1.ccpack.deflate')));
     assert.ok(fs.existsSync(path.join(ROOT, 'spec', 'generated', 'embedded', 'batch2.ccpack.deflate')));

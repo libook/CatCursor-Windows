@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'spec', 'generated', 'embedded');
-const PACKS = ['batch1', 'batch2'];
+const PACKS = ['batch1', 'batch2', 'batch3'];
 
 function main() {
     fs.mkdirSync(OUT, { recursive: true });
