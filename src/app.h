@@ -174,6 +174,7 @@ struct App {
     void showUpdateDialog(const updates::CheckResult& result);
     void onUpdateResult(updates::CheckResult* raw);
     void hintElevatedWindow(double t);
+    void prunePtpDevices();
     PtpDev* ptpDevice(HANDLE h);
     void touchInput(const RAWINPUT* ri);
     void onVolume(bool up);

@@ -45,8 +45,24 @@ void App::hintElevatedWindow(double t){
         Shell_NotifyIcon(NIM_MODIFY,&n);
     }
 
-App::PtpDev* App::ptpDevice(HANDLE h){
+void App::prunePtpDevices(){
+        UINT n=0;
+        GetRawInputDeviceList(nullptr,&n,sizeof(RAWINPUTDEVICELIST));
+        if(!n)return;
+        std::vector<RAWINPUTDEVICELIST> list(n);
+        UINT got=GetRawInputDeviceList(list.data(),&n,sizeof(RAWINPUTDEVICELIST));
+        if(got==UINT(-1))return;
+        ptp.erase(std::remove_if(ptp.begin(),ptp.end(),[&](const PtpDev& d){
+            for(UINT i=0;i<got;i++)if(list[i].hDevice==d.h)return false;
+            return true;
+        }),ptp.end());
+    }
+
+    App::PtpDev* App::ptpDevice(HANDLE h){
         for(auto& d:ptp)if(d.h==h)return d.pp?&d:nullptr;
+        // Drop touchpads that were unplugged so old preparsed data does not
+        // stay in memory across device reconnects.
+        prunePtpDevices();
         PtpDev d;d.h=h;
         UINT sz=0;
         if(GetRawInputDeviceInfoW(h,RIDI_PREPARSEDDATA,nullptr,&sz)!=UINT(-1)&&sz){

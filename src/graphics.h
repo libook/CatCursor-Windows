@@ -394,6 +394,10 @@ public:
             if(disk) disk->closeFiles();
             renderer.shutdown();
             canvasSize=0; canvasScale=0;
+        }else{
+            // Leaving baked mode: unmap cache files and drop the WIC factory.
+            if(disk) disk->closeFiles();
+            wic.Reset();
         }
     }
     // Worker configuration (separate SpriteSupply on the bake thread).

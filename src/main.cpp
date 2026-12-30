@@ -154,6 +154,8 @@ LRESULT CALLBACK App::proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(msg==kBakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kUpdateDoneMessage && !self->benchmark)
                 self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
+            if(msg==kUpdateClosedMessage && !self->benchmark)
+                self->updateWin.reset();
             if(msg==kUpdateQuitMessage && !self->benchmark){
                 self->quit=true;
                 return 0;
