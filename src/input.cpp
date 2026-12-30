@@ -113,7 +113,7 @@ void App::touchInput(const RAWINPUT* ri){
             constexpr double threshold=.04;
             if(std::fabs(ptpAccY)>=threshold||std::fabs(ptpAccX)>=threshold){
                 ptpAccX=ptpAccY=0;ptpAccT=t;
-                if(pet.action.kind!=black_roll.kind||t-pet.actionTime>=.64){
+                if((pet.action.kind!=black_roll.kind && pet.action.kind!=NK_Roll)||t-pet.actionTime>=.64){
                     pet.play(black_roll,.64,t);dirty=true;
                 }
             }
@@ -156,7 +156,7 @@ void App::input(HRAWINPUT h){
         if(f&RI_MOUSE_RIGHT_BUTTON_DOWN)pet.play(black_pawRight,.42,t);
         if(f&RI_MOUSE_MIDDLE_BUTTON_DOWN)pet.play(black_pawBoth,.52,t);
         if(f&(RI_MOUSE_WHEEL|RI_MOUSE_HWHEEL)){
-            if(pet.action.kind!=black_roll.kind || t-pet.actionTime>=.64)
+            if((pet.action.kind!=black_roll.kind && pet.action.kind!=NK_Roll) || t-pet.actionTime>=.64)
                 pet.play(black_roll,.64,t);
         }
     }

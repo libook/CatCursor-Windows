@@ -51,6 +51,7 @@ struct Pose {
     struct Fx { double zzz=0, hearts=0, stars=0, impactL=0, impactR=0, purr=0, meow=0, loud=1, boil=0, phase=0; } fx;
     // Species pose channels consumed by the panda/maodie/hamster/rabbit hooks.
     double reaction=0, hamCheek=0, hamNose=0, rabTip=0, rabNose=0;
+    double devonTailRelaxed=0;
 };
 
 inline Pose restPose() {

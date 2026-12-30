@@ -12,6 +12,9 @@
     "face:2388c18f7dd8||ears:3b0c64ad9c40|skull:a6ec4d8a0486|paint:820ecccb6524|pose:0a92b35e07c5": { "family": "hamster", "cppStatus": "implemented", "cppSupports": 61 },
     "face:d2b4b3c9a2c0||ears:3e2b8824e89f|skull:cd49fe84e325|paint:1104dcc515a5|pose:3f037753a372": { "family": "rabbit", "cppStatus": "implemented", "cppSupports": 125 },
     "face:33ed76273485||ears:4c6c2ef43df6|skull:19109c2b6f88|paint:7e58fed31f06|pose:cdedb4971467": { "family": "hamster_upstream", "cppStatus": "implemented", "cppSupports": 61 },
-    "face:92a0a0a6e766||ears:7408e1d2a344|skull:f433722ea224|paint:95681fd0cb20|pose:c304d56fdb36": { "family": "rabbit_upstream", "cppStatus": "implemented", "cppSupports": 125 }
+    "face:92a0a0a6e766||ears:7408e1d2a344|skull:f433722ea224|paint:95681fd0cb20|pose:c304d56fdb36": { "family": "rabbit_upstream", "cppStatus": "implemented", "cppSupports": 125 },
+    "face:800a07b36034||ears:206ae3783f5e||paint:30c372ebdf45|pose:83643ac852a3": { "family": "silver", "cppStatus": "implemented", "cppSupports": 181 },
+    "face:800a07b36034||ears:206ae3783f5e||paint:d69816e145c6|pose:4088d14e2b4e": { "family": "devon", "cppStatus": "implemented", "cppSupports": 309 },
+    "face:800a07b36034||ears:206ae3783f5e||paint:b7c7b0e0e163|pose:338076dd14a7": { "family": "longhair", "cppStatus": "implemented", "cppSupports": 629 }
   }
 }

@@ -49,6 +49,8 @@ require(path.join(SRC, 'cat.js'));
 const { stylePose } = require(path.join(__dirname, 'skins.cjs'));
 require(path.join(SRC, 'calico.js'));
 require(path.join(SRC, 'golden.js'));
+require(path.join(SRC, 'cat_models.cjs'));
+require(path.join(SRC, 'breed_rest.cjs'));
 const local = { CatRig: globalThis.CatRig, CatClips: globalThis.CatClips };
 const upstream = { console };
 upstream.globalThis = upstream;

@@ -147,7 +147,7 @@ inline void drawFace(RigEngine& E, DrawSink& o, const Pose& P, double F, bool hi
                            u + I * ((v > 0 ? U * v : -m * v) - (v > 0 ? D * std::cos(f) * v : 0))));
         }
         o.setStroke(0xFF000000u | (useLid ? sp.colors.lid : sp.colors.eye));
-        if (sp.colors.hasPupil && i <= 0.5) {
+        if (sp.colors.hasPupil && (i <= 0.5 || (c <= 0.5 && a > sp.pupilCloseAt))) {
             std::vector<Surfel> ok;
             for (const auto& s : qA) if (s.ok) ok.push_back(s);
             if (ok.size() > 5) {
@@ -580,6 +580,7 @@ inline void RigEngine::draw(DrawSink& ctx, Pose Q, double scale) {
     bool X = G > 3;
     int A = X ? 1 : 2;
     sk = solveSkeleton(Q, spec, hooks);
+    if (adjustTail) adjustTail(*this, Q);
     YA(sk, Q, false);
     ctx.save();
     double dx = 0, dy = 0, J = 1.0;
@@ -589,7 +590,7 @@ inline void RigEngine::draw(DrawSink& ctx, Pose Q, double scale) {
     drawFx(*this, ctx, Q, false, G);
     if (X) YA(sk, Q, true);
     vq(A);
-    Aq(G, A, Q, sk);
+    Aq(G, A, Q, sk, frontSeparation);
     // outline sticker
     ctx.setFill(0xFF000000u | spec.colors.sticker);
     {
@@ -624,6 +625,16 @@ inline void RigEngine::draw(DrawSink& ctx, Pose Q, double scale) {
         ctx.clip();
         drawStripes(*this, ctx, Q, X);
         ctx.restore();
+    }
+    if (hooks) {
+        std::vector<Poly> tp;
+        zq(fld[5], 0, 1, tp, Zq(5));
+        if (!tp.empty()) {
+            ctx.save();
+            Nq(ctx, tp); ctx.clip();
+            hooks->tailPaint(*this, ctx, Q);
+            ctx.restore();
+        }
     }
     drawFace(*this, ctx, Q, G, X);
     dq(ctx, G);

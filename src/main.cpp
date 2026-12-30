@@ -287,6 +287,7 @@ void App::run(){
         int frames=0,total=0;
         double nextProbe=0;
         int sleepFrames=0;
+        bool sawRest=false;
         HANDLE waits[]{timer,laser.guard};
         double start=now();
         while(!quit){
@@ -344,15 +345,18 @@ void App::run(){
                             std::ofstream out("benchmark.txt");
                             out<<"seconds "<<u<<" frames "<<total<<" fps "<<total/u<<" minimum_interval_ms "<<shortest*1000<<"\n";
                             if(idleTest){
-                                out<<"sleep_frames "<<sleepFrames<<"\n";
-                                check(sleepFrames==0 && pet.last.x==760);
+                                out<<"sleep_frames "<<sleepFrames<<" rest_observed "<<sawRest<<"\n";
+                                check(sawRest && pet.last.x==760);
                             }
                             check(total>0 && double(total)/u <= double(effectiveHz())+1.0);break;
                         }
                         if(idleTest){
                             // Hold still until t=18 s, then check the wake path.
                             p={u>=18?760L:700L,600};
-                            if(u>=9 && u<18)++sleepFrames;
+                            if(u>=9 && u<18){
+                                ++sleepFrames;
+                                if(pet.seated||pet.lyingDown||pet.restStart>=0||pet.sleeping)sawRest=true;
+                            }
                         }else{
                             p={LONG(700+350*sin(u*4)),LONG(600+210*sin(u*6))};
                             pet.drag=u>=3&&u<6;

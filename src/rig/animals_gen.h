@@ -602,6 +602,157 @@ inline cc::AnimalSpec makeSpec_11() {
     return s;
 }
 
+inline cc::AnimalSpec makeSpec_12() {
+    cc::AnimalSpec s;
+    s.skull = {28.0, 21.6, 21.2};
+    s.thigh = 11.0;
+    s.shin = 10.0;
+    s.upper = 10.0;
+    s.fore = 10.0;
+    s.tailN = 12.0;
+    s.tailLen = 53.0;
+    s.tailR0 = 6.5;
+    s.tailR1 = 4.1;
+    s.outline = 2.0;
+    s.eyeAz = 0.485;
+    s.eyeEl = 0.12;
+    s.eyeR = 5.1;
+    s.eyeW = 1.45;
+    s.spinEl = 0.99;
+    s.spinR = 7.4;
+    s.spokeL = 5.4;
+    s.spokeW = 3.5;
+    s.pelvisR[0] = 18.2; s.pelvisR[1] = 23.0;
+    s.midR[0] = 16.7; s.midR[1] = 23.5;
+    s.chestR[0] = 17.6; s.chestR[1] = 21.6;
+    s.neckR[0] = 13.0; s.neckR[1] = 14.8;
+    s.frontR[0] = 7.0; s.frontR[1] = 5.6;
+    s.backR[0][0] = 9.5; s.backR[0][1] = 12.5;
+    s.backR[1][0] = 6.4; s.backR[1][1] = 9.2;
+    s.pawR = 4.9;
+    s.footR[0] = 4.0; s.footR[1] = 6.3; s.footR[2] = 4.65;
+    s.scale = 1.0;
+    s.limbDefinition = 0.9;
+    s.floorBridges = false;
+    s.pupilCloseAt = 0.14;
+    s.headScale = 0.83; s.headPull = 0.85;
+    s.earMelt = 2.0;
+    s.earLoose = false; s.bubble = 0.0;
+    s.eyes = true; s.mouth = true;
+    s.word = "MEOW"; s.kind = "";
+    s.colors.fur = 0xD2D4D3u;
+    s.colors.rim = 0x676A70u;
+    s.colors.eye = 0xA9B980u;
+    s.colors.lid = 0x53594Au;
+    s.colors.mouth = 0x7A4D50u;
+    s.colors.nose = 0x8E6565u;
+    s.colors.hasPupil = true;
+    s.colors.pupil = 0x253125u;
+    s.colors.spin0 = 0xFFFFFFu;
+    s.colors.spin1 = 0x5C636Cu;
+    return s;
+}
+
+inline cc::AnimalSpec makeSpec_13() {
+    cc::AnimalSpec s;
+    s.skull = {23.6, 18.3, 20.0};
+    s.thigh = 13.7;
+    s.shin = 13.6;
+    s.upper = 13.2;
+    s.fore = 13.4;
+    s.tailN = 12.0;
+    s.tailLen = 68.0;
+    s.tailR0 = 3.45;
+    s.tailR1 = 1.25;
+    s.outline = 2.2;
+    s.eyeAz = 0.485;
+    s.eyeEl = 0.12;
+    s.eyeR = 5.2;
+    s.eyeW = 1.55;
+    s.spinEl = 0.99;
+    s.spinR = 7.4;
+    s.spokeL = 5.4;
+    s.spokeW = 3.5;
+    s.pelvisR[0] = 12.8; s.pelvisR[1] = 15.4;
+    s.midR[0] = 12.0; s.midR[1] = 15.7;
+    s.chestR[0] = 13.0; s.chestR[1] = 15.0;
+    s.neckR[0] = 9.5; s.neckR[1] = 11.2;
+    s.frontR[0] = 4.8; s.frontR[1] = 3.65;
+    s.backR[0][0] = 6.1; s.backR[0][1] = 8.8;
+    s.backR[1][0] = 3.9; s.backR[1][1] = 6.1;
+    s.pawR = 3.45;
+    s.footR[0] = 3.15; s.footR[1] = 4.7; s.footR[2] = 3.55;
+    s.scale = 1.0;
+    s.limbDefinition = 0.53;
+    s.legSegments = 12.0;
+    s.floorBridges = false;
+    s.headScale = 0.76; s.headPull = 0.85;
+    s.earMelt = 2.6;
+    s.earLoose = false; s.bubble = 0.0;
+    s.eyes = true; s.mouth = true;
+    s.word = "MEOW"; s.kind = "";
+    s.colors.fur = 0xF4EAD5u;
+    s.colors.rim = 0x966A50u;
+    s.colors.eye = 0x8FBBD3u;
+    s.colors.lid = 0x624939u;
+    s.colors.mouth = 0x8B4C49u;
+    s.colors.nose = 0xBD7E7Eu;
+    s.colors.hasPupil = true;
+    s.colors.pupil = 0x293443u;
+    s.colors.spin0 = 0xFFFFFFu;
+    s.colors.spin1 = 0x8A5337u;
+    return s;
+}
+
+inline cc::AnimalSpec makeSpec_14() {
+    cc::AnimalSpec s;
+    s.skull = {27.0, 20.3, 19.8};
+    s.thigh = 10.0;
+    s.shin = 8.5;
+    s.upper = 8.5;
+    s.fore = 8.5;
+    s.tailN = 12.0;
+    s.tailLen = 54.0;
+    s.tailR0 = 6.7;
+    s.tailR1 = 4.9;
+    s.outline = 2.0;
+    s.eyeAz = 0.485;
+    s.eyeEl = 0.12;
+    s.eyeR = 4.9;
+    s.eyeW = 1.55;
+    s.spinEl = 0.99;
+    s.spinR = 7.4;
+    s.spokeL = 5.4;
+    s.spokeW = 3.5;
+    s.pelvisR[0] = 16.1; s.pelvisR[1] = 22.3;
+    s.midR[0] = 14.9; s.midR[1] = 22.4;
+    s.chestR[0] = 16.8; s.chestR[1] = 21.3;
+    s.neckR[0] = 15.0; s.neckR[1] = 16.0;
+    s.frontR[0] = 6.8; s.frontR[1] = 5.4;
+    s.backR[0][0] = 9.4; s.backR[0][1] = 12.5;
+    s.backR[1][0] = 6.4; s.backR[1][1] = 9.1;
+    s.pawR = 4.7;
+    s.footR[0] = 4.0; s.footR[1] = 6.1; s.footR[2] = 4.6;
+    s.scale = 1.0;
+    s.limbDefinition = 0.94;
+    s.headScale = 0.83; s.headPull = 0.85;
+    s.earMelt = 2.0;
+    s.earLoose = false; s.bubble = 0.0;
+    s.eyes = true; s.mouth = true;
+    s.word = "MEOW"; s.kind = "";
+    s.colors.fur = 0x717782u;
+    s.colors.rim = 0x404651u;
+    s.colors.eye = 0xDBA352u;
+    s.colors.lid = 0x4B3B32u;
+    s.colors.mouth = 0x754A58u;
+    s.colors.nose = 0x464552u;
+    s.colors.hasPupil = true;
+    s.colors.pupil = 0x30252Au;
+    s.colors.spin0 = 0xFFFFFFu;
+    s.colors.spin1 = 0x5D6370u;
+    return s;
+}
+
 inline const SkinDef* allSkins() {
     static const SkinDef skins[] = {
         { "black", "黑猫", "local", "cat", "black", "cat", "standard", 1.0, 0u, makeSpec_0() },
@@ -616,9 +767,12 @@ inline const SkinDef* allSkins() {
         { "retriever", "金毛", "upstream", "golden", "golden", "golden", "canine_upstream", 1.04, 124u, makeSpec_9() },
         { "hamster", "金丝熊", "local", "hamster", "hamster", "hamster", "hamster", 0.94, 61u, makeSpec_10() },
         { "rabbit", "灰兔", "local", "rabbit", "rabbit", "rabbit", "rabbit", 1.0, 125u, makeSpec_11() },
+        { "silver", "银渐层", "local", "silver", "silver", "silver", "silver", 1.0, 181u, makeSpec_12() },
+        { "devon", "三花德文", "local", "devon", "devon", "devon", "devon", 1.0, 309u, makeSpec_13() },
+        { "longhair", "蓝灰英长", "local", "longhair", "longhair", "longhair", "longhair", 1.0, 629u, makeSpec_14() },
     };
     return skins;
 }
-inline constexpr int kSkinCount = 12;
+inline constexpr int kSkinCount = 15;
 
 } // namespace ccgen

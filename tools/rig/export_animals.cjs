@@ -22,7 +22,7 @@ const OUT = path.resolve(arg('--out', path.join(ROOT, 'src', 'rig')));
 const KNOWN_FILE = path.join(__dirname, 'known_hooks.json');
 
 // Hook bit order must match enum HookBit in rig_engine.h.
-const HOOKS = ['face', 'faceUnder', 'ears', 'skull', 'paint', 'pose', 'lumps'];
+const HOOKS = ['face', 'faceUnder', 'ears', 'skull', 'paint', 'pose', 'lumps', 'tailPaint', 'tailShape', 'tailRadius'];
 // lumps is an extra capability; breeds sharing the core hooks belong to the
 // same family (upstream golden = canine + lumps).
 const FAMILY_CORE = ['face', 'faceUnder', 'ears', 'skull', 'paint', 'pose'];
@@ -44,6 +44,8 @@ function loadLocal() {
     require(path.join(SRC, 'calico.js'));
     require(path.join(SRC, 'golden.js'));
     require(path.join(__dirname, 'skins.cjs'));
+    require(path.join(SRC, 'cat_models.cjs'));
+    require(path.join(SRC, 'breed_rest.cjs'));
     return { CatRig: globalThis.CatRig, CatClips: globalThis.CatClips };
 }
 function loadUpstream() {
@@ -111,8 +113,8 @@ const warnings = [];
 const manifest = {
     schema: 2,
     generator: 'tools/rig/export_animals.cjs',
-    source: 'Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs; Resources/upstream/animals.js (upstream VM)',
-    arrays: ['black','orange','calico','golden','panda','maodie','dog','pug','dachshund','retriever','hamster','rabbit'],
+    source: 'Resources/upstream/cat.js + calico.js + golden.js + cat_models.cjs + silver_rest.cjs + breed_rest.cjs + tools/rig/skins.cjs; Resources/upstream/animals.js (upstream VM)',
+    arrays: ['black','orange','calico','golden','panda','maodie','dog','pug','dachshund','retriever','hamster','rabbit','silver','devon','longhair'],
     rigs: {},
 };
 for (const [rigName, rig] of Object.entries(rigs)) {
@@ -183,6 +185,10 @@ function emitSpec(s) {
     if (body.paw !== undefined) L.push(`    s.pawR = ${fmt(body.paw)};`);
     if (body.foot) L.push(`    s.footR[0] = ${fmt(body.foot[0])}; s.footR[1] = ${fmt(body.foot[1])}; s.footR[2] = ${fmt(body.foot[2])};`);
     L.push(`    s.scale = ${fmt(s.animalScale)};`);
+    if (a.limbDefinition !== undefined) L.push(`    s.limbDefinition = ${fmt(a.limbDefinition)};`);
+    if (body.legSegments !== undefined) L.push(`    s.legSegments = ${fmt(body.legSegments)};`);
+    if (body.floorBridges === false) L.push('    s.floorBridges = false;');
+    if (dim.pupilCloseAt !== undefined) L.push(`    s.pupilCloseAt = ${fmt(dim.pupilCloseAt)};`);
     L.push(`    s.headScale = ${fmt(a.head === undefined ? 1 : a.head)}; s.headPull = ${fmt(a.headPull === undefined ? 1 : a.headPull)};`);
     L.push(`    s.earMelt = ${fmt(a.earMelt === undefined ? 0 : a.earMelt)};`);
     L.push(`    s.earLoose = ${a.earLoose ? 'true' : 'false'}; s.bubble = ${fmt(a.bubble || 0)};`);

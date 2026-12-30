@@ -9,6 +9,8 @@
 #include "dog_exact.h"
 #include "small_exact.h"
 #include "retriever_exact.h"
+#include "rig_draw.h"
+#include "new_cats.h"
 inline const cc::HamsterExactHooks& hamsterExactHooks() { static cc::HamsterExactHooks h{}; return h; }
 inline const cc::RabbitExactHooks& rabbitExactHooks() { static cc::RabbitExactHooks h{}; return h; }
 inline const cc::DogHooks& dogExactHooks() { static cc::DogHooks h{}; return h; }
@@ -46,6 +48,9 @@ inline const FamilySlot* allFamilySlots(int& count) {
         { "rabbit", &rabbitExactHooks(), HK_FACE|HK_EARS|HK_SKULL|HK_PAINT|HK_POSE|HK_LUMPS, "implemented: exact rabbit module" },
         { "hamster_upstream", &hamsterExactHooks(), HK_FACE|HK_EARS|HK_SKULL|HK_PAINT|HK_POSE, "implemented: exact hamster module" },
         { "rabbit_upstream", &rabbitExactHooks(), HK_FACE|HK_EARS|HK_SKULL|HK_PAINT|HK_POSE|HK_LUMPS, "implemented: exact rabbit module" },
+        { "silver", &silverHooks(), HK_FACE|HK_EARS|HK_PAINT|HK_POSE|HK_TAIL_PAINT, "implemented: silver shaded module" },
+        { "devon", &devonHooks(), HK_FACE|HK_EARS|HK_PAINT|HK_POSE|HK_TAIL_SHAPE, "implemented: devon rex module" },
+        { "longhair", &longhairHooks(), HK_FACE|HK_EARS|HK_PAINT|HK_POSE|HK_LUMPS|HK_TAIL_RADIUS, "implemented: british longhair module" },
     };
     count = (int)(sizeof(slots) / sizeof(slots[0]));
     return slots;
