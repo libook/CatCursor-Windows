@@ -22,8 +22,8 @@
   },
   "pack": {
     "file": "minimal.ccpack",
-    "sha256": "c689fcf9c5126602252e03b8e0b75f72a4de147574165fdbd17c0367f42e821a",
-    "sizeBytes": 1272,
+    "sha256": "4a40ad59defcc946a789ac9dc6212f7e75451ad38d96a2463a9a4b0fb0ae57b5",
+    "sizeBytes": 1288,
     "sectionCount": 12
   },
   "skins": [

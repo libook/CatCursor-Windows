@@ -6,10 +6,10 @@
   },
   "converter": {
     "name": "cc-animal-converter",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "hookCompiler": {
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "upstream": {
     "commit": "bd5ee05331306d9ee756cff795179d7a9453f1e2",
@@ -65,8 +65,11 @@
   "skins": [
     {
       "key": "black",
-      "contentHash": "ea616e969112b1344307c902a792de74a880350a09ab07c6b64039eae296ce32",
+      "coat": "black",
+      "hookFamily": "standard",
+      "contentHash": "92e7f515a33e59a77f526532437022588c97ce8f3633669e4986c9e8b9dfe792",
       "capabilities": [],
+      "hooks": [],
       "clips": [
         {
           "id": "black.clip.idle",
@@ -267,8 +270,11 @@
     },
     {
       "key": "orange",
-      "contentHash": "443de3bda6efeb531930de3648172aaaa3af3f0725bd72c9eff6126e2e6f58eb",
+      "coat": "orange",
+      "hookFamily": "standard",
+      "contentHash": "decb466ad83674b4908205720b13911ecbb631101f00cd09251fa07b9762b99a",
       "capabilities": [],
+      "hooks": [],
       "clips": [
         {
           "id": "orange.clip.idle",

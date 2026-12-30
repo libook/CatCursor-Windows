@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "cc-animal-converter",
+    "version": "0.2.0"
+  },
+  "hookCompiler": {
+    "version": "0.2.0"
+  },
+  "capabilities": [],
+  "skins": [
+    {
+      "key": "black",
+      "coat": "black",
+      "hookFamily": "standard",
+      "capabilities": [],
+      "hooks": []
+    },
+    {
+      "key": "orange",
+      "coat": "orange",
+      "hookFamily": "standard",
+      "capabilities": [],
+      "hooks": []
+    }
+  ]
+}

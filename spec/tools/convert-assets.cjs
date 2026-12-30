@@ -12,19 +12,24 @@ const path = require('node:path');
 const cp = require('node:child_process');
 
 const {
-    parseContracts, parseClassicTable, resolveSkinMeta, extractShared, extractRestCoat, extractSkinSpecs,
+    parseContracts, parseClassicTable, resolveSkinMeta, buildHookPrograms, extractShared, extractRestCoat, extractSkinSpecs,
 } = require('./lib/extract-clips.cjs');
 const { loadUpstream, UPSTREAM_RAWS, UPSTREAM_MODULES } = require('./lib/upstream-vm.cjs');
 const { ConverterCache } = require('./lib/cache.cjs');
 const {
     CONVERTER_NAME, CONVERTER_VERSION, HOOK_COMPILER_VERSION, buildPackModel,
 } = require('./lib/build-pack.cjs');
+const { CAPABILITIES } = require('./lib/capabilities.cjs');
 const { sha256Hex, stableStringify, normalizeLineEndings, writeFileAtomic } = require('./lib/canonical.cjs');
 const { validatePackBuffer } = require('./validate-pack.cjs');
 
 const DEFAULT_SKINS = ['black', 'orange'];
-const CACHE_SCHEMA_VERSION = 1;
+const CACHE_SCHEMA_VERSION = 2;
 const CLIP_SAMPLING_VERSION = 1;
+const TOOLING_DEPENDENCY_FILES = [
+    'hook-ir.cjs', 'hook-compiler.cjs', 'hook-lowerings.cjs', 'capabilities.cjs',
+    'extract-clips.cjs', 'build-pack.cjs',
+];
 const INPUT_FILES = [
     'Resources/upstream/cat.js',
     'Resources/upstream/calico.js',
@@ -84,7 +89,7 @@ function usage() {
     return [
         'usage: node spec/tools/convert-assets.cjs [options]',
         '  --root <dir>        repository root (default: repo containing this script)',
-        '  --skins <a,b>       skin keys to include (default: black,orange for the zero-hook slice)',
+        '  --skins <a,b>       skin keys to include (default: black,orange; golden and rabbit also supported in this slice)',
         '  --out <dir>         output directory (default: <root>/spec/generated)',
         '  --name <base>       output basename without extension (default: selected skin keys joined by "-")',
         '  --cache-dir <dir>   content-addressed incremental cache (default: <root>/spec/.cache/converter)',
@@ -155,15 +160,26 @@ function resolveUpstreamCommit(root, files) {
     return 'unknown';
 }
 
+function toolingHash() {
+    const h = require('node:crypto').createHash('sha256');
+    for (const f of TOOLING_DEPENDENCY_FILES) {
+        h.update(f);
+        h.update(fs.readFileSync(path.join(__dirname, 'lib', f)));
+    }
+    return h.digest('hex');
+}
+
 function cacheKeys(root, registry, selected, contractsHash, inputFiles) {
     const inputHashMap = new Map(inputFiles.map(f => [f.path, f.sha256]));
     const depHashes = CLIP_DEPENDENCY_FILES.map(p => {
         if (!inputHashMap.has(p)) throw new Error(`missing dependency hash for ${p}`);
         return `${p}:${inputHashMap.get(p)}`;
     }).join('\n');
+    const tooling = toolingHash();
     const sharedKey = sha256Hex(stableStringify({
         schema: CACHE_SCHEMA_VERSION,
         sampling: CLIP_SAMPLING_VERSION,
+        tooling,
         dependencies: sha256Hex(depHashes),
         contracts: contractsHash,
     }));
@@ -172,6 +188,7 @@ function cacheKeys(root, registry, selected, contractsHash, inputFiles) {
         skins.set(s.key, sha256Hex(stableStringify({
             schema: CACHE_SCHEMA_VERSION,
             sampling: CLIP_SAMPLING_VERSION,
+            tooling,
             sharedKey,
             skin: { key: s.key, rig: s.rig, animal: s.animal, coat: s.coat },
         })));
@@ -236,6 +253,7 @@ function extractColdOrIncremental({ root, selected, contracts, classicTable, cac
             if (skinData.get(s.key)) continue;
             const meta = resolveSkinMeta(upstream, s);
             const t = process.hrtime.bigint();
+            const hooksBuilt = buildHookPrograms(upstream, s, meta);
             const rest = extractRestCoat({ upstream, contracts }, s);
             const specs = extractSkinSpecs(upstream, s);
             extractMs += msSince(t);
@@ -243,6 +261,8 @@ function extractColdOrIncremental({ root, selected, contracts, classicTable, cac
                 clips: rest.clips,
                 meta,
                 specs,
+                hooks: hooksBuilt.programs,
+                capabilities: hooksBuilt.capabilities,
             };
             skinData.set(s.key, data);
             if (useCache) cache.write(s.key, cache.keys.skins.get(s.key), data);
@@ -305,7 +325,49 @@ function flattenJsonDiff(expected, actual, prefix = '', out = []) {
     return out;
 }
 
-function checkOutputs(outDir, name, packBuffer, manifestText) {
+function buildCoverage(model) {
+    const usedCaps = [];
+    for (const cap of CAPABILITIES) {
+        const appliedSkins = model.manifestSkins
+            .filter(s => (s.capabilities || []).includes(cap.id))
+            .map(s => s.key);
+        if (appliedSkins.length === 0) continue;
+        usedCaps.push({
+            id: cap.id,
+            version: cap.version,
+            kind: cap.kind,
+            params: cap.params || [],
+            missingBehavior: cap.missingBehavior,
+            description: cap.description,
+            appliedSkins,
+        });
+    }
+    return {
+        schemaVersion: 1,
+        generator: { name: CONVERTER_NAME, version: CONVERTER_VERSION },
+        hookCompiler: { version: HOOK_COMPILER_VERSION },
+        capabilities: usedCaps,
+        skins: model.manifestSkins.map(s => ({
+            key: s.key,
+            coat: s.coat,
+            hookFamily: s.hookFamily,
+            capabilities: s.capabilities,
+            hooks: (s.hooks || []).map(h => ({
+                name: h.name,
+                kind: h.kind,
+                mode: h.mode,
+                capabilities: h.capabilities,
+                programHash: h.programHash,
+                sourceHash: h.sourceHash,
+                upstreamHash: h.upstreamHash || null,
+                stepLimit: h.stepLimit,
+                instructionCount: h.instructionCount,
+            })),
+        })),
+    };
+}
+
+function checkOutputs(outDir, name, packBuffer, manifestText, coverageText) {
     const packFile = path.join(outDir, `${name}.ccpack`);
     const manifestFile = path.join(outDir, `${name}.manifest.json`);
     const diffs = [];
@@ -343,7 +405,22 @@ function checkOutputs(outDir, name, packBuffer, manifestText) {
             for (const l of lines) diffs.push(`  ${l}`);
         }
     }
-    return { packFile, manifestFile, diffs };
+    const coverageFile = path.join(outDir, `${name}.hook-coverage.json`);
+    if (!fs.existsSync(coverageFile)) {
+        diffs.push(`hook-coverage: missing ${coverageFile}`);
+    } else {
+        let actualCov = fs.readFileSync(coverageFile, 'utf8');
+        if (actualCov.charCodeAt(0) === 0xfeff) actualCov = actualCov.slice(1);
+        if (normalizeLineEndings(actualCov) !== normalizeLineEndings(coverageText)) {
+            diffs.push('hook-coverage: content differs');
+            try {
+                flattenJsonDiff(JSON.parse(coverageText), JSON.parse(actualCov)).forEach(x => diffs.push(`  ${x}`));
+            } catch (e) {
+                diffs.push(`  hook-coverage is not valid JSON (${e.message})`);
+            }
+        }
+    }
+    return { packFile, manifestFile, coverageFile, diffs };
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -398,6 +475,7 @@ function main(argv = process.argv.slice(2)) {
             model,
         });
         const manifestText = JSON.stringify(manifest, null, 2) + '\n';
+        const coverageText = JSON.stringify(buildCoverage(model), null, 2) + '\n';
         const buildMs = msSince(tBuildStart);
 
         // Self-check with the independent validator before writing anything.
@@ -409,19 +487,20 @@ function main(argv = process.argv.slice(2)) {
         }
 
         if (opts.check) {
-            const result = checkOutputs(opts.outDir, name, model.packBuffer, manifestText);
+            const result = checkOutputs(opts.outDir, name, model.packBuffer, manifestText, coverageText);
             if (result.diffs.length > 0) {
                 console.error(`STALE: ${name} is out of date (${result.diffs.length} difference line(s))`);
                 for (const line of result.diffs) console.error(line);
                 return 1;
             }
-            console.log(`OK: ${name} up to date (${model.packBuffer.length} B, sha256 ${sha256Hex(model.packBuffer)}, ${model.stats.frames} frames, ${model.stats.tails} tails, ${model.stats.clips} clips, ${selected.length} skins; cold total ${msSince(tTotal).toFixed(1)} ms)`);
+            console.log(`OK: ${name} up to date (${model.packBuffer.length} B, sha256 ${sha256Hex(model.packBuffer)}, ${model.stats.frames} frames, ${model.stats.tails} tails, ${model.stats.clips} clips, ${model.stats.hookPrograms} hooks, ${selected.length} skins; cold total ${msSince(tTotal).toFixed(1)} ms)`);
             return 0;
         }
 
         fs.mkdirSync(opts.outDir, { recursive: true });
         writeFileAtomic(path.join(opts.outDir, packFile), model.packBuffer);
         writeFileAtomic(path.join(opts.outDir, `${name}.manifest.json`), manifestText);
+        writeFileAtomic(path.join(opts.outDir, `${name}.hook-coverage.json`), coverageText);
 
         const stats = extracted.stats;
         const hitSkins = [...extracted.skinCacheState.entries()].filter(([, v]) => v === 'hit').map(([k]) => k);

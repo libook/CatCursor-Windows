@@ -4,10 +4,11 @@ const {
     SECTION, StringTableBuilder, encodePack, align8, sha256Hex,
 } = require('./catpack.cjs');
 const { stableStringify } = require('./canonical.cjs');
+const { CAPABILITIES } = require('./capabilities.cjs');
 
 const CONVERTER_NAME = 'cc-animal-converter';
-const CONVERTER_VERSION = '0.1.0';
-const HOOK_COMPILER_VERSION = '0.1.0';
+const CONVERTER_VERSION = '0.2.0';
+const HOOK_COMPILER_VERSION = '0.2.0';
 
 function normF32(v) {
     if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
@@ -45,10 +46,56 @@ function clipSignature(clip) {
     return h.digest('hex');
 }
 
+function remapHookProgramCode(entry, fullCapIndexToPack) {
+    const buf = Buffer.from(entry.codeBase64, 'base64');
+    for (let off = 8; off < buf.length; off += 16) {
+        const op = buf.readUInt16LE(off);
+        if (op !== 0x5f) continue; // CALL_CAP
+        const fullIdx = buf.readUInt32LE(off + 4);
+        if (!fullCapIndexToPack.has(fullIdx)) {
+            throw new Error(`hook program ${entry.name}: CALL_CAP references undeclared capability index ${fullIdx}`);
+        }
+        buf.writeUInt32LE(fullCapIndexToPack.get(fullIdx), off + 4);
+    }
+    return buf;
+}
+
 function buildPackModel({ skins, contracts, shared, skinData }) {
     const strings = new StringTableBuilder();
     const str = v => strings.add(v);
     str('');
+
+    // Global capability registry slice: only capabilities referenced by the
+    // selected skins are emitted, in canonical registry order. CALL_CAP
+    // operands in compiled hook slices are remapped to this pack-local order.
+    const usedCapIds = [];
+    for (const cap of CAPABILITIES) {
+        if (skins.some(skin => (skinData.get(skin.key)?.capabilities || []).includes(cap.id))) usedCapIds.push(cap.id);
+    }
+    const fullCapIndexToPack = new Map();
+    CAPABILITIES.forEach((cap, fullIdx) => {
+        if (usedCapIds.includes(cap.id)) fullCapIndexToPack.set(fullIdx, usedCapIds.indexOf(cap.id));
+    });
+    const capRegistry = CAPABILITIES.filter(c => usedCapIds.includes(c.id));
+
+    // Gather unique hook programs referenced by selected skins (by family+kind).
+    const hookEntries = new Map(); // name -> {entry, code, programHash}
+    for (const skin of skins) {
+        const data = skinData.get(skin.key);
+        if (!data) throw new Error(`no extracted data for skin ${skin.key}`);
+        const family = skin.hookFamily;
+        for (const kind of data.meta.hooks || []) {
+            const entry = data.hooks && data.hooks[kind];
+            if (!entry) {
+                throw new Error(`skin ${skin.key}: hook program ${family}.${kind} is missing (fail-closed)`);
+            }
+            const name = `${family}.${kind}`;
+            if (hookEntries.has(name)) continue;
+            const code = remapHookProgramCode({ ...entry, name }, fullCapIndexToPack);
+            hookEntries.set(name, { entry: { ...entry, name }, code, programHash: sha256Hex(code) });
+        }
+    }
+    const hookOrder = [...hookEntries.keys()].sort((a, b) => a.localeCompare(b));
 
     const frameChunks = [];
     const tailChunks = [];
@@ -56,6 +103,7 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
     const clipsOut = []; // per-skin contiguous clip list
     const skinsOut = [];
     const manifestSkins = [];
+    const capabilityRefsOut = []; // global refs array of string offsets
     const frameIndexByClipSig = new Map();
 
     for (const skin of skins) {
@@ -67,6 +115,32 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             if (seenContracts.has(c.contract)) throw new Error(`skin ${skin.key}: duplicate contract ${c.contract}`);
             seenContracts.add(c.contract);
         }
+        const skinCapabilities = (data.capabilities || []).slice();
+        const skinCapStart = capabilityRefsOut.length;
+        for (const capId of skinCapabilities) {
+            if (!usedCapIds.includes(capId)) throw new Error(`skin ${skin.key}: undeclared capability ${capId}`);
+            capabilityRefsOut.push(str(capId));
+        }
+        const skinHookManifest = [];
+        for (const kind of data.meta.hooks || []) {
+            const name = `${skin.hookFamily}.${kind}`;
+            const hp = hookEntries.get(name);
+            if (!hp) throw new Error(`skin ${skin.key}: missing compiled hook ${name}`);
+            const entry = hp.entry;
+            const manifestHook = {
+                name,
+                kind,
+                mode: entry.mode,
+                capabilities: entry.capabilities || [],
+                programHash: hp.programHash,
+                sourceHash: entry.sourceHash,
+                stepLimit: entry.stepLimit,
+                instructionCount: entry.instructionCount,
+            };
+            if (entry.upstreamHash) manifestHook.upstreamHash = entry.upstreamHash;
+            skinHookManifest.push(manifestHook);
+        }
+
         const skinClipStart = clipsOut.length;
         const manifestClips = [];
         for (const clip of allClips) {
@@ -115,18 +189,12 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             });
             manifestClips.push({ id: clipId, contentHash: sig, contract: clip.contract });
         }
-        const capabilityOffset = 0;
         const skinMetaForHash = {
             key: skin.key,
-            title: skin.title,
-            rig: skin.rig,
-            animal: skin.animal,
             coat: skin.coat,
-            owner: skin.owner,
-            family: skin.family,
             hookFamily: skin.hookFamily,
-            animalScale: skin.animalScale,
-            capabilities: [],
+            capabilities: skinCapabilities,
+            hooks: skinHookManifest,
             clips: manifestClips,
         };
         const contentHash = sha256Hex(stableStringify(skinMetaForHash));
@@ -142,16 +210,18 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             animalScale: skin.animalScale,
             clipStart: skinClipStart,
             clipCount: allClips.length,
-            capabilityStart: 0,
-            capabilityCount: 0,
+            capabilityStart: skinCapStart,
+            capabilityCount: skinCapabilities.length,
         });
         manifestSkins.push({
             key: skin.key,
+            coat: skin.coat,
+            hookFamily: skin.hookFamily,
             contentHash,
-            capabilities: [],
+            capabilities: skinCapabilities,
+            hooks: skinHookManifest,
             clips: manifestClips,
         });
-        void capabilityOffset;
     }
 
     // ---------------------------------------------------------------- encode sections
@@ -212,6 +282,44 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
         b.copy(clipsBuf, i * 32);
     }
 
+    // Capability refs + registry
+    const capRefsBuf = Buffer.alloc(capabilityRefsOut.length * 4);
+    for (let i = 0; i < capabilityRefsOut.length; i++) capRefsBuf.writeUInt32LE(capabilityRefsOut[i], i * 4);
+    const capabilitiesBuf = Buffer.alloc(capRegistry.length * 16);
+    for (let i = 0; i < capRegistry.length; i++) {
+        const cap = capRegistry[i];
+        const b = Buffer.alloc(16);
+        b.writeUInt32LE(str(cap.id), 0);
+        b.writeUInt16LE(cap.version, 4);
+        b.writeUInt16LE(cap.flags || 0, 6);
+        b.writeUInt32LE(0, 8);
+        b.writeUInt32LE(0, 12);
+        b.copy(capabilitiesBuf, i * 16);
+    }
+
+    // Hook programs + bytecode
+    const hookProgramsBuf = Buffer.alloc(hookOrder.length * 24);
+    const hookCodeChunks = [];
+    let hookCodeCursor = 0;
+    for (let i = 0; i < hookOrder.length; i++) {
+        const name = hookOrder[i];
+        const hp = hookEntries.get(name);
+        const off = hookCodeCursor;
+        hookCodeChunks.push(hp.code);
+        hookCodeCursor += hp.code.length;
+        const pad = align8(hookCodeCursor) - hookCodeCursor;
+        if (pad > 0) { hookCodeChunks.push(Buffer.alloc(pad)); hookCodeCursor += pad; }
+        const b = Buffer.alloc(24);
+        b.writeUInt32LE(str(hp.entry.name), 0);
+        b.writeUInt32LE(str(hp.entry.kind), 4);
+        b.writeUInt32LE(off, 8);
+        b.writeUInt32LE(hp.code.length, 12);
+        b.writeUInt32LE(hp.entry.stepLimit, 16);
+        b.writeUInt32LE(0, 20);
+        b.copy(hookProgramsBuf, i * 24);
+    }
+    const hookCodeBuf = Buffer.concat(hookCodeChunks);
+
     // Assembly stats / specs
     const speciesSpecs = { animals: {}, coats: {} };
     for (const skin of skins) {
@@ -235,10 +343,10 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
         { type: SECTION.SKINS, data: skinsBuf, itemCount: skinsOut.length, stride: 64 },
         { type: SECTION.CLIPS, data: clipsBuf, itemCount: clipsOut.length, stride: 32 },
         { type: SECTION.CONTRACTS, data: contractsBuf, itemCount: contracts.length, stride: 32 },
-        { type: SECTION.CAPABILITY_REFS, data: Buffer.alloc(0), itemCount: 0, stride: 4 },
-        { type: SECTION.CAPABILITIES, data: Buffer.alloc(0), itemCount: 0, stride: 16 },
-        { type: SECTION.HOOK_PROGRAMS, data: Buffer.alloc(0), itemCount: 0, stride: 24 },
-        { type: SECTION.HOOK_CODE, data: Buffer.alloc(0), itemCount: 0, stride: 0 },
+        { type: SECTION.CAPABILITY_REFS, data: capRefsBuf, itemCount: capabilityRefsOut.length, stride: 4 },
+        { type: SECTION.CAPABILITIES, data: capabilitiesBuf, itemCount: capRegistry.length, stride: 16 },
+        { type: SECTION.HOOK_PROGRAMS, data: hookProgramsBuf, itemCount: hookOrder.length, stride: 24 },
+        { type: SECTION.HOOK_CODE, data: hookCodeBuf, itemCount: hookCodeBuf.length, stride: 0 },
         { type: SECTION.EVENT_SLOTS, data: Buffer.alloc(0), itemCount: 0, stride: 24 },
         { type: SECTION.EVENT_CANDIDATES, data: Buffer.alloc(0), itemCount: 0, stride: 16 },
         { type: SECTION.SPECS, data: specsBuf, itemCount: specsBuf.length, stride: 0 },
@@ -259,6 +367,9 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             contracts: contracts.length,
             uniqueClipSignatures: clipBySig.size,
             specsBytes: specsBuf.length,
+            hookPrograms: hookOrder.length,
+            hookCodeBytes: hookCodeBuf.length,
+            capabilities: capRegistry.length,
         },
         breakdown: sections.map(s => ({
             type: s.type,

@@ -99,13 +99,14 @@ function buildPack({ contractRole = 'idle', contractIndex = 0, omitSections = []
     b.writeUInt32LE(0, 12);
   });
 
-  const hookCode = Buffer.from([0x00]);
+  // Minimal valid CCIR v1 program: header ("CCIR", version 1, flags 0) + RETURN_VOID.
+  const hookCode = Buffer.from('434349520100000009000000000000000000000000000000', 'hex');
   const hookPrograms = rec24();
   hookPrograms.writeUInt32LE(sHookName, 0);
   hookPrograms.writeUInt32LE(sPose, 4);
   hookPrograms.writeUInt32LE(0, 8);
-  hookPrograms.writeUInt32LE(1, 12);
-  hookPrograms.writeUInt32LE(100000, 16);
+  hookPrograms.writeUInt32LE(hookCode.length, 12);
+  hookPrograms.writeUInt32LE(1, 16);
   hookPrograms.writeUInt32LE(0, 20);
 
   const eventsSlots = rec24();

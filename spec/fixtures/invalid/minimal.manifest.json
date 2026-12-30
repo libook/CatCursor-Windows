@@ -23,7 +23,7 @@
   "pack": {
     "file": "minimal.ccpack",
     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "sizeBytes": 1272,
+    "sizeBytes": 1288,
     "sectionCount": 12
   },
   "skins": [

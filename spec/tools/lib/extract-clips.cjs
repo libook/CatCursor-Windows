@@ -3,10 +3,21 @@
 // build-time code (never shipped to user runtimes).
 const fs = require('node:fs');
 const path = require('node:path');
-const { toPlainData } = require('./canonical.cjs');
+const { toPlainData, sha256Hex } = require('./canonical.cjs');
+const { FAMILY_HOOKS, compileHookForFamily } = require('./hook-lowerings.cjs');
+const { CAPABILITY_IDS } = require('./capabilities.cjs');
 
 const HOOK_NAMES = ['face', 'faceUnder', 'ears', 'skull', 'paint', 'pose', 'lumps', 'tailPaint', 'tailShape', 'tailRadius'];
-const SUPPORTED_ZERO_HOOK_COATS = new Set(['black', 'orange']);
+const SKIN_HOOK_FAMILY = {
+    black: 'standard', orange: 'standard',
+    golden: 'golden_shaded', rabbit: 'rabbit',
+    calico: 'calico', panda: 'panda', maodie: 'maodie',
+    dog: 'canine', pug: 'canine', dachshund: 'canine',
+    retriever: 'canine_upstream', hamster: 'hamster',
+    silver: 'silver', devon: 'devon', longhair: 'longhair',
+};
+// Current converter slice supports zero-hook cats plus golden/rabbit hook compilation.
+const SLICE_SUPPORTED_SKINS = new Set(['black', 'orange', 'golden', 'rabbit']);
 
 const ROLE_MAP = {
     Idle: 'idle',
@@ -108,19 +119,70 @@ function resolveSkinMeta(upstream, skin) {
     const coat = upstream.CatRig.COATS && upstream.CatRig.COATS[skin.coat];
     if (!coat) throw new Error(`skin ${skin.key}: coat "${skin.coat}" not found`);
     const owner = coat.animal || (skin.rig === 'local' && upstream.CatRig.ANIMALS[skin.coat] ? skin.coat : skin.animal);
-    const hooks = detectHooks(upstream, owner);
-    const hookNames = Object.keys(hooks);
-    const family = hookNames.length === 0 ? 'standard' : null;
-    if (family === null) {
-        throw new Error(`skin ${skin.key}: hooks [${hookNames.join(', ')}] are not supported by this converter slice`);
+    const detected = detectHooks(upstream, owner);
+    const hookFamily = SKIN_HOOK_FAMILY[skin.key];
+    if (!hookFamily) {
+        throw new Error(`skin ${skin.key}: no hook family mapping registered (fail-closed)`);
+    }
+    const hooks = FAMILY_HOOKS[hookFamily].slice();
+    if (hookFamily === 'standard' && hooks.length === 0 && Object.keys(detected).length > 0) {
+        throw new Error(`skin ${skin.key}: standard family has unexpected upstream hooks [${Object.keys(detected).join(', ')}]`);
+    }
+    if (!SLICE_SUPPORTED_SKINS.has(skin.key)) {
+        throw new Error(`skin ${skin.key}: not supported by this converter slice (pending full 15-skin pack)`);
     }
     return {
         owner,
-        hooks: hookNames,
-        family,
-        hookFamily: family,
+        hooks,
+        family: hookFamily,
+        hookFamily,
         animalScale: Number(animal.scale) || 1,
+        detectedHooks: Object.keys(detected),
     };
+}
+
+function buildHookPrograms(upstream, skin, meta) {
+    const programs = {};
+    const usedCaps = new Set();
+    const ownerAnimal = upstream.CatRig.ANIMALS[meta.owner];
+    for (const kind of meta.hooks) {
+        const upstreamFn = ownerAnimal && ownerAnimal[kind];
+        const upstreamHash = typeof upstreamFn === 'function' ? sha256Hex(String(upstreamFn)) : null;
+        let compiled;
+        try {
+            compiled = compileHookForFamily(meta.family, kind);
+        } catch (err) {
+            const diag = [
+                `hook compile failed: animal=${skin.animal}`,
+                `skin=${skin.key}`,
+                `family=${meta.family}`,
+                `hook=${kind}`,
+                `owner=${meta.owner}`,
+                `upstreamHash=${upstreamHash || 'none'}`,
+                err && err.code ? `code=${err.code}` : null,
+                err && err.message ? err.message : String(err),
+            ].filter(Boolean).join(' ');
+            const wrapped = new Error(diag);
+            wrapped.failClosed = true;
+            throw wrapped;
+        }
+        const entry = {
+            name: compiled.name,
+            kind,
+            mode: compiled.mode,
+            capabilities: compiled.capabilities,
+            sourceHash: compiled.sourceHash,
+            codeBase64: compiled.codeBase64,
+            codeSize: compiled.codeSize,
+            stepLimit: compiled.stepLimit,
+            instructionCount: compiled.instructionCount,
+            upstreamHash,
+        };
+        programs[kind] = entry;
+        for (const cap of compiled.capabilities) usedCaps.add(cap);
+    }
+    const capabilities = CAPABILITY_IDS.filter(id => usedCaps.has(id));
+    return { programs, capabilities };
 }
 
 function poseArray(p) {
@@ -298,15 +360,15 @@ function extractShared({ upstream, contracts, classicTable }) {
 
 function extractRestCoat({ upstream, contracts }, skin) {
     const { CatRig, CatClips, CatPose } = upstream;
-    if (!SUPPORTED_ZERO_HOOK_COATS.has(skin.coat)) {
-        throw new Error(`skin ${skin.key}: coat "${skin.coat}" is not supported by the zero-hook converter slice`);
+    if (skin.coat === 'golden' || skin.coat === 'rabbit') {
+        // Shared classic + shared rest clips cover these coats with no own rest cycle.
+        return { clips: [] };
+    }
+    if (!['black', 'orange'].includes(skin.coat)) {
+        throw new Error(`skin ${skin.key}: coat "${skin.coat}" is not supported by the current rest-clip slice`);
     }
     if (skin.animal !== 'cat' || skin.rig !== 'local') {
-        throw new Error(`skin ${skin.key}: only local cat zero-hook skins are supported in this slice`);
-    }
-    const hooks = detectHooks(upstream, skin.animal);
-    if (Object.keys(hooks).length > 0) {
-        throw new Error(`skin ${skin.key}: animal hooks are not supported in this slice`);
+        throw new Error(`skin ${skin.key}: only local cat skins are supported in this rest-clip slice`);
     }
     const out = { frames: [], clipFrames: [] };
     const recordFrame = makeRecorder(upstream);
@@ -566,10 +628,12 @@ function extractSkinSpecs(upstream, skin) {
 
 module.exports = {
     HOOK_NAMES,
+    SKIN_HOOK_FAMILY,
     parseContracts,
     parseClassicTable,
     detectHooks,
     resolveSkinMeta,
+    buildHookPrograms,
     extractShared,
     extractRestCoat,
     extractSkinSpecs,

@@ -33,12 +33,13 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
     if (manifest !== null && manifest !== undefined) {
       validateManifest(manifest, buf, header, {
         errors, warnings, stats,
-      }, parsedSkins);
+      }, parsedSkins, parsedHooks);
     }
     return { ok: errors.length === 0, errors, warnings, stats, header, fileSha256: sha256Hex(buf) };
   };
 
   let parsedSkins = [];
+  let parsedHooks = new Map();
 
   if (!Buffer.isBuffer(buf)) {
     fail('invalid_input', 'input is not a Buffer');
@@ -450,6 +451,22 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
       if (kind && !HOOK_KIND_SET.has(kind)) fail('invalid_hook', `HOOK_PROGRAMS[${i}]: unknown kind "${kind}"`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 + 4 });
       if (hookCodeSec && (codeOffset > hookCodeLen || codeSize > hookCodeLen - codeOffset)) {
         fail('bad_reference', `HOOK_PROGRAMS[${i}]: code range [${codeOffset}, ${codeOffset + codeSize}) out of range [0, ${hookCodeLen})`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 + 8 });
+      } else if (hookCodeSec && name) {
+        const code = hookCodeSec.data.subarray(codeOffset, codeOffset + codeSize);
+        if (codeSize < 8 + 16 || code.toString('ascii', 0, 4) !== 'CCIR') {
+          fail('invalid_hook', `HOOK_PROGRAMS[${i}] "${name}": missing CCIR program header`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 });
+        } else if (code.readUInt16LE(4) !== 1) {
+          fail('invalid_hook', `HOOK_PROGRAMS[${i}] "${name}": unsupported CCIR program version ${code.readUInt16LE(4)}`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 });
+        } else if ((codeSize - 8) % 16 !== 0) {
+          fail('invalid_hook', `HOOK_PROGRAMS[${i}] "${name}": code size ${codeSize} is not 8 + 16*N`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 + 12 });
+        } else {
+          parsedHooks.set(name, {
+            kind,
+            codeHash: sha256Hex(code),
+            stepLimit,
+            codeSize,
+          });
+        }
       }
       if (stepLimit === 0 || stepLimit > MAX_STEP_LIMIT) {
         fail('invalid_hook', `HOOK_PROGRAMS[${i}]: step_limit ${stepLimit} must be in [1, ${MAX_STEP_LIMIT}]`, { section: 'HOOK_PROGRAMS', offset: hooksSec.offset + i * 24 + 16 });
@@ -535,7 +552,7 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
   return done(header);
 }
 
-function validateManifest(manifest, packBuf, header, ctx, parsedSkins) {
+function validateManifest(manifest, packBuf, header, ctx, parsedSkins, parsedHooks = new Map()) {
   const { errors, stats } = ctx;
   const fail = (code, message) => errors.push({ code, message });
   if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
@@ -605,6 +622,55 @@ function validateManifest(manifest, packBuf, header, ctx, parsedSkins) {
       if (!packSkin) {
         fail('manifest_mismatch', `manifest: skin "${s.key}" not found in pack`);
         continue;
+      }
+      for (const optKey of ['coat', 'hookFamily', 'family']) {
+        if (optKey in s && (typeof s[optKey] !== 'string' || !s[optKey])) {
+          fail('invalid_manifest', `manifest: skins[${i}].${optKey} must be a non-empty string`);
+        }
+      }
+      if ('hooks' in s) {
+        if (!Array.isArray(s.hooks)) {
+          fail('invalid_manifest', `manifest: skins[${i}].hooks must be an array`);
+        } else {
+          const hookNames = new Set();
+          for (const [j, h] of s.hooks.entries()) {
+            if (!h || typeof h.name !== 'string' || !h.name || typeof h.kind !== 'string' || !h.kind) {
+              fail('invalid_manifest', `manifest: skins[${i}].hooks[${j}] requires name and kind`);
+              continue;
+            }
+            if (hookNames.has(h.name)) fail('invalid_manifest', `manifest: skins[${i}].hooks duplicate "${h.name}"`);
+            hookNames.add(h.name);
+            const pk = parsedHooks.get(h.name);
+            if (!pk) {
+              fail('manifest_mismatch', `manifest: skin "${s.key}" hook "${h.name}" not found in HOOK_PROGRAMS`);
+              continue;
+            }
+            if (h.kind !== pk.kind) fail('manifest_mismatch', `manifest: skin "${s.key}" hook "${h.name}" kind ${h.kind} != pack ${pk.kind}`);
+            if (typeof h.programHash !== 'string' || !/^[0-9a-f]{64}$/.test(h.programHash)) {
+              fail('invalid_manifest', `manifest: skin "${s.key}" hook "${h.name}" programHash must be 64-hex`);
+            } else if (h.programHash !== pk.codeHash) {
+              fail('manifest_mismatch', `manifest: skin "${s.key}" hook "${h.name}" programHash does not match pack code (${pk.codeHash})`);
+            }
+            if (typeof h.sourceHash !== 'string' || !/^[0-9a-f]{64}$/.test(h.sourceHash)) {
+              fail('invalid_manifest', `manifest: skin "${s.key}" hook "${h.name}" sourceHash must be 64-hex`);
+            }
+            if ('upstreamHash' in h && h.upstreamHash !== null && (typeof h.upstreamHash !== 'string' || !/^[0-9a-f]{64}$/.test(h.upstreamHash))) {
+              fail('invalid_manifest', `manifest: skin "${s.key}" hook "${h.name}" upstreamHash must be 64-hex or null`);
+            }
+            if (typeof h.mode !== 'string' || !h.mode) {
+              fail('invalid_manifest', `manifest: skin "${s.key}" hook "${h.name}" mode must be non-empty`);
+            }
+            if (Array.isArray(h.capabilities)) {
+              for (const cap of h.capabilities) {
+                if (!Array.isArray(s.capabilities) || !s.capabilities.includes(cap)) {
+                  fail('manifest_mismatch', `manifest: skin "${s.key}" hook "${h.name}" references undeclared capability "${cap}"`);
+                }
+              }
+            } else {
+              fail('invalid_manifest', `manifest: skin "${s.key}" hook "${h.name}" capabilities must be an array`);
+            }
+          }
+        }
       }
       if (typeof s.contentHash !== 'string' || !/^[0-9a-f]{64}$/.test(s.contentHash)) {
         fail('invalid_manifest', `manifest: skins[${i}].contentHash must be 64-hex sha256`);

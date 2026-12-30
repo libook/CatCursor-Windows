@@ -29,7 +29,7 @@ node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest 
 | `1` | 转换失败（不支持的皮肤/钩子 fail-closed、校验失败）；或 `--check` 发现缺失/包或清单漂移 |
 | `2` | 命令行用法错误或文件 I/O 错误 |
 
-`--skins` 支持逗号分隔；`all` 会展开到 `src/rig/skins.json` 的全部皮肤，但当前切片仅支持 zero-hook 的 `black` / `orange`，其余皮肤会明确 fail-closed 报错而非静默生成错误资产（#24–#26 扩展钩子与全部 15 款皮肤）。
+`--skins` 支持逗号分隔；`all` 会展开到 `src/rig/skins.json` 的全部皮肤。当前切片支持 `black`/`orange`（无钩子）与 `golden`/`rabbit`（首批钩子入包样板，rest 帧暂缺），其余皮肤（如 `silver`）会明确 fail-closed 报错而非静默生成错误资产（#25–#26 扩展全部 15 款皮肤与完整 rest 帧）。
 
 ## 输入与输出
 
@@ -41,7 +41,8 @@ node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest 
 输出（`--out` 目录，默认 `spec/generated/`）：
 
 - `<name>.ccpack`：规范 v1 二进制包（13 个节，含可选 `SPECS` 节）
-- `<name>.manifest.json`：canonical JSON 清单（皮肤/片段内容哈希、契约引用、上游 commit 与源文件 SHA-256、包 SHA-256/大小/节数）
+- `<name>.manifest.json`：canonical JSON 清单（皮肤/片段/钩子内容哈希、`coat`/`hookFamily`/能力集合、契约引用、上游 commit 与源文件 SHA-256、包 SHA-256/大小/节数）
+- `<name>.hook-coverage.json`：钩子覆盖报告（本包实际使用的能力及皮肤、每皮肤的钩子名/模式/能力/程序哈希/源码哈希/上游哈希/步数/指令数）
 
 当前切片产物内容：
 
@@ -49,13 +50,14 @@ node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest 
 - 共享帧池 5,225 帧（仅对**整 clip 内容签名完全相同**的片段做帧区间复用；内容签名含契约、帧姿态/尾曲线与时长/循环等元数据）
 - 尾曲线池 604 条（black 302 + orange 302）：共享 rest 的 10 条 + 每皮肤独有 rest 的 13 条全部按上游配方提取；被复用的相同片段仍保留各自尾曲线条目以对齐上游全量池语义
 - 每皮肤 39 个片段（16 个 classic + 10 个 shared rest + 13 个皮肤独有 rest），片段 id 命名空间化为 `<skin>.<contractId>`（例如 `black.clip.idle`、`orange.nk.circle`）
-- 皮肤无能力引用（`capabilities: []`）；hooks 尚未进入当前切片
+- 默认 black/orange 切片无钩子/能力引用；`golden`（`golden_shaded` 家族的 `paint` 钩子，18 次编译期展开循环与线性渐变绘制）与 `rabbit`（`pose`/`ears`/`skull`/`lumps`/`paint`/`face` 6 个核心钩子，含返回值 helper 内联）作为钩子入包样板，共 7 个 `CCIR` v1 程序；两者 rest 帧将在 #26 全量池中补齐
+- 45 个家族降低程序已全部可编译（11 个钩子家族），`buildPackModel` 按选中皮肤收集唯一 `HOOK_PROGRAMS`、`HOOK_CODE`、`CAPABILITY_REFS` 与 `CAPABILITIES`，并把 `CALL_CAP` 索引重映射到包内能力顺序
 - `SPECS` 可选节（`0x0040`）：`{ animals, coats }` 的 canonical UTF-8 JSON，承载动物尺寸/头部参数与毛色调色板，供后续引擎绘制使用
 
 ## 增量缓存
 
-- 缓存默认位于 `spec/.cache/converter/`（已 gitignore），格式版本 `1`。
-- 键由内容哈希依赖图计算：共享项依赖缓存 schema、采样配方与 `cat.js` / `tools/rig/skins.cjs` / `src/animation_contract.h` / `src/rig/pose_clips.h`；每皮肤项再叠加注册表静态字段（`key/rig/animal/coat`）。
+- 缓存默认位于 `spec/.cache/converter/`（已 gitignore），缓存键 schema 版本 `2`（钩子数据入条目）。
+- 键由内容哈希依赖图计算：共享项依赖缓存 schema、采样配方、钩子工具链文件哈希与 `cat.js` / `tools/rig/skins.cjs` / `src/animation_contract.h` / `src/rig/pose_clips.h`；每皮肤项再叠加注册表静态字段（`key/rig/animal/coat`）与工具链哈希。
 - 缓存条目带 envelope（version/kind/key/digest/data），读取时校验 digest；损坏条目计为 `corrupt` 并回退重算，不阻塞构建。
 - 全命中时**不加载 VM、不执行上游 JS 提取**，只复用缓存数据重新组装/校验并写产物；删除单个皮肤缓存时仅该皮肤重算，共享池与另一皮肤仍命中。
 - 写入采用临时文件 + 原子替换；输出字节与冷转换完全一致。
@@ -73,6 +75,7 @@ node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest 
 | 旧导出器 `node tools/rig/export_animals.cjs --check` | ~1.04 s |
 | 旧导出器 `node tools/rig/export_rest_clips.cjs --check` | ~2.43 s |
 | 转换器冷跑 `--no-cache`（black+orange） | ~2.09 s |
+| 转换器冷跑 `--no-cache --skins golden,rabbit`（含 7 个钩子程序编译） | ~1.0–1.4 s |
 | 转换器首次填充缓存 | ~2.34 s |
 | 转换器增量全命中 | ~1.01 s |
 | 转换器 `--check`（冷重算，不读写缓存） | ~1.79 s |

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "cc-animal-converter",
+    "version": "0.2.0"
+  },
+  "hookCompiler": {
+    "version": "0.2.0"
+  },
+  "capabilities": [],
+  "skins": [
+    {
+      "key": "golden",
+      "coat": "golden",
+      "hookFamily": "golden_shaded",
+      "capabilities": [],
+      "hooks": [
+        {
+          "name": "golden_shaded.paint",
+          "kind": "paint",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "636d14cec3d54b009b6a92c996fe449e1e8744ecd3b8b1a2bb460ceedc5c74fd",
+          "sourceHash": "ae7ed84aea9a48d7df76a44929ef8908c337fd551a371f316dd47c4321b8118e",
+          "upstreamHash": "86907aa351cedfcb85f898224197ec5de514763d58582afbaa0ede35fa3fe165",
+          "stepLimit": 2041,
+          "instructionCount": 2152
+        }
+      ]
+    },
+    {
+      "key": "rabbit",
+      "coat": "rabbit",
+      "hookFamily": "rabbit",
+      "capabilities": [],
+      "hooks": [
+        {
+          "name": "rabbit.skull",
+          "kind": "skull",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "beab90e11f1383f434e87d6009d5b326fac105b9ee07d34cc3db3881e3b85721",
+          "sourceHash": "587251fcf4c70c728a3609ce6ae928493fc31e4df3811e50040c031338a723fc",
+          "upstreamHash": "24261733401807e41051b73c05a397afcc0f6dfcf4408c5ca8837de996a224ad",
+          "stepLimit": 56,
+          "instructionCount": 56
+        },
+        {
+          "name": "rabbit.ears",
+          "kind": "ears",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "ae120b5df83bc346e7829e239b2e988ebfcbb0f692b4831e41be8201133374ac",
+          "sourceHash": "c6e17a2fa11805695726fe467ce5b1c8c555025c41dfe9e7bc1e1142e826830d",
+          "upstreamHash": "9d29640c18dbf76d0d1206cc023888e98949cb2908887c166385222336dd7fba",
+          "stepLimit": 116,
+          "instructionCount": 124
+        },
+        {
+          "name": "rabbit.lumps",
+          "kind": "lumps",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "35247b61cc945a1e5907e644f440af75b74357ad943398660316d6407fb05d15",
+          "sourceHash": "3b9fc3b9264d823079805bb432b443ebc817ba31cf195f0d8d9e78f5b26e11f7",
+          "upstreamHash": "d2928549361d57c6997a350c1bd7ed13f9276b0626774688e0739155e0a62d5b",
+          "stepLimit": 68,
+          "instructionCount": 68
+        },
+        {
+          "name": "rabbit.pose",
+          "kind": "pose",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "109c53ac7dc716419811b9f007d2b6e99dc39ddc113d83b642df48d1484b2761",
+          "sourceHash": "d43b00341940694e56b04711e99bf3f2f4c961cdb9a03f473e27f5a0746ea862",
+          "upstreamHash": "1dfe63385e0ad4172f7102f41146334ddaf5625f1d295fe659b3a38d9622d3c8",
+          "stepLimit": 138,
+          "instructionCount": 153
+        },
+        {
+          "name": "rabbit.paint",
+          "kind": "paint",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "f91755b89c5a325d2218a8fe6b5dd63975c5bf0082d543196d4fabc6b3136071",
+          "sourceHash": "d9402eccb4c275697c0b909a44ce682baf01d034c14b70a9de2858656877c458",
+          "upstreamHash": "1f15ba16a4e334e8c26c7e78ca830c4671989bec97a00be2f1fc4d86e0ef1cd4",
+          "stepLimit": 804,
+          "instructionCount": 804
+        },
+        {
+          "name": "rabbit.face",
+          "kind": "face",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "c04d20bf6995c7ef3fcb289e73eb1c53e328f6a6e1c2a20c67c131f519a5372d",
+          "sourceHash": "5950646c88a2bb7c563ef4059f0cd0ed0a6662a7b9986a05376fcdef17ced094",
+          "upstreamHash": "8484d88107ace462322f1e4f6bbfcb0f52a50e0b0fb09de2c56c1e4d81e45b1a",
+          "stepLimit": 107,
+          "instructionCount": 107
+        }
+      ]
+    }
+  ]
+}
