@@ -84,7 +84,7 @@ void App::menu(){
         if(id==8){toggleStartup(control);return;}
         if(id==30){openUpdateWindow(nullptr);return;}
         if(id==6){relaunchElevated();return;}
-        if(id==2){sounds=!sounds;pet.voice=sounds;if(!sounds)pet.stopSounds();}
+        if(id==2){sounds=!sounds;pet.voice=sounds;if(!sounds){pet.stopSounds();pet.sound.release();}}
         if(id==3)pause();
         if(id==4)quit=true;
         if(id>=10&&id<10+numCoats){pet.coat=id-10;pet.stopSounds();pet.resetGesture();onBakeTargetChanged();}

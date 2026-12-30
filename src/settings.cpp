@@ -198,7 +198,7 @@ void App::onSettingsCommand(WPARAM wp){
             }else if(id==CtlSounds){
                 sounds=IsDlgButtonChecked(dialog,CtlSounds)==BST_CHECKED;
                 pet.voice=sounds;
-                if(!sounds)pet.stopSounds();
+                if(!sounds){pet.stopSounds();pet.sound.release();}
                 settings(true);
             }else if(id==CtlEconomy){
                 setBaked(IsDlgButtonChecked(dialog,CtlEconomy)==BST_CHECKED);

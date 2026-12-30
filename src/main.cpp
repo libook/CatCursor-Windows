@@ -216,7 +216,6 @@ void App::init(HINSTANCE hinst){
         ccLog(L"start: args=[%ls] elevated=%d",GetCommandLineW(),elevated?1:0);
         if(!WTSRegisterSessionNotification(control,NOTIFY_FOR_THIS_SESSION))
             ccLog(L"WTSRegisterSessionNotification failed err=%lu",GetLastError());
-        pet.sound.init();
         volume.start(control);
         listen(true);
         tray.cbSize=sizeof(tray);tray.hWnd=control;tray.uID=1;
