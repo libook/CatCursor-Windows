@@ -38,7 +38,6 @@ inline void drawDecalStroke(RigEngine& E, DrawSink& o, const std::vector<Surfel>
 }
 
 // SV(): builds a skull-surface sampler.
-inline double gFaceN = 0;
 struct FaceSampler {
     RigEngine* E = nullptr;
     double h=0, p=0, T=0;
@@ -60,7 +59,7 @@ struct FaceSampler {
         double BA = (k*SE + f*CE) / u / E->spec.headScale;
         double uA = v.x;
         double AA = v.z*SE - v.y*CE;
-        double N = v.z*CE + v.y*SE; gFaceN = N;
+        double N = v.z*CE + v.y*SE;
         Surfel r;
         r.u = uA; r.v = AA; r.f = BA;
         r.ok = BA > 0.06 && E->hq(uA, AA, 1 << 6) < N + margin;
@@ -273,8 +272,8 @@ inline void drawInkLine(DrawSink& o, const std::vector<std::array<double,2>>& Q,
 
 // Letter glyphs for the MEOW word
 inline const std::vector<Glyph>& glyphs() {
-    static std::vector<Glyph> g;
-    if (g.empty()) {
+    static const std::vector<Glyph> g = [] {
+        std::vector<Glyph> g;
         using Path = std::vector<std::pair<double,double>>;
         auto add = [&](char ch, double w, std::vector<Path> st) {
             Glyph gl; gl.ch = ch; gl.w = w; gl.strokes = std::move(st); g.push_back(std::move(gl));
@@ -295,7 +294,8 @@ inline const std::vector<Glyph>& glyphs() {
         add('T', 8.0, { Path{{-0.2,0.2},{8.2,-0.1}}, Path{{4.2,-0.3},{4.0,10.3}} });
         add('H', 8.2, { Path{{0.3,10.3},{0.2,-0.2}}, Path{{8.1,10.2},{8.0,-0.3}}, Path{{0.3,5.1},{8.1,4.7}} });
         add('P', 7.0, { Path{{0.4,10.4},{0.2,0.2}}, Path{{0.1,0.1},{4.4,-0.2},{6.5,1.6},{6.6,4.0},{4.4,5.8},{0.4,5.6}} });
-    }
+        return g;
+    }();
     return g;
 }
 inline const Glyph& glyphFor(char ch) {

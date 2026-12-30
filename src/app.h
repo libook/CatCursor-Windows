@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -79,14 +80,18 @@ struct App {
     HANDLE timer=nullptr;
     HWINEVENTHOOK foregroundHook=nullptr;
     struct BakeJob {
-        std::thread thread;
+        std::vector<std::thread> threads;
+        std::once_flag stagingOnce;
         std::atomic<bool> cancel{false};
         std::atomic<int> done{0};
-        std::atomic<bool> ok{false};
+        std::atomic<int> next{0};
+        std::atomic<int> alive{0};
+        std::atomic<int> failures{0};
+        std::shared_ptr<FrameDiskCache> staging;
         std::vector<int> ids;
-        int total=0,coat=0;
+        int total=0,coat=0,workers=0;
         double scale=0;
-        uint64_t generation=0,key=0;
+        uint64_t generation=0,key=0,startTick=0;
     };
     std::shared_ptr<BakeJob> bake;
     uint64_t bakeGeneration=0,bakeReadyKey=0,bakeFailedKey=0;
@@ -135,7 +140,7 @@ struct App {
     void settings(bool save);
     double spriteScale() const;
     static uint64_t targetKey(int coat,double scale);
-    static void bakeThreadProc(HWND control,BakeJob* job);
+    static void bakeWorkerProc(HWND control,BakeJob* job);
     std::wstring bakeHint() const;
     void removeStaging();
     void cancelBake();

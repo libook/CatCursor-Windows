@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <io.h>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -41,6 +42,8 @@ private:
 
     std::wstring dir_;
     bool ok_ = false;
+    bool failed_ = false;
+    std::mutex writeMu_; // bake workers append to the shared staging file concurrently
     std::unordered_map<std::wstring, std::unique_ptr<File>> files_;
 
     static bool ensureDir(const std::wstring& path) {
@@ -221,20 +224,25 @@ public:
     }
     bool write(const std::wstring& name, uint32_t id, int x, int y, int w, int h,
                const uint8_t* blob, size_t len) {
-        if (w <= 0 || h <= 0 || w > 2048 || h > 2048 || !blob || len == 0 || len > kMaxBlob) return false;
+        std::lock_guard<std::mutex> lock(writeMu_);
+        if (failed_ || w <= 0 || h <= 0 || w > 2048 || h > 2048 || !blob || len == 0 || len > kMaxBlob) return false;
         File* f = openFile(name, true);
-        if (!f) return false;
+        if (!f) { failed_ = true; return false; }
         if (f->index.find(id) != f->index.end()) return true;
         Rec r{id, x, y, w, h, static_cast<uint32_t>(len)};
         _fseeki64(f->fp, 0, SEEK_END);
         int64_t pos = _ftelli64(f->fp);
         if (std::fwrite(&r, sizeof(r), 1, f->fp) != 1 ||
-            std::fwrite(blob, 1, len, f->fp) != len) return false;
-        std::fflush(f->fp);
+            std::fwrite(blob, 1, len, f->fp) != len) { failed_ = true; return false; }
+        // staging is discarded wholesale on failure and flushed at closeFiles(),
+        // so there is no need to fflush every record while holding the lock.
         f->index[id] = {pos + (int64_t)sizeof(Rec), {x, y, w, h, int(len)}};
         return true;
     }
-    void closeFiles() { files_.clear(); }
+    void closeFiles() {
+        std::lock_guard<std::mutex> lock(writeMu_);
+        files_.clear(); // fclose flushes staged records before finalize moves the files
+    }
     // After new baked files are moved in, drop oldest non-protected files so
     // the cache stays within its count and byte budget.
     void prune(const std::vector<std::wstring>& keepNames) {
