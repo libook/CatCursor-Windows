@@ -276,7 +276,7 @@ test('converter CLI exit codes and fail-closed unsupported skins', (t) => {
     assert.equal(r.status, 2);
     assert.match(r.stderr, /ERROR usage/);
 
-    r = runConverter(['--skins', 'silver', '--no-cache', '--out', out, '--cache-dir', cache]);
+    r = runConverter(['--skins', 'tiger', '--no-cache', '--out', out, '--cache-dir', cache]);
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /not supported by this converter slice/);
+    assert.match(r.stderr, /not found in src\/rig\/skins\.json/);
 });

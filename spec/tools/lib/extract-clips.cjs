@@ -16,9 +16,6 @@ const SKIN_HOOK_FAMILY = {
     retriever: 'canine_upstream', hamster: 'hamster',
     silver: 'silver', devon: 'devon', longhair: 'longhair',
 };
-// Current converter slice supports zero-hook cats plus golden/rabbit hook compilation.
-const SLICE_SUPPORTED_SKINS = new Set(['black', 'orange', 'golden', 'rabbit']);
-
 const ROLE_MAP = {
     Idle: 'idle',
     Locomotion: 'locomotion',
@@ -128,8 +125,11 @@ function resolveSkinMeta(upstream, skin) {
     if (hookFamily === 'standard' && hooks.length === 0 && Object.keys(detected).length > 0) {
         throw new Error(`skin ${skin.key}: standard family has unexpected upstream hooks [${Object.keys(detected).join(', ')}]`);
     }
-    if (!SLICE_SUPPORTED_SKINS.has(skin.key)) {
-        throw new Error(`skin ${skin.key}: not supported by this converter slice (pending full 15-skin pack)`);
+    // Every upstream hook on the owning animal must be declared by the family lowering;
+    // otherwise fail closed instead of silently dropping an upstream hook.
+    const undeclared = Object.keys(detected).filter(k => !hooks.includes(k));
+    if (undeclared.length > 0) {
+        throw new Error(`skin ${skin.key}: upstream hooks [${undeclared.join(', ')}] not declared by hook family "${hookFamily}" (fail-closed)`);
     }
     return {
         owner,
@@ -365,7 +365,9 @@ function extractRestCoat({ upstream, contracts }, skin) {
         return { clips: [] };
     }
     if (!['black', 'orange'].includes(skin.coat)) {
-        throw new Error(`skin ${skin.key}: coat "${skin.coat}" is not supported by the current rest-clip slice`);
+        // Remaining coats (canine breeds, hamster, calico, panda, maodie, silver/devon/longhair)
+        // use the shared classic + shared rest clips until their breed rest recipes land in #26.
+        return { clips: [] };
     }
     if (skin.animal !== 'cat' || skin.rig !== 'local') {
         throw new Error(`skin ${skin.key}: only local cat skins are supported in this rest-clip slice`);

@@ -51,15 +51,17 @@ node spec/tools/measure-size.cjs --pack spec/fixtures/valid/minimal.ccpack --out
 node spec/tools/convert-assets.cjs
 node spec/tools/convert-assets.cjs --check
 node spec/tools/convert-assets.cjs --skins golden,rabbit --out spec/generated --name golden-rabbit
+node spec/tools/convert-assets.cjs --skins all --out spec/generated --name all-skins
 node spec/tools/validate-pack.cjs spec/generated/black-orange.ccpack --manifest spec/generated/black-orange.manifest.json
 node spec/tools/validate-pack.cjs spec/generated/golden-rabbit.ccpack --manifest spec/generated/golden-rabbit.manifest.json
+node spec/tools/validate-pack.cjs spec/generated/all-skins.ccpack --manifest spec/generated/all-skins.manifest.json
 
 # 运行规范工具测试
-node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs
+node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs
 ```
 
 退出码：`0` 通过（允许未知节/未知能力告警；runner 中缺能力降级成功记 skipped），`1` 校验/对比/预算失败，`2` 用法或 I/O 错误。
 
 ## 当前状态
 
-已完成 M0 前四个切片：工单 #21（容器/清单 schema、独立 validator、正负夹具与测试）、工单 #22（跨栈适配器协议、conformance runner、基准/体积报告 schema 与脚本、夹具适配器自测）、工单 #23（参考转换器核心、内容哈希增量缓存、漂移检查、`SPECS` 可选节及 black/orange 资产包与测试）与工单 #24（`CCIR` v1 字节码 IR/受限 JS 编译器/能力注册表/钩子 lowering，golden 与 rabbit 首次将钩子程序写入资产包与清单，并附带 `hook-coverage.json`）。后续工单将在此规范包内继续加入全部 15 款皮肤、L1/L2 夹具、C++ 参考引擎与 v1.0 定稿。
+已完成 M0 前五个切片：工单 #21（容器/清单 schema、独立 validator、正负夹具与测试）、工单 #22（跨栈适配器协议、conformance runner、基准/体积报告 schema 与脚本、夹具适配器自测）、工单 #23（参考转换器核心、内容哈希增量缓存、漂移检查、`SPECS` 可选节及 black/orange 资产包与测试）、工单 #24（`CCIR` v1 字节码 IR/受限 JS 编译器/能力注册表/钩子 lowering，golden 与 rabbit 首次将钩子程序写入资产包与清单，并附带 `hook-coverage.json`）与工单 #25（全部 11 个钩子家族/45 个程序覆盖 15 款皮肤，`all-skins` 资产包与含家族/函数级模式的覆盖报告）。后续工单将在此规范包内继续补齐全量 rest 帧池/体积门禁、L1/L2 夹具、C++ 参考引擎与 v1.0 定稿。

@@ -20,6 +20,7 @@ const {
     CONVERTER_NAME, CONVERTER_VERSION, HOOK_COMPILER_VERSION, buildPackModel,
 } = require('./lib/build-pack.cjs');
 const { CAPABILITIES } = require('./lib/capabilities.cjs');
+const { FAMILY_HOOKS, compileHookForFamily } = require('./lib/hook-lowerings.cjs');
 const { sha256Hex, stableStringify, normalizeLineEndings, writeFileAtomic } = require('./lib/canonical.cjs');
 const { validatePackBuffer } = require('./validate-pack.cjs');
 
@@ -325,6 +326,14 @@ function flattenJsonDiff(expected, actual, prefix = '', out = []) {
     return out;
 }
 
+function loweringFunctionNames(source) {
+    const names = [];
+    const re = /^\s*function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/gm;
+    let m;
+    while ((m = re.exec(source)) !== null) names.push(m[1]);
+    return names;
+}
+
 function buildCoverage(model) {
     const usedCaps = [];
     for (const cap of CAPABILITIES) {
@@ -342,11 +351,52 @@ function buildCoverage(model) {
             appliedSkins,
         });
     }
+    const capById = new Map(CAPABILITIES.map(c => [c.id, c]));
+    const families = Object.keys(FAMILY_HOOKS).map(family => {
+        const hooks = FAMILY_HOOKS[family].map(kind => {
+            const compiled = compileHookForFamily(family, kind);
+            const fnNames = loweringFunctionNames(compiled.source || '');
+            const entryName = fnNames[0] || kind;
+            const helpers = fnNames.slice(1);
+            const appliedSkins = model.manifestSkins
+                .filter(s => s.hookFamily === family && (s.hooks || []).some(h => h.name === compiled.name))
+                .map(s => s.key);
+            let note = 'compiled to core CCIR primitives only';
+            if (compiled.mode.startsWith('capability:')) {
+                const capId = compiled.capabilities[0];
+                const cap = capById.get(capId);
+                note = `registered capability ${capId} (${cap ? cap.kind : 'unknown'}): ${cap ? cap.description : 'no registry entry'}`;
+            } else if (compiled.mode === 'core+capability') {
+                note = `core CCIR primitives plus registered capability call(s): ${compiled.capabilities.join(', ')}`;
+            }
+            return {
+                kind,
+                name: compiled.name,
+                entry: entryName,
+                helpers,
+                loweringFunctionCount: fnNames.length,
+                mode: compiled.mode,
+                capabilities: compiled.capabilities,
+                sourceHash: compiled.sourceHash,
+                programHashFullRegistry: compiled.programHash,
+                stepLimit: compiled.stepLimit,
+                instructionCount: compiled.instructionCount,
+                appliedSkins,
+                note,
+            };
+        });
+        return {
+            family,
+            note: hooks.length === 0 ? 'no upstream hooks for this family' : `${hooks.length} lowering function(s)`,
+            hooks,
+        };
+    });
     return {
         schemaVersion: 1,
         generator: { name: CONVERTER_NAME, version: CONVERTER_VERSION },
         hookCompiler: { version: HOOK_COMPILER_VERSION },
         capabilities: usedCaps,
+        families,
         skins: model.manifestSkins.map(s => ({
             key: s.key,
             coat: s.coat,
