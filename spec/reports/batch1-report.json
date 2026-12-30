@@ -1,0 +1,155 @@
+{
+  "ticket": 29,
+  "generatedAt": "2026-12-30T15:03:31.387Z",
+  "batchPack": {
+    "path": "spec/generated/batch1.ccpack",
+    "rawBytes": 2144984,
+    "deflateBytes": 195660,
+    "rawBudget": 2800000,
+    "deflateBudget": 700000,
+    "rawOk": true,
+    "deflateOk": true,
+    "pool": {
+      "frames": 6859,
+      "clips": 130,
+      "tailRefs": 604,
+      "uniqueTailCurves": 290,
+      "hookPrograms": 7,
+      "capabilities": 0
+    },
+    "clips": 130,
+    "hooks": 7
+  },
+  "allSkins": {
+    "path": "spec/generated/all-skins.ccpack",
+    "rawBytes": 2769624,
+    "deflateBytes": 514975,
+    "note": "legacy shared classic pool; batch1 variant not merged into all-skins during migration",
+    "pool": {
+      "frames": 7952,
+      "clips": 493,
+      "tailRefs": 3051,
+      "uniqueTailCurves": 1685,
+      "hookPrograms": 45,
+      "capabilities": 7
+    }
+  },
+  "conformance": {
+    "report": "spec/reports/batch1-l2.json",
+    "ok": true,
+    "summary": {
+      "pass": 439,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "pack": {
+      "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\batch1.ccpack",
+      "bytes": 2144984,
+      "sha256": "ebf8981c7f620c4148d88f5060e69ed0663eb11a1fccfe6f29b89ca2cd5a8033"
+    },
+    "l2": {
+      "sampleCount": 439,
+      "skippedCount": 0,
+      "pass": true,
+      "avgMae": 0.8069224764893862,
+      "avgPsnr": 37.83921581607834,
+      "worstMae": 1.4526191342306294,
+      "limits": {
+        "avgMae": 1.5,
+        "avgPsnr": 34,
+        "worstMae": 3
+      }
+    }
+  },
+  "performance": {
+    "bench": {
+      "engine": {
+        "name": "catcursor-cpp",
+        "stack": "cpp",
+        "version": "1.9.0"
+      },
+      "packBytes": 2144984,
+      "summary": {
+        "evalTotalMs": 38.25759994983673,
+        "firstFrameMs": 0.42069998383522034,
+        "fps": 3742.515066234325,
+        "memoryMiB": 13.52734375,
+        "singleFrameMsP50": 0.2671999931335449,
+        "singleFrameMsP95": 1.2741999924182892,
+        "skinSwitchMs": 1.2741999924182892,
+        "steadyCpuPercent": 92.28483198961962
+      },
+      "workloads": [
+        {
+          "iterations": 60,
+          "metrics": {
+            "evalTotalMs": 38.25759994983673,
+            "firstFrameMs": 0.42069998383522034,
+            "fps": 3742.515066234325,
+            "memoryMiB": 13.52734375,
+            "singleFrameMsP50": 0.2671999931335449,
+            "singleFrameMsP95": 1.2741999924182892,
+            "skinSwitchMs": 1.2741999924182892,
+            "steadyCpuPercent": 92.28483198961962
+          },
+          "name": "eval-batch1"
+        }
+      ]
+    },
+    "coldRender": {
+      "p50": 115.9842,
+      "p95": 122.5022,
+      "samples": 30,
+      "perCase": [
+        {
+          "id": "classic.black.idle.y0.f0",
+          "p50": 110.7468,
+          "p95": 113.8089
+        },
+        {
+          "id": "classic.orange.idle.y0.f0",
+          "p50": 117.8572,
+          "p95": 118.7368
+        },
+        {
+          "id": "classic.golden.idle.y0.f0",
+          "p50": 122.3122,
+          "p95": 122.5022
+        },
+        {
+          "id": "classic.rabbit.idle.y8.f5",
+          "p50": 117.4114,
+          "p95": 119.5267
+        },
+        {
+          "id": "rest.black.nk.doze.f5",
+          "p50": 114.1034,
+          "p95": 115.7149
+        },
+        {
+          "id": "push.black.nk.pushWalk.y0.f5",
+          "p50": 112.6037,
+          "p95": 114.3898
+        }
+      ]
+    }
+  },
+  "engine": {
+    "source": {
+      "files": 7,
+      "lines": 2448,
+      "bytes": 130190
+    },
+    "adapterExeBytes": 1151488,
+    "embeddedPackBytesInApp": 2144984,
+    "hostNote": "SpriteSupply decode/gaitPose and pet nk()/nkDur() read pack frame counts/duration/geometry; rest geometry from pack; old engine retained for non-batch1 skins and base body draw bridge"
+  },
+  "validation": {
+    "placement": "tests/native/placement_test.exe: all 15 skins pass pointer clearance and top fence with default new path enabled",
+    "build": "tools/build.cmd build to alternate out dir succeeds with embedded batch1 CatPack resource id 900",
+    "nodeTests": "spec/tests/* + batch1.test.cjs"
+  }
+}

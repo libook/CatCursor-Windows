@@ -20,6 +20,7 @@
 #include "rig/rig_animals.h"
 #include "rig/rig_renderer.h"
 #include "rig/rest_clips_gen.h"
+#include "catpack_host.h"
 #include "rig/yarn_draw.h"
 
 inline void check(bool ok) { if(!ok) throw std::runtime_error("Windows operation failed"); }
@@ -245,16 +246,26 @@ class SpriteSupply {
             for(int i=0;i<70;i++) vals[i]=rf.pose[i];
             cc::Pose pose;
             cc::arrayToPose(vals,pose);
+            double board=rf.board, liftHeight=rf.height, fold=rf.fold;
             const float* tail=ccgen::restTail(rf.tail);
+            if(catpack_host::enabledForSkin(skin.key)){
+                const char* contract=catpack_host::restContract(kind);
+                catpack_host::FrameData fd;
+                if(contract && catpack_host::evaluateFrame(skin.key, contract, dir, rc->dirs, frame, fd)){
+                    cc::arrayToPose(fd.pose, pose);
+                    board=fd.board; liftHeight=fd.height; fold=fd.fold;
+                    tail=nullptr; // solved from the asset pose, not legacy tables
+                }
+            }
             const bool orange=std::strcmp(coats[coat].key,"orange")==0;
             const double sitT=rc->count>1?double(frame)/double(rc->count-1):0.0;
             return rasterize((kind<<16)|((coat&15)<<12)|(local&0xFFF),scale,k,
                 cacheFileName(coats[coat].key,scale),
                 [&](cc::DrawSink& ctx){
-                    if(rf.board>0) drawRestBoard(ctx,rf.board);
+                    if(board>0) drawRestBoard(ctx,board);
                     ctx.save();
-                    if(rf.height!=0) ctx.translate(0,-cc::CE*rf.height);
-                    engine.frontSeparation=orange?0.72*rf.fold:0.0;
+                    if(liftHeight!=0) ctx.translate(0,-cc::CE*liftHeight);
+                    engine.frontSeparation=orange?0.72*fold:0.0;
                     if(tail){
                         engine.adjustTail=[tail](cc::RigEngine& E,const cc::Pose&){
                             for(int i=0;i<13;i++) E.sk.tail[i]=cc::Vec3{tail[i*3],tail[i*3+1],tail[i*3+2]};
@@ -264,7 +275,7 @@ class SpriteSupply {
                     engine.adjustTail=nullptr;
                     engine.frontSeparation=0;
                     ctx.restore();
-                    if(rf.fold>0) drawRestFoldedLeg(ctx,engine.sk,rf.fold,orange);
+                    if(fold>0) drawRestFoldedLeg(ctx,engine.sk,fold,orange);
                     if(kind==NK_Sit) drawRestQuestion(ctx,engine.sk,sitT);
                 });
         }
@@ -277,6 +288,11 @@ class SpriteSupply {
         double yaw=ci.dirs==1 ? -cc::PI/4.0 : cc::TAU*dir/ci.dirs;
         const char* styleName=std::strcmp(skin.family,"canine_upstream")==0 ? "retriever" : skin.coat;
         cc::Pose pose=cc::makeFramePose(ci.key,frame,ci.count,yaw,styleName);
+        if(catpack_host::enabledForSkin(skin.key)){
+            catpack_host::FrameData fd;
+            if(catpack_host::evaluateFrame(skin.key, std::string("clip.")+ci.key, dir, ci.dirs, frame, fd))
+                cc::arrayToPose(fd.pose, pose);
+        }
         engine.adjustTail=nullptr;
         engine.frontSeparation=0;
         int ballOrCat=kind;

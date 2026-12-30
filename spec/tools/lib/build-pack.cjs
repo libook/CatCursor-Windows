@@ -111,7 +111,10 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
     for (const skin of skins) {
         const data = skinData.get(skin.key);
         if (!data) throw new Error(`no extracted data for skin ${skin.key}`);
-        const allClips = [...shared.clips, ...data.clips].sort((a, b) => a.kind - b.kind);
+        const sharedClips = data.classic
+            ? shared.clips.filter(c => !c.contract.startsWith('clip.'))
+            : shared.clips;
+        const allClips = [...sharedClips, ...(data.classic || []), ...data.clips].sort((a, b) => a.kind - b.kind);
         const seenContracts = new Set();
         for (const c of allClips) {
             if (seenContracts.has(c.contract)) throw new Error(`skin ${skin.key}: duplicate contract ${c.contract}`);

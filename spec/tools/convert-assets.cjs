@@ -12,7 +12,7 @@ const path = require('node:path');
 const cp = require('node:child_process');
 
 const {
-    parseContracts, parseClassicTable, resolveSkinMeta, buildHookPrograms, extractShared, extractRestCoat, extractSkinSpecs,
+    parseContracts, parseClassicTable, resolveSkinMeta, buildHookPrograms, extractShared, extractClassicForSkin, extractRestCoat, extractSkinSpecs,
 } = require('./lib/extract-clips.cjs');
 const { loadUpstream, UPSTREAM_RAWS, UPSTREAM_MODULES } = require('./lib/upstream-vm.cjs');
 const { ConverterCache } = require('./lib/cache.cjs');
@@ -67,6 +67,7 @@ function parseArgs(argv) {
         cacheDir: null,
         check: false,
         noCache: false,
+        classicVariants: [],
     };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -81,6 +82,7 @@ function parseArgs(argv) {
         else if (a === '--cache-dir') opts.cacheDir = path.resolve(take('--cache-dir'));
         else if (a === '--check') opts.check = true;
         else if (a === '--no-cache') opts.noCache = true;
+        else if (a === '--classic-variants') opts.classicVariants = take('--classic-variants').split(',').map(s => s.trim()).filter(Boolean);
         else if (a === '--help' || a === '-h') opts.help = true;
         else throw new Error(`unknown option: ${a}`);
     }
@@ -98,6 +100,7 @@ function usage() {
         '  --name <base>       output basename without extension (default: selected skin keys joined by "-")',
         '  --cache-dir <dir>   content-addressed incremental cache (default: <root>/spec/.cache/converter)',
         '  --no-cache          bypass cache reads/writes (full cold conversion)',
+        '  --classic-variants <a,b>  extract animal/style-specific classic clips for these skins',
         '  --check             cold recompute and compare against existing pack/manifest; never writes',
         'Exit codes: 0 = ok/up-to-date, 1 = conversion/drift/validation failure, 2 = usage/I/O error.',
     ].join('\n');
@@ -230,15 +233,16 @@ function buildManifest({ packBuffer, packFile, upstreamCommit, upstreamFiles, mo
     };
 }
 
-function extractColdOrIncremental({ root, selected, contracts, classicTable, cache, useCache }) {
+function extractColdOrIncremental({ root, selected, contracts, classicTable, cache, useCache, classicVariants }) {
     const sharedKey = cache.keys.sharedKey;
     let shared = useCache ? cache.read('shared', sharedKey) : null;
     const sharedState = shared ? 'hit' : 'miss';
     const skinData = new Map();
     const skinCacheState = new Map();
+    const variantSet = new Set(classicVariants || []);
     for (const s of selected) {
         const key = cache.keys.skins.get(s.key);
-        const data = useCache ? cache.read(s.key, key) : null;
+        const data = (useCache && !variantSet.has(s.key)) ? cache.read(s.key, key) : null;
         if (data) {
             skinData.set(s.key, data);
             skinCacheState.set(s.key, 'hit');
@@ -268,6 +272,12 @@ function extractColdOrIncremental({ root, selected, contracts, classicTable, cac
             const hooksBuilt = buildHookPrograms(upstream, s, meta);
             const rest = extractRestCoat({ upstream, contracts }, s);
             const specs = extractSkinSpecs(upstream, s);
+            let classic;
+            if (variantSet.has(s.key)) {
+                const animal = s.animal && s.animal !== 'cat' && upstream.CatClips.own && upstream.CatClips.own[s.animal]
+                    ? s.animal : null;
+                classic = extractClassicForSkin({ upstream, contracts, classicTable }, s, { animal, stylePose: true });
+            }
             extractMs += msSince(t);
             const data = {
                 clips: rest.clips,
@@ -276,6 +286,7 @@ function extractColdOrIncremental({ root, selected, contracts, classicTable, cac
                 hooks: hooksBuilt.programs,
                 capabilities: hooksBuilt.capabilities,
             };
+            if (classic) data.classic = classic;
             skinData.set(s.key, data);
             if (useCache) cache.write(s.key, cache.keys.skins.get(s.key), data);
         }
@@ -518,7 +529,7 @@ function main(argv = process.argv.slice(2)) {
 
         const tBuildStart = process.hrtime.bigint();
         const extracted = extractColdOrIncremental({
-            root: opts.root, selected, contracts, classicTable, cache, useCache,
+            root: opts.root, selected, contracts, classicTable, cache, useCache, classicVariants: opts.classicVariants,
         });
         const model = buildPackModel({
             skins: extracted.skinsMeta,
@@ -599,3 +610,4 @@ if (require.main === module) {
 }
 
 module.exports = { main, parseArgs, INPUT_FILES, CLIP_DEPENDENCY_FILES };
+

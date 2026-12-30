@@ -358,6 +358,36 @@ function extractShared({ upstream, contracts, classicTable }) {
     return { clips };
 }
 
+function extractClassicForSkin({ upstream, contracts, classicTable }, skin, variant) {
+    const { CatClips } = upstream;
+    const out = { frames: [], clipFrames: [] };
+    const recordFrame = makeRecorder(upstream);
+    const prevAnimal = CatClips.animal;
+    if (variant && variant.animal) CatClips.animal = variant.animal;
+    try {
+        for (const row of classicTable) {
+            const key = row.key;
+            const contractIndex = contracts.findIndex(c => c.id === `clip.${key}`);
+            if (contractIndex < 0) throw new Error(`classic clip "${key}" has no clip.${key} contract`);
+            const c = CatClips.clips[key];
+            if (!c || typeof c.pose !== 'function') throw new Error(`CatClips.clips.${key} missing`);
+            addClip(out, contracts, contractIndex, row.dirs, row.count, row.duration, row.loop, (d, f, n) => {
+                const yaw = row.dirs === 1 ? -Math.PI / 4 : TAU * d / row.dirs;
+                const t = f / (c.loop ? n : n - 1);
+                const pose = key === 'stretch' ? CatClips.stretchAt(t, 24) : c.pose(t, yaw);
+                pose.root.yaw += yaw;
+                if (key === 'sleep') pose.fx.phase = t;
+                if (variant && variant.stylePose && upstream.skinsModule && upstream.skinsModule.stylePose)
+                    upstream.skinsModule.stylePose(skin.coat, key, t, pose);
+                recordFrame(out, pose, 'black', undefined, {});
+            });
+        }
+    } finally {
+        CatClips.animal = prevAnimal;
+    }
+    return collectClips(out).sort((a, b) => a.kind - b.kind);
+}
+
 function extractBreedCoat({ upstream, contracts }, skin) {
     const { CatClips, CatPose } = upstream;
     const silverRest = upstream.silverRest;
@@ -733,7 +763,7 @@ module.exports = {
     detectHooks,
     resolveSkinMeta,
     buildHookPrograms,
-    extractShared,
+    extractShared, extractClassicForSkin,
     extractRestCoat,
     extractSkinSpecs,
 };

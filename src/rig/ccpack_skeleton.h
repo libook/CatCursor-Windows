@@ -125,7 +125,7 @@ inline EarShape earShape(double side, double pitch, double splay, double y) {
 
 inline Skeleton solveSkeleton(const cc::Pose& Q, const AnimalCfg& spec, EarFn earFn = nullptr, const void* earCtx = nullptr) {
     Skeleton o;
-    RootXf y = makeRootXf(Q.root);
+    RootXf y = ccpack::makeRootXf(Q.root);
     SVec F = {Q.pelvis.x, Q.pelvis.y, Q.pelvis.z};
     SVec J = {Q.chest.x, Q.chest.y, Q.chest.z};
     SVec G = J - F;
@@ -296,5 +296,6 @@ inline Skeleton solveSkeleton(const cc::Pose& Q, const AnimalCfg& spec, EarFn ea
 }
 
 } // namespace ccpack
+
 
 
