@@ -4,16 +4,25 @@
 
 ## 目录
 
-- `SPEC.md` — 规范正文（容器、数据模型、版本与错误语义、验收分层；钩子原语/适配器细节随 M0 工单补全）
+- `SPEC.md` — 规范正文（容器、数据模型、版本与错误语义、验收分层）
+- `ADAPTER_PROTOCOL.md` — 跨栈进程级适配器协议 v1（`capabilities`/`eval`/`render`/`bench`、能力降级、L1/L2 比较与报告约定）
 - `TERMS.md` — 格式层术语；行为与外观术语沿用仓库根 `GLOSSARY.md`
 - `NOTICE.md`、`LICENSE` — MIT 许可与上游署名
 - `schemas/pack.schema.json` — `.ccpack` 二进制布局的机器可读描述
 - `schemas/manifest.schema.json` — 资产清单 JSON Schema
+- `schemas/adapter.schema.json` — 适配器协议请求/响应 Schema
+- `schemas/suite.schema.json` — conformance 测试集 Schema
+- `schemas/report.schema.json` — 统一 conformance/基准/体积报告 Schema
+- `schemas/bench.schema.json` — 基准结果（`bench` 命令 `result`）Schema
+- `schemas/size.schema.json` — 体积预算测量报告 Schema
 - `tools/lib/catpack.cjs` — 无依赖的容器读写/哈希/CRC 工具库
 - `tools/validate-pack.cjs` — 独立 L0 validator CLI
+- `tools/conformance-runner.cjs` — L0/L1/L2 conformance runner（支持 `pr`/`release`/`all` 模式、能力降级判定、JSON+Markdown 报告）
+- `tools/measure-size.cjs` — 资产包/发布 zip/引擎与能力二进制及源码行数的体积预算测量 CLI
+- `tools/fixture-adapter.cjs` — 仅用于协议自测的确定性夹具适配器（不是生产引擎）
 - `tools/make-fixtures.cjs` — 生成确定性正负夹具与清单
 - `fixtures/` — 最小合法夹具、未知节/未知能力夹具、各类非法夹具
-- `tests/` — validator 自动测试
+- `tests/` — validator 与适配器/conformance runner/体积报告自动测试
 
 ## 使用
 
@@ -25,12 +34,18 @@ node spec/tools/validate-pack.cjs spec/fixtures/valid/minimal.ccpack --manifest 
 # 重新生成夹具（输出字节确定性）
 node spec/tools/make-fixtures.cjs
 
+# 用夹具适配器跑协议/runner 自测（需提供 suite，见 tests/conformance.test.cjs 中的合成 suite）
+node spec/tools/conformance-runner.cjs --adapter spec/tools/fixture-adapter.cjs --suite <suite.json> --pack spec/fixtures/valid/minimal.ccpack --mode all --out report.json --markdown report.md
+
+# 测量资产包体积
+node spec/tools/measure-size.cjs --pack spec/fixtures/valid/minimal.ccpack --out size.json
+
 # 运行规范工具测试
-node --test spec/tests/validator.test.cjs
+node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs
 ```
 
-退出码：`0` 通过（允许未知节/未知能力告警），`1` 校验失败，`2` 用法或 I/O 错误。
+退出码：`0` 通过（允许未知节/未知能力告警；runner 中缺能力降级成功记 skipped），`1` 校验/对比/预算失败，`2` 用法或 I/O 错误。
 
 ## 当前状态
 
-M0 首个切片（工单 #21）：容器/清单 schema、独立 validator、正负夹具与测试。后续工单将在此规范包内继续加入参考转换器、L1/L2 夹具、conformance runner、基准脚本与 v1.0 定稿。
+已完成 M0 前两个切片：工单 #21（容器/清单 schema、独立 validator、正负夹具与测试）与工单 #22（跨栈适配器协议、conformance runner、基准/体积报告 schema 与脚本、夹具适配器自测）。后续工单将在此规范包内继续加入参考转换器、L1/L2 夹具、C++ 参考引擎与 v1.0 定稿。
