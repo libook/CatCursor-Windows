@@ -143,13 +143,18 @@ struct Pet {
         return duration>0 && t-actionTime<duration && gestureClip(action);
     }
     void presentCat(POINT pointer,const Sprite& fb,bool interactive,int alpha){
+        // Placement affects only the displayed anchor, never the logical
+        // follow position. Mutating x/y here feeds silhouette-dependent
+        // placement corrections back into travelSpeed and makes idle/step
+        // clips oscillate forever near the pointer clearance boundary.
+        double showX=x,showY=y;
         if(!interactive && !fb.silhouette.empty()){
             const double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
             const double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
-            placement::place(pointer.x,pointer.y,x,y,fb.silhouette,radius,minTop);
+            placement::place(pointer.x,pointer.y,showX,showY,fb.silhouette,radius,minTop);
         }
-        if(presentCatLayer) presentCatLayer(fb,x,y,alpha);
-        else cat.show(fb,x,y,alpha);
+        if(presentCatLayer) presentCatLayer(fb,showX,showY,alpha);
+        else cat.show(fb,showX,showY,alpha);
     }
     void drop(double t){
         if(!drag)return;
@@ -1033,10 +1038,8 @@ struct Pet {
         const bool interactive=drag || gestureActive(t);
         presentCat(p,*fb,interactive,catAlpha);
         if(followBranch && dt>0){
-            // travelSpeed must reflect the displayed (placement-constrained)
-            // movement; otherwise chasing an unconstrained target near the
-            // pointer makes the anchor oscillate toward and back from the
-            // pointer circle and never settles into rest.
+            // Measure logical locomotion, not the silhouette-dependent display
+            // anchor from presentCat(); placement corrections are not travel.
             travelSpeed+=(std::hypot(x-preX,y-preY)/(s*dt)-travelSpeed)*(1-std::exp(-dt*18));
             if(stepIntoFollow && (t-followAfter>=followStepSeconds || travelSpeed>walkSpeed)) stepIntoFollow=false;
         }
