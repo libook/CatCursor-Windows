@@ -635,9 +635,12 @@ struct Dialog::Impl {
         case WM_CLOSE:
             self->close();
             return 0;
-        case WM_NCDESTROY:
+        case WM_NCDESTROY: {
+            HWND ownerWnd=self->owner;
             self->window=nullptr;
+            if(ownerWnd&&IsWindow(ownerWnd))PostMessageW(ownerWnd,kUpdateClosedMessage,0,0);
             break;
+        }
         }
         return DefWindowProcW(w,msg,wp,lp);
     }

@@ -1,4 +1,5 @@
 #include "app.h"
+#include <iomanip>
 
 bool gEnglish=false;
 double now(){
@@ -153,6 +154,8 @@ LRESULT CALLBACK App::proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             if(msg==kBakeDoneMessage && !self->benchmark)self->finishBake(uint64_t(wp));
             if(msg==kUpdateDoneMessage && !self->benchmark)
                 self->onUpdateResult(reinterpret_cast<updates::CheckResult*>(lp));
+            if(msg==kUpdateClosedMessage && !self->benchmark)
+                self->updateWin.reset();
             if(msg==kUpdateQuitMessage && !self->benchmark){
                 self->quit=true;
                 return 0;
@@ -194,10 +197,14 @@ void App::init(HINSTANCE hinst){
         timerHighRes=timer!=nullptr;
         if(!timer)timer=CreateWaitableTimer(nullptr,FALSE,nullptr);
         check(timer!=nullptr);
-        // Include the real recovery process in measurements. Its event stays
-        // unset for the whole benchmark, so neither process changes the cursor.
-        laser.init();
-        if(benchmark){ refreshDisplayRate(true); return; }
+        if(benchmark){
+            // Include the real recovery process in measurements. Its event
+            // stays unset for the whole benchmark, so neither process changes
+            // the cursor.
+            laser.init();
+            refreshDisplayRate(true);
+            return;
+        }
         activeInstance=this;
         foregroundHook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
             onForegroundChanged,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
@@ -215,7 +222,6 @@ void App::init(HINSTANCE hinst){
         ccLog(L"start: args=[%ls] elevated=%d",GetCommandLineW(),elevated?1:0);
         if(!WTSRegisterSessionNotification(control,NOTIFY_FOR_THIS_SESSION))
             ccLog(L"WTSRegisterSessionNotification failed err=%lu",GetLastError());
-        pet.sound.init();
         volume.start(control);
         listen(true);
         tray.cbSize=sizeof(tray);tray.hWnd=control;tray.uID=1;
@@ -288,7 +294,7 @@ void App::run(){
         double nextProbe=0;
         int sleepFrames=0;
         bool sawRest=false;
-        HANDLE waits[]{timer,laser.guard};
+        double sleepFirstAt=-1,wakeTrigger=-1,wakeFirst=-1,wakeMaxGap=0,prevWakeFrameDone=-1;
         double start=now();
         while(!quit){
             MSG msg;
@@ -330,6 +336,13 @@ void App::run(){
                     bool changed=idleTest ? t-start>=18 : moved();
                     if(changed)dirty=true;
                 }
+                // Simulate the raw-input wake at 60 s: mark the loop dirty so
+                // the next frame runs at the active frame interval instead of
+                // waiting for the slow sleeping tick.
+                if(benchmark&&sleepTest&&wakeTrigger<0&&t-start>=60.0){
+                    wakeTrigger=now();
+                    dirty=true;
+                }
                 if(dirty){
                     if(sleeping){report=t;frames=0;worst=0;}
                     sleeping=false;
@@ -341,7 +354,22 @@ void App::run(){
                     POINT p=pet.last;GetCursorPos(&p);
                     if(benchmark){
                         double u=t-start;
-                        if(u>=(idleTest?20:10)){
+                        if(sleepTest){
+                            if(u>=65.0){
+                                std::ofstream out("benchmark.txt");
+                                out<<std::fixed<<std::setprecision(3);
+                                out<<"seconds "<<u<<" frames "<<total<<" fps "<<total/u
+                                   <<" minimum_interval_ms "<<shortest*1000<<"\n";
+                                out<<"sleep_observed "<<(sleepFirstAt>=0?1:0)
+                                   <<" sleep_first_s "<<sleepFirstAt
+                                   <<" wake_first_frame_ms "<<wakeFirst
+                                   <<" wake_max_gap_ms "<<wakeMaxGap<<"\n";
+                                check(sleepFirstAt>=0 && wakeTrigger>=0 && wakeFirst>=0 &&
+                                      total>0 && double(total)/u<=double(effectiveHz())+1.0);
+                                break;
+                            }
+                            p=wakeTrigger>=0?POINT{760,600}:POINT{700,600};
+                        }else if(u>=(idleTest?20:10)){
                             std::ofstream out("benchmark.txt");
                             out<<"seconds "<<u<<" frames "<<total<<" fps "<<total/u<<" minimum_interval_ms "<<shortest*1000<<"\n";
                             if(idleTest){
@@ -349,8 +377,7 @@ void App::run(){
                                 check(sawRest && pet.last.x==760);
                             }
                             check(total>0 && double(total)/u <= double(effectiveHz())+1.0);break;
-                        }
-                        if(idleTest){
+                        }else if(idleTest){
                             // Hold still until t=18 s, then check the wake path.
                             p={u>=18?760L:700L,600};
                             if(u>=9 && u<18){
@@ -372,6 +399,20 @@ void App::run(){
                     double dt=std::clamp(t-last,.001,.1);
                     double slot=deadline;
                     double period=pet.render(p,t,dt);
+                    if(benchmark&&sleepTest){
+                        const double doneAt=now();
+                        if(pet.sleeping&&sleepFirstAt<0)sleepFirstAt=t-start;
+                        if(wakeTrigger>=0){
+                            if(wakeFirst<0)wakeFirst=(doneAt-wakeTrigger)*1000.0;
+                            if(prevWakeFrameDone>=0)
+                                wakeMaxGap=std::max(wakeMaxGap,(doneAt-prevWakeFrameDone)*1000.0);
+                            prevWakeFrameDone=doneAt;
+                        }
+                    }
+                    if(pet.sleeping!=petDeepSleep){
+                        petDeepSleep=pet.sleeping;
+                        pet.supply.setSleepCache(petDeepSleep);
+                    }
                     if(pet.screen!=rateMonitor)refreshDisplayRate();
                     interval=frameInterval();
                     pet.capHz=1.0/interval;
@@ -440,9 +481,18 @@ void App::run(){
             }else if(sleeping&&!paused){
                 timeout=DWORD(std::max(1.,std::ceil((nextProbe-now())*1000)));
             }
-            DWORD result=MsgWaitForMultipleObjectsEx(2,waits,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+            if(benchmark&&sleepTest&&wakeTrigger<0){
+                double remaining=start+60.0-now();
+                DWORD wakeWait=DWORD(std::max(1.,std::ceil(remaining*1000)));
+                if(timeout==INFINITE||wakeWait<timeout)timeout=wakeWait;
+            }
+            HANDLE waitHandles[2]{timer,nullptr};
+            DWORD waitCount=1;
+            if(laser.guard)waitHandles[waitCount++]=laser.guard;
+            DWORD result=MsgWaitForMultipleObjectsEx(waitCount,waitHandles,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if(result==WAIT_OBJECT_0)armed=-1;
-            check(result!=WAIT_FAILED && result!=WAIT_OBJECT_0+1);
+            check(result!=WAIT_FAILED);
+            if(waitCount>1)check(result!=WAIT_OBJECT_0+1);
         }
         ccLog(L"main loop finished: quit=%d failed=%d",quit?1:0,failed?1:0);
         check(!failed);
@@ -463,9 +513,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     // own mutex and can run while a real CatCursor instance is in the tray.
     bool fps30Bench=!wcscmp(args,L"--benchmark-fps30");
     bool autoBench=!wcscmp(args,L"--benchmark-auto");
+    bool sleepBench=!wcscmp(args,L"--benchmark-sleep");
     bool benchmark=!wcscmp(args,L"--benchmark")||!wcscmp(args,L"--benchmark-30")||
                    !wcscmp(args,L"--benchmark-baked")||!wcscmp(args,L"--benchmark-idle")||
-                   fps30Bench||autoBench;
+                   fps30Bench||autoBench||sleepBench;
     HANDLE single=nullptr;
     bool taken=false;
     for(int i=0;i<tries;i++){
@@ -482,8 +533,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     try{
         App app;
         app.idleTest=!wcscmp(args,L"--benchmark-idle");
+        app.sleepTest=sleepBench;
         app.baked=!wcscmp(args,L"--benchmark-30")||!wcscmp(args,L"--benchmark-baked");
-        app.benchmark=app.idleTest||app.baked||!wcscmp(args,L"--benchmark")||fps30Bench||autoBench;
+        app.benchmark=app.idleTest||app.baked||!wcscmp(args,L"--benchmark")||fps30Bench||autoBench||sleepBench;
         if(app.benchmark)app.rateMode=fps30Bench?Fps30:autoBench?FpsAuto:Fps60;
         app.init(instance);app.run();
     }catch(...){

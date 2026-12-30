@@ -1,4 +1,4 @@
-param([string]$Exe)
+param([string]$Exe, [switch]$Sleep)
 $ErrorActionPreference = 'Stop'
 
 # Works from either the extracted zip or the source tree.
@@ -64,3 +64,6 @@ function Measure-CatCursor {
 Measure-CatCursor '--benchmark'      2   9.5
 Measure-CatCursor '--benchmark-baked' 2   9.5
 Measure-CatCursor '--benchmark-idle' 9.5 17.5
+if ($Sleep) {
+    Measure-CatCursor '--benchmark-sleep' 48 59.5
+}

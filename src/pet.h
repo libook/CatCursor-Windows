@@ -992,8 +992,7 @@ struct Pet {
                             play(nk(NK_SpinFall),2.2,t);
                         }else{
                             play(black_purr360,2.6,t);
-                            if(voice&&sound.available()){
-                                sound.turn(audio::packForCoat(coats[coat].key),2.6);
+                            if(voice&&sound.turn(audio::packForCoat(coats[coat].key),2.6)){
                                 turnSound=true;
                             }
                         }
@@ -1253,8 +1252,7 @@ struct Pet {
                                 play(black_spinFall,2.2,t);
                             }else{
                                 play(black_purr360,2.6,t);
-                                if(voice&&sound.available()){
-                                    sound.turn(audio::packForCoat(coats[coat].key),2.6);
+                                if(voice&&sound.turn(audio::packForCoat(coats[coat].key),2.6)){
                                     turnSound=true;
                                 }
                             }

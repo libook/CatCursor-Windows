@@ -119,40 +119,58 @@ public:
         if(!loadWav(IDR_SND_MEOW1,probe)){ccLog(L"audio: missing WAV resources");return false;}
         format=probe.fmt;
         HRESULT r=XAudio2Create(&engine,0,XAUDIO2_DEFAULT_PROCESSOR);
-        if(FAILED(r)){ccLog(L"audio: XAudio2Create failed 0x%08lX",r);return false;}
+        if(FAILED(r)){ccLog(L"audio: XAudio2Create failed 0x%08lX",r);engine.Reset();return false;}
         r=engine->CreateMasteringVoice(&master);
-        if(FAILED(r)){ccLog(L"audio: mastering voice failed 0x%08lX",r);return false;}
+        if(FAILED(r)){
+            ccLog(L"audio: mastering voice failed 0x%08lX",r);
+            master=nullptr;engine.Reset();return false;
+        }
         for(IXAudio2SourceVoice** slot:{&voice,&happy}){
             r=engine->CreateSourceVoice(slot,&format);
-            if(FAILED(r)){ccLog(L"audio: source voice failed 0x%08lX",r);releaseVoice(happy);releaseVoice(voice);return false;}
+            if(FAILED(r)){
+                ccLog(L"audio: source voice failed 0x%08lX",r);
+                releaseVoice(happy);releaseVoice(voice);
+                engine->StopEngine();master->DestroyVoice();master=nullptr;engine.Reset();
+                return false;
+            }
         }
         ready=true;
         return true;
     }
-    ~Player(){
+    bool ensureInit(){return ready||init();}
+    // Release XAudio2 voices/engine when the sound setting is turned off.
+    // The next call()/turn() initializes them again transparently.
+    void release(){
         releaseVoice(happy);releaseVoice(voice);
-        if(master&&engine){engine->StopEngine();master->DestroyVoice();master=nullptr;}
+        if(engine)engine->StopEngine();
+        if(master){master->DestroyVoice();master=nullptr;}
         engine.Reset();
+        ready=false;
+        lastUp=lastDown=-10;
+        happyOn=false;
     }
+    ~Player(){release();}
     // A one-shot animal call with the upstream cooldowns (0.7 s up, 0.35 s down).
     void call(const Pack& pack,bool up,double now,bool audible){
-        if(!ready||!audible||!pack.upCount)return;
+        if(!audible||!pack.upCount)return;
         double& last=up?lastUp:lastDown;
         if(now-last<(up?.7:.35))return;
+        if(!ensureInit())return;
         last=now;
         int id=up?pack.up[std::rand()%pack.upCount]:pack.down[std::rand()%pack.downCount];
         Wav w;
         if(loadWav(id,w))play(voice,w,.65f);
     }
     // Happy sound loops for the 2.6 s purr360 action, independently of voices.
-    void turn(const Pack& pack,double seconds){
-        if(!ready)return;
+    bool turn(const Pack& pack,double seconds){
+        if(!ensureInit())return false;
         Wav w;
-        if(!loadWav(pack.happy,w))return;
+        if(!loadWav(pack.happy,w))return false;
         UINT32 loops=UINT32(std::max(0.,std::ceil(seconds/w.seconds)-1.));
         if(loops>255)loops=255;
         play(happy,w,.45f,loops);
         happyOn=true;
+        return true;
     }
     void stopHappy(){
         if(happy){happy->Stop(0);happy->FlushSourceBuffers();}

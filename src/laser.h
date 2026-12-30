@@ -67,11 +67,23 @@ struct Laser {
         cursors::hotspot(shape,n,hotX,hotY);
         return fromPixels(pixels.data(),n,hotX,hotY);
     }
-    void init(){
-        dot=make();
-        for(int i=1;i<cursors::SHAPE_COUNT;i++) shapes[i]=makeShape(cursors::Shape(i));
-        SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
-        active=CreateEvent(&sa,TRUE,FALSE,nullptr);
+    HCURSOR ensureDot(){
+        if(!dot) dot=make();
+        return dot;
+    }
+    HCURSOR ensureShape(cursors::Shape shape){
+        auto& c=shapes[shape];
+        if(!c) c=makeShape(shape);
+        return c;
+    }
+    // Created on first actual cursor replacement so system-pointer and
+    // red-dot pointer modes never keep a recovery process resident.
+    void ensureGuard(){
+        if(guard) return;
+        if(!active){
+            SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
+            active=CreateEvent(&sa,TRUE,FALSE,nullptr);
+        }
         HANDLE parent=OpenProcess(SYNCHRONIZE,TRUE,GetCurrentProcessId());
         check(active&&parent);
         wchar_t exe[MAX_PATH],cmd[2*MAX_PATH];
@@ -87,27 +99,32 @@ struct Laser {
         CloseHandle(parent);check(ok!=FALSE);
         CloseHandle(pi.hThread);guard=pi.hProcess;
     }
-    HCURSOR cursorFor(int id) const {
+    // Benchmark mode calls this to keep its recovery process in measurements;
+    // normal mode only creates the guard when the laser cursor is first set.
+    void init(){ ensureGuard(); }
+    HCURSOR cursorFor(int id) {
         if(adaptive) switch(id){
-            case 32513: return shapes[cursors::IBEAM];
-            case 32515: return shapes[cursors::CROSS];
-            case 32642: return shapes[cursors::SIZENWSE];
-            case 32643: return shapes[cursors::SIZENESW];
-            case 32644: return shapes[cursors::SIZEWE];
-            case 32645: return shapes[cursors::SIZENS];
-            case 32646: return shapes[cursors::SIZEALL];
-            case 32648: return shapes[cursors::NO];
-            case 32649: return shapes[cursors::HAND];
+            case 32513: return ensureShape(cursors::IBEAM);
+            case 32515: return ensureShape(cursors::CROSS);
+            case 32642: return ensureShape(cursors::SIZENWSE);
+            case 32643: return ensureShape(cursors::SIZENESW);
+            case 32644: return ensureShape(cursors::SIZEWE);
+            case 32645: return ensureShape(cursors::SIZENS);
+            case 32646: return ensureShape(cursors::SIZEALL);
+            case 32648: return ensureShape(cursors::NO);
+            case 32649: return ensureShape(cursors::HAND);
         }
-        return dot;
+        return ensureDot();
     }
     void set(int target){
         if(mode==target)return;
         if(!target){
+            if(!active){mode=0;return;}
             if(restoreScheme()){ResetEvent(active);mode=0;}
             else ccLog(L"laser: restore scheme failed err=%lu",GetLastError());
             return;
         }
+        ensureGuard();
         SetEvent(active);mode=target;
         for(int id:{32512,32513,32514,32515,32516,32642,32643,32644,32645,32646,32648,32649,32650,32651}){
             HCURSOR c=CopyCursor(cursorFor(id));

@@ -80,6 +80,10 @@ struct RigRenderer {
         bits = data;
         oldBmp = SelectObject(dc, dib);
         D2D1_RENDER_TARGET_PROPERTIES props{};
+        // We rasterize small sprites into a DIB and immediately read the
+        // pixels back; a hardware target only adds a GPU/D3D device pool
+        // without speeding up that path (see ADR 0006).
+        props.type = D2D1_RENDER_TARGET_TYPE_SOFTWARE;
         props.pixelFormat.format = DXGI_FORMAT_B8G8R8A8_UNORM;
         props.pixelFormat.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
         props.dpiX = 96.0f; props.dpiY = 96.0f;
