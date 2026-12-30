@@ -1,0 +1,178 @@
+{
+  "version": 0,
+  "status": "prototype-draft",
+  "note": "钩子原语集草案 #19 的机器可读覆盖矩阵；非规范定稿。tier: core | core+capability | capability",
+  "prefix": "cc.raster",
+  "capabilities": [
+    {
+      "id": "cc.raster.coat-calico.v1",
+      "kind": "whole-hook",
+      "hooks": ["paint"],
+      "skins": ["calico"],
+      "fallback": "skip paint call; base fur fill and outline remain"
+    },
+    {
+      "id": "cc.raster.coat-mask.v1",
+      "kind": "whole-hook",
+      "params": ["theme=panda|maodie"],
+      "hooks": ["paint"],
+      "skins": ["panda", "maodie"],
+      "fallback": "skip paint call; base fur fill and outline remain"
+    },
+    {
+      "id": "cc.raster.fur-shade.v1",
+      "kind": "whole-hook",
+      "hooks": ["paint"],
+      "skins": ["retriever"],
+      "fallback": "skip paint call; base fur fill and outline remain"
+    },
+    {
+      "id": "cc.raster.leg-shade.v1",
+      "kind": "in-paint-call",
+      "hooks": ["paint"],
+      "skins": ["silver", "devon", "longhair"],
+      "fallback": "skip call; no leg depth shadow, rest of paint continues"
+    },
+    {
+      "id": "cc.raster.ear-lining.v1",
+      "kind": "in-paint-call",
+      "hooks": ["paint"],
+      "skins": ["silver", "devon", "longhair"],
+      "fallback": "skip call; no ear lining, rest of paint continues"
+    },
+    {
+      "id": "cc.raster.tail-material.v1",
+      "kind": "whole-hook",
+      "hooks": ["tailPaint"],
+      "skins": ["silver"],
+      "fallback": "skip tailPaint; tail keeps base fur color"
+    }
+  ],
+  "families": [
+    {
+      "family": "standard",
+      "skins": ["black", "orange"],
+      "hooks": {},
+      "tier": "core",
+      "coreOnly": true
+    },
+    {
+      "family": "golden_shaded",
+      "skins": ["golden"],
+      "hooks": { "paint": "core" },
+      "tier": "core",
+      "coreOnly": true
+    },
+    {
+      "family": "canine",
+      "skins": ["dog", "pug", "dachshund"],
+      "hooks": { "pose": "core", "ears": "core", "skull": "core", "paint": "core-vector-large" },
+      "tier": "core",
+      "coreOnly": true
+    },
+    {
+      "family": "hamster",
+      "skins": ["hamster"],
+      "hooks": { "pose": "core", "ears": "core", "skull": "core", "paint": "core", "face": "core" },
+      "tier": "core",
+      "coreOnly": true
+    },
+    {
+      "family": "rabbit",
+      "skins": ["rabbit"],
+      "hooks": { "pose": "core", "ears": "core", "skull": "core", "lumps": "core", "paint": "core", "face": "core" },
+      "tier": "core",
+      "coreOnly": true
+    },
+    {
+      "family": "calico",
+      "skins": ["calico"],
+      "hooks": { "paint": "capability:cc.raster.coat-calico.v1" },
+      "tier": "capability",
+      "coreOnly": false
+    },
+    {
+      "family": "panda",
+      "skins": ["panda"],
+      "hooks": {
+        "ears": "core",
+        "skull": "core",
+        "face": "core",
+        "paint": "capability:cc.raster.coat-mask.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    },
+    {
+      "family": "maodie",
+      "skins": ["maodie"],
+      "hooks": {
+        "ears": "core",
+        "face": "core",
+        "paint": "capability:cc.raster.coat-mask.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    },
+    {
+      "family": "canine_upstream",
+      "skins": ["retriever"],
+      "hooks": {
+        "pose": "core",
+        "ears": "core",
+        "skull": "core",
+        "lumps": "core",
+        "paint": "capability:cc.raster.fur-shade.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    },
+    {
+      "family": "silver",
+      "skins": ["silver"],
+      "hooks": {
+        "pose": "core",
+        "ears": "core",
+        "face": "core",
+        "paint": "core+caps:cc.raster.leg-shade.v1,cc.raster.ear-lining.v1",
+        "tailPaint": "capability:cc.raster.tail-material.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    },
+    {
+      "family": "devon",
+      "skins": ["devon"],
+      "hooks": {
+        "pose": "core",
+        "ears": "core",
+        "face": "core",
+        "tailShape": "core",
+        "paint": "core+caps:cc.raster.leg-shade.v1,cc.raster.ear-lining.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    },
+    {
+      "family": "longhair",
+      "skins": ["longhair"],
+      "hooks": {
+        "pose": "core",
+        "ears": "core",
+        "face": "core",
+        "lumps": "core",
+        "tailRadius": "core",
+        "paint": "core+caps:cc.raster.leg-shade.v1,cc.raster.ear-lining.v1"
+      },
+      "tier": "core+capability",
+      "coreOnly": false
+    }
+  ],
+  "skinSummary": {
+    "total": 15,
+    "coreOnly": ["black", "orange", "golden", "dog", "pug", "dachshund", "hamster", "rabbit"],
+    "needsOneCapability": ["calico", "panda", "maodie", "retriever"],
+    "needsSharedOverlayCapabilities": ["silver", "devon", "longhair"],
+    "capabilityCount": 6
+  }
+}
