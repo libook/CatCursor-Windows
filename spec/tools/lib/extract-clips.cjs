@@ -708,12 +708,17 @@ function extractRestCoat(args, skin) {
 }
 
 function extractSkinSpecs(upstream, skin) {
-    const animal = upstream.CatRig.ANIMALS[skin.animal];
     const coat = upstream.CatRig.COATS[skin.coat];
-    if (!animal) throw new Error(`skin ${skin.key}: animal "${skin.animal}" not found`);
     if (!coat) throw new Error(`skin ${skin.key}: coat "${skin.coat}" not found`);
+    // CatRig.solve selects the animal via the coat's optional `animal` field,
+    // not the clip skin's base animal (e.g. panda clips use cat animation but
+    // panda skeleton dimensions). Store the resolved animal spec in SPECS.
+    const coatAnimal = coat.animal || skin.coat;
+    const animalName = upstream.CatRig.ANIMALS[coatAnimal] ? coatAnimal : skin.animal;
+    const animal = upstream.CatRig.ANIMALS[animalName];
+    if (!animal) throw new Error(`skin ${skin.key}: animal "${animalName}" not found`);
     return {
-        animalName: skin.animal,
+        animalName,
         coatName: skin.coat,
         animal: toPlainData(animal),
         coat: toPlainData(coat),

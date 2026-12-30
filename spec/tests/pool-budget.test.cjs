@@ -149,6 +149,7 @@ test('converter --check cold run passes for full all-skins pack (including budge
         '--out', GENERATED, '--name', 'all-skins',
     ], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
     assert.equal(r.status, 0, r.stderr + r.stdout);
-    assert.match(r.stdout, /^OK: all-skins up to date \(2767712 B/);
+    assert.match(r.stdout, /^OK: all-skins up to date \(2769624 B/);
     assert.doesNotMatch(r.stderr, /BUDGET FAIL/);
 });
+
