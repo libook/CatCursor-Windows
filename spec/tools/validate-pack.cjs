@@ -560,12 +560,15 @@ function validateManifest(manifest, packBuf, header, ctx, parsedSkins, parsedHoo
     return;
   }
   const allowedTop = new Set([
-    'schemaVersion', 'formatVersion', 'converter', 'hookCompiler', 'upstream', 'pack', 'skins',
+    'schemaVersion', 'formatVersion', 'converter', 'hookCompiler', 'upstream', 'pack', 'pool', 'skins',
   ]);
+  const requiredTop = [
+    'schemaVersion', 'formatVersion', 'converter', 'hookCompiler', 'upstream', 'pack', 'skins',
+  ];
   for (const k of Object.keys(manifest)) {
     if (!allowedTop.has(k)) fail('invalid_manifest', `manifest: unknown top-level field "${k}"`);
   }
-  for (const k of allowedTop) {
+  for (const k of requiredTop) {
     if (!(k in manifest)) fail('invalid_manifest', `manifest: missing required field "${k}"`);
   }
   if (manifest.schemaVersion !== 1) fail('invalid_manifest', 'manifest: schemaVersion must be 1');
@@ -605,6 +608,26 @@ function validateManifest(manifest, packBuf, header, ctx, parsedSkins, parsedHoo
     if (pack.sizeBytes !== packBuf.length) fail('manifest_mismatch', `manifest: pack.sizeBytes ${pack.sizeBytes} != ${packBuf.length}`);
     if (pack.sectionCount !== header?.sectionCount) fail('manifest_mismatch', `manifest: pack.sectionCount ${pack.sectionCount} != ${header?.sectionCount}`);
     if (typeof pack.file !== 'string' || !pack.file) fail('invalid_manifest', 'manifest: pack.file must be a non-empty string');
+  }
+  if ('pool' in manifest) {
+    const p = manifest.pool;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+      fail('invalid_manifest', 'manifest: pool must be an object');
+    } else {
+      for (const [field, statKey] of [
+        ['frames', 'frames'], ['clips', 'clips'], ['uniqueTailCurves', 'tails'],
+        ['hookPrograms', 'hookPrograms'], ['capabilities', 'capabilities'],
+      ]) {
+        if (!Number.isInteger(p[field]) || p[field] < 0) {
+          fail('invalid_manifest', `manifest: pool.${field} must be a non-negative integer`);
+        } else if (ctx.stats[statKey] !== undefined && p[field] !== ctx.stats[statKey]) {
+          fail('manifest_mismatch', `manifest: pool.${field} ${p[field]} != pack ${ctx.stats[statKey]}`);
+        }
+      }
+      if (!Number.isInteger(p.tailRefs) || p.tailRefs < (p.uniqueTailCurves || 0)) {
+        fail('invalid_manifest', 'manifest: pool.tailRefs must be an integer >= pool.uniqueTailCurves');
+      }
+    }
   }
   if (!Array.isArray(manifest.skins) || manifest.skins.length === 0) {
     fail('invalid_manifest', 'manifest: skins must be a non-empty array');

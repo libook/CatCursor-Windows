@@ -58,9 +58,17 @@
   },
   "pack": {
     "file": "black-orange.ccpack",
-    "sha256": "34db050ec7041593ac5045f8c0bd21621a3f7ce28e1a1e31ef9082050f54db29",
-    "sizeBytes": 1649624,
+    "sha256": "4d8bbe0e5469dcdd45def3bb896a71949a39ffd019561b2b3722124c0a674f52",
+    "sizeBytes": 1600640,
     "sectionCount": 13
+  },
+  "pool": {
+    "frames": 5225,
+    "clips": 78,
+    "tailRefs": 604,
+    "uniqueTailCurves": 290,
+    "hookPrograms": 0,
+    "capabilities": 0
   },
   "skins": [
     {

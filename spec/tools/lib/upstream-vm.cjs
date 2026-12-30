@@ -67,8 +67,8 @@ function loadUpstream(root) {
     }
     loadModule(path.join(src, 'cat_models.cjs'));
     const skins = loadModule(path.join(tools, 'rig', 'skins.cjs'));
-    loadModule(path.join(src, 'silver_rest.cjs'));
-    loadModule(path.join(src, 'breed_rest.cjs'));
+    const silverRest = loadModule(path.join(src, 'silver_rest.cjs'));
+    const breedRest = loadModule(path.join(src, 'breed_rest.cjs'));
 
     const global = vm.runInContext('globalThis', ctx);
     if (!global.CatRig || !global.CatClips || !global.CatPose) {
@@ -81,6 +81,8 @@ function loadUpstream(root) {
         CatClips: global.CatClips,
         CatPose: global.CatPose,
         skinsModule: skins,
+        silverRest,
+        breedRest,
         logs,
     };
 }

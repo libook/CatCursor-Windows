@@ -132,6 +132,12 @@ test('all 15 skins build one valid pack with complete hook metadata, capabilitie
         if (s.key === 'black' || s.key === 'orange') {
             assert.equal(s.hooks.length, 0);
             assert.equal(s.clips.length, 39);
+        } else if (s.key === 'silver') {
+            assert.equal(s.clips.length, 54);
+        } else if (s.key === 'devon') {
+            assert.equal(s.clips.length, 48);
+        } else if (s.key === 'longhair') {
+            assert.equal(s.clips.length, 53);
         } else {
             assert.equal(s.clips.length, 26);
         }
@@ -147,11 +153,15 @@ test('all 15 skins build one valid pack with complete hook metadata, capabilitie
     assert.equal(validation.ok, true, validation.errors.map(e => e.message).join('\n'));
     assert.deepEqual(validation.warnings, []);
     assert.equal(validation.stats.skins, 15);
-    assert.equal(validation.stats.clips, 416);
-    assert.equal(validation.stats.frames, 5225);
-    assert.equal(validation.stats.tails, 604);
+    assert.equal(validation.stats.clips, 493);
+    assert.equal(validation.stats.frames, 7952);
+    assert.equal(validation.stats.tails, 1685);
     assert.equal(validation.stats.hookPrograms, 45);
     assert.equal(validation.stats.capabilities, 7);
+    assert.equal(manifest.pool.frames, 7952);
+    assert.equal(manifest.pool.clips, 493);
+    assert.equal(manifest.pool.tailRefs, 3051);
+    assert.equal(manifest.pool.uniqueTailCurves, 1685);
     const header = catpack.decodeHeader(pack);
     const tocTypes = [];
     for (let i = 0; i < header.sectionCount; i++) tocTypes.push(catpack.decodeTocEntry(pack, header.tocOffset + i * 32).type);

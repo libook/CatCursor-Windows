@@ -72,7 +72,10 @@ test('converter cold run writes deterministic valid black/orange pack + manifest
     assert.equal(sections.get(cpck.SECTION.SKINS).itemCount, 2);
     assert.equal(sections.get(cpck.SECTION.CLIPS).itemCount, 78);
     assert.equal(sections.get(cpck.SECTION.FRAMES).itemCount, 5225);
-    assert.equal(sections.get(cpck.SECTION.TAILS).itemCount, 604);
+    assert.equal(sections.get(cpck.SECTION.TAILS).itemCount, 290);
+    assert.equal(manifest.pool.frames, 5225);
+    assert.equal(manifest.pool.tailRefs, 604);
+    assert.equal(manifest.pool.uniqueTailCurves, 290);
 
     const specsEntry = sections.get(cpck.SECTION.SPECS);
     assert.ok(specsEntry, 'SPECS optional section present');

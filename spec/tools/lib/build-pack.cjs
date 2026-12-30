@@ -99,6 +99,8 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
 
     const frameChunks = [];
     const tailChunks = [];
+    const tailIndexByContent = new Map(); // unique tail curve bytes -> tail index
+    let tailRefs = 0;
     const clipBySig = new Map(); // sig -> { frameStart, frameCount }
     const clipsOut = []; // per-skin contiguous clip list
     const skinsOut = [];
@@ -152,13 +154,22 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             const sig = clipSignature(clip);
             let range = clipBySig.get(sig);
             if (!range) {
-                const frameStart = frameChunks.length / 296;
+                const frameStart = frameChunks.length;
                 for (const frame of clip.frames) {
                     const poseMeta = encodePoseMeta(frame);
                     let tailIndex = -1;
                     if (frame.tail) {
-                        tailIndex = tailChunks.length / 156;
-                        tailChunks.push(encodeTail(frame.tail));
+                        const tailBuf = encodeTail(frame.tail);
+                        const tailKey = tailBuf.toString('latin1');
+                        const existing = tailIndexByContent.get(tailKey);
+                        if (existing !== undefined) {
+                            tailIndex = existing;
+                        } else {
+                            tailIndex = tailChunks.length;
+                            tailChunks.push(tailBuf);
+                            tailIndexByContent.set(tailKey, tailIndex);
+                        }
+                        tailRefs++;
                     }
                     const rec = Buffer.alloc(296);
                     poseMeta.copy(rec, 0);
@@ -169,10 +180,10 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
                 clipBySig.set(sig, range);
                 frameIndexByClipSig.set(sig, range);
             } else {
-                // Preserve tail-pool cardinality (one tail record per source frame
-                // with a tail override); repeated identical clips reuse frames.
+                // Repeated identical clips reuse the existing frame range (including tail indices);
+                // identical tail curves are already content-addressed in the TAILS pool.
                 for (const frame of clip.frames) {
-                    if (frame.tail) tailChunks.push(encodeTail(frame.tail));
+                    if (frame.tail) tailRefs++;
                 }
             }
             const clipId = `${skin.key}.${clip.contract}`;
@@ -362,6 +373,7 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
         stats: {
             frames: frameChunks.length,
             tails: tailChunks.length,
+            tailRefs,
             clips: clipsOut.length,
             skins: skinsOut.length,
             contracts: contracts.length,

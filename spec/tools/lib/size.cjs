@@ -137,6 +137,49 @@ function measureSize({
   return out;
 }
 
+/**
+ * Check a single pack buffer against the pack raw/deflate budgets and explain
+ * the result with a per-section composition breakdown. Shared by the
+ * converter, so over-budget packs fail conversion and --check alike.
+ */
+function checkPackBudget(buffer, breakdown = []) {
+    const rawBytes = buffer.length;
+    const deflateBytes = zlib.deflateRawSync(buffer, { level: 9 }).length;
+    const checks = [
+        { id: 'pack.rawBytes', actual: rawBytes, limit: BUDGETS.packRawBytes, comparison: 'max', pass: rawBytes <= BUDGETS.packRawBytes },
+        { id: 'pack.deflateBytes', actual: deflateBytes, limit: BUDGETS.packDeflateBytes, comparison: 'max', pass: deflateBytes <= BUDGETS.packDeflateBytes },
+    ];
+    const sections = (breakdown || []).map(s => ({
+        type: s.type, bytes: s.byteLength, paddedBytes: s.paddedLength, itemCount: s.itemCount, stride: s.stride,
+    }));
+    const sectionRaw = sections.reduce((n, s) => n + s.bytes, 0);
+    const sectionPadded = sections.reduce((n, s) => n + s.paddedBytes, 0);
+    return {
+        ok: checks.every(c => c.pass),
+        rawBytes,
+        deflateBytes,
+        deflateRatio: rawBytes ? deflateBytes / rawBytes : 0,
+        checks,
+        sections,
+        sectionRaw,
+        sectionPadded,
+        containerOverhead: rawBytes - sectionPadded,
+    };
+}
+
+function formatBudgetReport(budget, label = 'pack') {
+    const lines = [
+        `size report: ${label} raw=${budget.rawBytes}/${BUDGETS.packRawBytes} B deflated=${budget.deflateBytes}/${BUDGETS.packDeflateBytes} B (${(budget.deflateRatio * 100).toFixed(1)}%)`,
+        `checks: ${budget.checks.map(c => `${c.id}=${c.actual}/${c.limit}(${c.pass ? 'ok' : 'FAIL'})`).join(' ')}`,
+        '  section          rawBytes    padded  items    stride',
+    ];
+    for (const s of budget.sections) {
+        lines.push(`  ${String(s.type).padEnd(16)} ${String(s.bytes).padStart(9)} ${String(s.paddedBytes).padStart(9)} ${String(s.itemCount).padStart(6)} ${String(s.stride).padStart(8)}`);
+    }
+    lines.push(`  sections total raw=${budget.sectionRaw} padded=${budget.sectionPadded}; header/toc/alignment overhead=${budget.containerOverhead} B`);
+    return lines.join('\n');
+}
+
 function markdownSize(size) {
   const lines = ['# Size budget report', ''];
   if (size.pack) lines.push(`- Pack: ${size.pack.rawBytes} raw / ${size.pack.deflateBytes} deflated bytes (${(size.pack.deflateRatio * 100).toFixed(1)}%)`);
@@ -149,4 +192,4 @@ function markdownSize(size) {
   return lines.join('\n');
 }
 
-module.exports = { BUDGETS, measureSize, markdownSize };
+module.exports = { BUDGETS, measureSize, markdownSize, checkPackBudget, formatBudgetReport };

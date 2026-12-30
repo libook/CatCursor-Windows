@@ -23,6 +23,7 @@ const { CAPABILITIES } = require('./lib/capabilities.cjs');
 const { FAMILY_HOOKS, compileHookForFamily } = require('./lib/hook-lowerings.cjs');
 const { sha256Hex, stableStringify, normalizeLineEndings, writeFileAtomic } = require('./lib/canonical.cjs');
 const { validatePackBuffer } = require('./validate-pack.cjs');
+const { checkPackBudget, formatBudgetReport } = require('./lib/size.cjs');
 
 const DEFAULT_SKINS = ['black', 'orange'];
 const CACHE_SCHEMA_VERSION = 2;
@@ -46,6 +47,8 @@ const INPUT_FILES = [
 // Files whose content actually drives the zero-hook black/orange clip caches.
 const CLIP_DEPENDENCY_FILES = [
     'Resources/upstream/cat.js',
+    'Resources/upstream/silver_rest.cjs',
+    'Resources/upstream/breed_rest.cjs',
     'tools/rig/skins.cjs',
     'src/animation_contract.h',
     'src/rig/pose_clips.h',
@@ -90,7 +93,7 @@ function usage() {
     return [
         'usage: node spec/tools/convert-assets.cjs [options]',
         '  --root <dir>        repository root (default: repo containing this script)',
-        '  --skins <a,b>       skin keys to include (default: black,orange; golden and rabbit also supported in this slice)',
+        '  --skins <a,b>       skin keys to include, or "all" for all 15 skins (default: black,orange)',
         '  --out <dir>         output directory (default: <root>/spec/generated)',
         '  --name <base>       output basename without extension (default: selected skin keys joined by "-")',
         '  --cache-dir <dir>   content-addressed incremental cache (default: <root>/spec/.cache/converter)',
@@ -214,6 +217,14 @@ function buildManifest({ packBuffer, packFile, upstreamCommit, upstreamFiles, mo
             sha256: sha,
             sizeBytes: packBuffer.length,
             sectionCount: model.breakdown.length,
+        },
+        pool: {
+            frames: model.stats.frames,
+            clips: model.stats.clips,
+            tailRefs: model.stats.tailRefs,
+            uniqueTailCurves: model.stats.tails,
+            hookPrograms: model.stats.hookPrograms,
+            capabilities: model.stats.capabilities,
         },
         skins: model.manifestSkins,
     };
@@ -533,6 +544,15 @@ function main(argv = process.argv.slice(2)) {
         if (!validation.ok) {
             for (const e of validation.errors) console.error(`ERROR validate [${e.code}] ${e.message}`);
             for (const w of validation.warnings) console.warn(`WARN validate [${w.code}] ${w.message}`);
+            return 1;
+        }
+
+        // Size budget gate: both conversion and --check fail (non-zero) with a
+        // per-section composition report when raw or DEFLATE size is exceeded.
+        const budget = checkPackBudget(model.packBuffer, model.breakdown);
+        if (!budget.ok) {
+            console.error(`BUDGET FAIL: ${name} exceeds pack size budget`);
+            console.error(formatBudgetReport(budget, name));
             return 1;
         }
 

@@ -74,6 +74,19 @@
         "sectionCount": { "type": "integer", "minimum": 0 }
       }
     },
+    "pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frames", "clips", "tailRefs", "uniqueTailCurves", "hookPrograms", "capabilities"],
+      "properties": {
+        "frames": { "type": "integer", "minimum": 1 },
+        "clips": { "type": "integer", "minimum": 1 },
+        "tailRefs": { "type": "integer", "minimum": 0 },
+        "uniqueTailCurves": { "type": "integer", "minimum": 0 },
+        "hookPrograms": { "type": "integer", "minimum": 0 },
+        "capabilities": { "type": "integer", "minimum": 0 }
+      }
+    },
     "skins": {
       "type": "array",
       "minItems": 1,

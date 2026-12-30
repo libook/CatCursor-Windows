@@ -58,9 +58,17 @@
   },
   "pack": {
     "file": "golden-rabbit.ccpack",
-    "sha256": "efaef331dc347ed3a99139fe2561c3c37146929a0f023d991271cc70c502206b",
+    "sha256": "a94d2492569f37fb8efaa5b48a5255be6707eea6510d0f5f332cd45de5138cb5",
     "sizeBytes": 1414568,
     "sectionCount": 13
+  },
+  "pool": {
+    "frames": 4562,
+    "clips": 52,
+    "tailRefs": 0,
+    "uniqueTailCurves": 0,
+    "hookPrograms": 7,
+    "capabilities": 0
   },
   "skins": [
     {

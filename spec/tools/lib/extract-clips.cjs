@@ -358,15 +358,107 @@ function extractShared({ upstream, contracts, classicTable }) {
     return { clips };
 }
 
-function extractRestCoat({ upstream, contracts }, skin) {
-    const { CatRig, CatClips, CatPose } = upstream;
-    if (skin.coat === 'golden' || skin.coat === 'rabbit') {
-        // Shared classic + shared rest clips cover these coats with no own rest cycle.
-        return { clips: [] };
+function extractBreedCoat({ upstream, contracts }, skin) {
+    const { CatClips, CatPose } = upstream;
+    const silverRest = upstream.silverRest;
+    const breedRest = upstream.breedRest;
+    if (!silverRest || !breedRest) throw new Error('upstream VM did not expose silverRest/breedRest');
+    const out = { frames: [], clipFrames: [] };
+    const recordFrame = makeRecorder(upstream);
+    const ease = t => t * t * (3 - 2 * t);
+    const { idle } = CatClips.clips;
+    const standing = idle.pose(0);
+    const coat = skin.coat;
+    const record = (owner, kind, dirs, count, duration, loop, emit) => {
+        void owner;
+        addClip(out, contracts, kind, dirs, count, duration, loop, (d, f, n) => emit(d, f, n));
+    };
+    const seatedSource = ((breedRest && breedRest[coat]) || silverRest).sit;
+    const recordRest = (owner, kind, source, from = 0, to = 1, seconds = source.duration) => {
+        const count = seconds ? Math.max(2, Math.round(seconds * (source.loop ? 10 : 30)) + (source.loop ? 0 : 1)) : 1;
+        record(owner, kind, 1, count, seconds || 0, !!source.loop, (_, f, n) => {
+            const t = count === 1 ? 0 : from + (to - from) * f / (source.loop ? n : n - 1);
+            const adjust = source.adjustTail ? source.adjustTail(t, restYaw)
+                : kind === 27 ? (tail, radius) => silverRest.restTail(tail, radius, undefined, ease(t))
+                    : silverRest.restTail;
+            const pose = source.pose(t, restYaw);
+            pose.root.yaw += restYaw;
+            const board = source.board ? (source.board(t) ?? 0) : 0;
+            const height = typeof source.height === 'function' ? source.height(t) : (source.height ?? 0);
+            pose.shadow.alpha *= (source.shadow ? source.shadow(t) : undefined) ?? 1 - board;
+            recordFrame(out, pose, coat, adjust, { board, height, fold: 0 });
+        });
+    };
+    const breed = breedRest[coat];
+    record(coat, 28, 1, 85, 15, true, (_, f, n) => {
+        const t = f / (n - 1);
+        const pose = seatedSource.pose(t, restYaw);
+        const blend = ease(Math.min(1, t / 0.055, (1 - t) / 0.055));
+        const sway = t === 1 ? 0 : Math.sin(TAU * t) * blend;
+        pose.head.roll += 0.26 * sway;
+        pose.head.yaw += 0.11 * sway;
+        pose.head.pitch -= 0.04 * Math.abs(sway);
+        pose.root.yaw += restYaw;
+        recordFrame(out, pose, coat, silverRest.restTail, {});
+    });
+    const { frontSeconds, slowFrontSeconds, holdSeconds, rearHoldStart } = silverRest.wakeTiming;
+    const bakeWake = (suffix, fast, slow, owner) => {
+        const suffixIndex = Number(suffix);
+        recordRest(owner, 56 + suffixIndex, fast, 0, frontSeconds / fast.duration, frontSeconds);
+        const fastAfter = fast.duration - frontSeconds - holdSeconds;
+        const slowAfter = slow.duration - slowFrontSeconds - holdSeconds;
+        recordRest(owner, 59 + suffixIndex, fast, 1 - fastAfter / fast.duration, 1, fastAfter);
+        const rearFrom = 1 - slowAfter / slow.duration;
+        const rearPeak = rearFrom + rearHoldStart / slow.duration;
+        const rearRelease = rearPeak + holdSeconds / slow.duration;
+        recordRest(owner, 62 + suffixIndex, slow, rearFrom, rearPeak, rearHoldStart);
+        recordRest(owner, 65 + suffixIndex, slow, rearRelease, 1, slowAfter - rearHoldStart - holdSeconds);
+    };
+    if (breed) {
+        const listKeys = [
+            ['sitDown', 27], ['lieDown', 29], ['prone', 41], ['lookLeft', 42], ['lookRight', 43],
+            ['doze', 32], ['followFromSit', 46], ['followFromProne', 47], ['jumpAfterWake', 49],
+        ];
+        for (const [name, kind] of listKeys) {
+            if (name === 'jumpAfterWake' && !breed.jumpAfterWake) continue;
+            recordRest(coat, kind, breed[name], 0, 1, breed[name].duration);
+        }
+        const onRestSurface = breed.perched ?? (source => source);
+        for (const [i, state] of breed.cycle.entries()) {
+            recordRest(coat, 50 + i, onRestSurface(state.sleep), 0, 1, state.sleep.duration);
+            recordRest(coat, 53 + i, onRestSurface(state.turn), 0, 1, state.turn.duration);
+            const board = breed.perched ? { board: () => 1 } : {};
+            bakeWake(String(i),
+                onRestSurface({ ...silverRest.wakeClip(state.base, state.phase, false, coat), ...board }),
+                onRestSurface({ ...silverRest.wakeClip(state.base, state.phase, true, coat), ...board }), coat);
+        }
+        const clips = collectClips(out).sort((a, b) => a.kind - b.kind);
+        return { clips };
     }
-    if (!['black', 'orange'].includes(skin.coat)) {
-        // Remaining coats (canine breeds, hamster, calico, panda, maodie, silver/devon/longhair)
-        // use the shared classic + shared rest clips until their breed rest recipes land in #26.
+    const silverKeys = [
+        ['sitDown', 27], ['lieDown', 29], ['prone', 41], ['lowerChin', 44], ['chinDown', 45],
+        ['doze', 32], ['sleep', 50], ['curlUp', 53], ['curledSleep', 51], ['rollOnBack', 54],
+        ['sleepOnBack', 52], ['rollToProne', 55], ['followFromSit', 46], ['followFromProne', 47],
+        ['followFromChinDown', 48],
+    ];
+    for (const [name, kind] of silverKeys) {
+        recordRest(coat, kind, silverRest[name], 0, 1, silverRest[name].duration);
+    }
+    for (const [suffix, idx] of [['Prone', '0'], ['Curl', '1'], ['Back', '2']]) {
+        bakeWake(idx, silverRest['wakeFrom' + suffix], silverRest['slowWakeFrom' + suffix], coat);
+    }
+    const clips = collectClips(out).sort((a, b) => a.kind - b.kind);
+    return { clips };
+}
+
+function extractRestCoat(args, skin) {
+    const { upstream, contracts } = args;
+    const { CatRig, CatClips, CatPose } = upstream;
+    if (['silver', 'devon', 'longhair'].includes(skin.coat)) {
+        return extractBreedCoat(args, skin);
+    }
+    if (skin.coat !== 'black' && skin.coat !== 'orange') {
+        // Other coats use the shared classic + shared rest clips only.
         return { clips: [] };
     }
     if (skin.animal !== 'cat' || skin.rig !== 'local') {
