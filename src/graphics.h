@@ -439,15 +439,33 @@ struct Layer {
     int last=-1,opacity=0;
     double zoom=0;
     POINT pos{};
-    ~Layer(){DeleteDC(dc);}
-    void hide(){if(last!=-1)ShowWindow(hwnd,SW_HIDE);last=-1;}
+    bool compositeShown=false;
+    std::vector<uint8_t> prev;
+    int prevW=0,prevH=0,prevOx=0,prevOy=0,prevAnchorX=0,prevAnchorY=0;
+    bool hasPrev=false;
+    ~Layer(){ if(dc) DeleteDC(dc);}
+    static const uint8_t* spriteBits(const Sprite& s){
+        if(!s.image) return nullptr;
+        DIBSECTION ds{};
+        if(!GetObjectW(s.image,sizeof(ds),&ds) || !ds.dsBm.bmBits) return nullptr;
+        return static_cast<const uint8_t*>(ds.dsBm.bmBits);
+    }
+    void snapshot(const Sprite& s,int anchorX,int anchorY){
+        const uint8_t* bits=spriteBits(s);
+        if(!bits || s.width<=0 || s.height<=0){ hasPrev=false; return; }
+        const size_t bytes=size_t(s.width)*size_t(s.height)*4;
+        prev.assign(bits,bits+bytes);
+        prevW=s.width; prevH=s.height; prevOx=s.x; prevOy=s.y;
+        prevAnchorX=anchorX; prevAnchorY=anchorY; hasPrev=true;
+    }
+    void hide(){if(last!=-1)ShowWindow(hwnd,SW_HIDE);last=-1;compositeShown=false;hasPrev=false;}
     // UpdateLayeredWindow keeps its own copy and also moves the window, so a
     // new position reuses the same path as a new frame instead of paying for a
     // separate SetWindowPos on top of the layered update. A stationary layer
     // needs no DIBs.
     void show(const Sprite& s,double x,double y,int alpha=255){
         POINT p{LONG(std::round(x))+s.x,LONG(std::round(y))+s.y};
-        if(last==s.id && zoom==s.scale && alpha==opacity && p.x==pos.x && p.y==pos.y) return;
+        if(!compositeShown && last==s.id && zoom==s.scale && alpha==opacity && p.x==pos.x && p.y==pos.y) return;
         auto old=SelectObject(dc,s.image);
         SIZE sz{s.width,s.height}; POINT src{};
         BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(alpha),AC_SRC_ALPHA};
@@ -455,6 +473,51 @@ struct Layer {
         SelectObject(dc,old);
         check(ok!=FALSE);
         if(last==-1) ShowWindow(hwnd,SW_SHOWNOACTIVATE);
-        pos=p;last=s.id;zoom=s.scale;opacity=alpha;
+        pos=p;last=s.id;zoom=s.scale;opacity=alpha;compositeShown=false;
+        snapshot(s,LONG(std::round(x)),LONG(std::round(y)));
+    }
+    // Exponential cross-fade to the new target frame: the stored composite is
+    // the previous displayed image, so consecutive gait/stop switches keep
+    // blending from whatever is on screen instead of snapping back to a raw
+    // frame. `factor` is in (0,1); 1 is a hard cut.
+    void showCross(const Sprite& s,double x,double y,int alpha,double factor){
+        if(!hasPrev || factor>=1.0 || !hwnd){ show(s,x,y,alpha); return; }
+        const uint8_t* bits=spriteBits(s);
+        if(!bits || s.width<=0 || s.height<=0){ show(s,x,y,alpha); return; }
+        const double f=std::clamp(factor,0.0,1.0), g=1.0-f;
+        const int bx=s.x,by=s.y,Bx=LONG(std::round(x)),By=LONG(std::round(y));
+        const int ox=prevOx+(prevAnchorX-Bx), oy=prevOy+(prevAnchorY-By);
+        const int minX=std::min(ox,bx), minY=std::min(oy,by);
+        const int maxX=std::max(ox+prevW,bx+s.width), maxY=std::max(oy+prevH,by+s.height);
+        const int w=maxX-minX, h=maxY-minY;
+        std::vector<uint8_t> out(size_t(w)*size_t(h)*4,0);
+        auto add=[&](const uint8_t* src,int sw,int sh,int dx,int dy,double weight){
+            for(int yy=0;yy<sh;++yy) for(int xx=0;xx<sw;++xx){
+                const uint8_t* sp=src+(size_t(yy)*sw+xx)*4;
+                uint8_t* dp=out.data()+(size_t(dy+yy)*w+(dx+xx))*4;
+                for(int c=0;c<4;++c){
+                    int v=int(dp[c])+int(std::lround(sp[c]*weight));
+                    dp[c]=uint8_t(std::clamp(v,0,255));
+                }
+            }
+        };
+        add(prev.data(),prevW,prevH,ox-minX,oy-minY,g);
+        add(bits,s.width,s.height,bx-minX,by-minY,f);
+        BITMAPINFO info{};
+        info.bmiHeader={sizeof(BITMAPINFOHEADER),w,-h,1,32,BI_RGB};
+        void* dstBits=nullptr;
+        HBITMAP bmp=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&dstBits,nullptr,0);
+        check(bmp!=nullptr && dstBits!=nullptr);
+        std::memcpy(dstBits,out.data(),out.size());
+        auto old=SelectObject(dc,bmp);
+        POINT p{Bx+minX,By+minY}; SIZE sz{w,h}; POINT src{};
+        BLENDFUNCTION blend{AC_SRC_OVER,0,BYTE(alpha),AC_SRC_ALPHA};
+        BOOL ok=UpdateLayeredWindow(hwnd,nullptr,&p,&sz,dc,&src,0,&blend,ULW_ALPHA);
+        SelectObject(dc,old); DeleteObject(bmp);
+        check(ok!=FALSE);
+        if(last==-1) ShowWindow(hwnd,SW_SHOWNOACTIVATE);
+        pos=p;last=s.id;zoom=s.scale;opacity=alpha;compositeShown=true;
+        prev=std::move(out); prevW=w;prevH=h;prevOx=minX;prevOy=minY;
+        prevAnchorX=Bx;prevAnchorY=By;hasPrev=true;
     }
 };

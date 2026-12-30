@@ -2,6 +2,8 @@
 #include "graphics.h"
 #include "gesture.h"
 #include "sounds.h"
+#include "animation_contract.h"
+#include "gait_envelope.h"
 #include <random>
 
 constexpr double pi=3.141592653589793, tau=2*pi;
@@ -56,7 +58,12 @@ struct Pet {
     // Injectable display seam for headless placement tests; production leaves
     // this empty and shows through `cat`. Every animal render path must call
     // `presentCat()` so no skin can bypass pointer clearance/top-fence rules.
-    std::function<void(const Sprite&,double,double,int)> presentCatLayer;
+    std::function<void(const Sprite&,double,double,int,double)> presentCatLayer;
+    // Diagnostics updated by presentCat (used by native contract tests).
+    bool lastPresentBlended=false;
+    double lastPresentBlend=0;
+    int lastPresentKind=-1;
+    double lastPresentX=0,lastPresentY=0;
     HMONITOR screen=nullptr;
     RECT area{};
     double dpi=1,x=0,y=0,angle=-pi/4,phase=0,lastMove=0,actionTime=-10;
@@ -113,6 +120,11 @@ struct Pet {
     double gestureX=0,gestureY=0,gestureT=-10,gestureReady=-10;
     double capHz=60;
     bool turnSound=false;
+    double gaitBlendUntil=-1;
+    int lastGaitKind=-1;
+    placement::Silhouette gaitEnv;
+    int gaitEnvCoat=-1;
+    double gaitEnvScale=0;
 
     void stopSounds(){sound.stopAll();turnSound=false;}
     void silenceHappy(){sound.stopHappy();turnSound=false;}
@@ -128,32 +140,63 @@ struct Pet {
         action=clip;duration=seconds;actionTime=t;lastMove=t;wake=-10;wakeFull=false;restAnchored=false;
     }
     static bool gestureClip(const Clip& clip){
-        switch(clip.kind){
-        case ClipPawLeft: case ClipPawRight: case ClipPawBoth:
-        case ClipRoll: case ClipSpinFall: case ClipPurr360: case ClipMeow:
-        case NK_Roll: case NK_SpinFall:
-            return true;
-        default:
-            return false;
-        }
+        return animation::isGesture(clip.kind);
     }
     // Gestures keep the original close-hover feel. Rest-cycle transitions and
     // wake/recovery clips live in `action` too, but stay under placement rules.
     bool gestureActive(double t)const{
         return duration>0 && t-actionTime<duration && gestureClip(action);
     }
-    void presentCat(POINT pointer,const Sprite& fb,bool interactive,int alpha){
+    const placement::Silhouette& stableGaitEnvelope(double scale){
+        if(gaitEnvCoat!=coat || std::fabs(gaitEnvScale-scale)>1e-9){
+            gaitEnv=animation::gaitEnvelopeSilhouette(coat,scale);
+            gaitEnvCoat=coat; gaitEnvScale=scale;
+        }
+        return gaitEnv;
+    }
+    void presentCat(POINT pointer,const Sprite& fb,const Clip& current,bool interactive,int alpha,double t,double dt){
         // Placement affects only the displayed anchor, never the logical
-        // follow position. Mutating x/y here feeds silhouette-dependent
-        // placement corrections back into travelSpeed and makes idle/step
-        // clips oscillate forever near the pointer clearance boundary.
+        // follow position directly. Stable gait clips use the coat's gait-family
+        // hull (and the follow target is placed with the same hull), so every
+        // frame in the family is legal and the display anchor never jumps with
+        // per-frame silhouette changes. Non-gait clips keep exact silhouettes.
+        const auto& contract=animation::clipContract(current.kind);
         double showX=x,showY=y;
-        if(!interactive && !fb.silhouette.empty()){
+        if(!interactive){
             const double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
             const double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
-            placement::place(pointer.x,pointer.y,showX,showY,fb.silhouette,radius,minTop);
+            if(contract.placement==animation::PlacementClass::StableEnvelope){
+                const auto& env=stableGaitEnvelope(fb.scale);
+                if(!env.empty()) placement::place(pointer.x,pointer.y,showX,showY,env,radius,minTop);
+                else if(!fb.silhouette.empty()) placement::place(pointer.x,pointer.y,showX,showY,fb.silhouette,radius,minTop);
+            }else if(contract.placement==animation::PlacementClass::ExactSilhouette && !fb.silhouette.empty()){
+                placement::place(pointer.x,pointer.y,showX,showY,fb.silhouette,radius,minTop);
+            }
         }
-        if(presentCatLayer) presentCatLayer(fb,showX,showY,alpha);
+        double blend=0;
+        if(interactive || contract.family!=animation::GaitFamily::FollowGait){
+            gaitBlendUntil=-1;
+            lastGaitKind=interactive?-1:current.kind;
+        }else{
+            if(lastGaitKind!=current.kind){
+                if(lastGaitKind>=0 && animation::isStableGait(lastGaitKind) && contract.blendTau>0)
+                    gaitBlendUntil=t+std::max(0.12,5*contract.blendTau);
+                else
+                    gaitBlendUntil=-1;
+                lastGaitKind=current.kind;
+            }
+            if(gaitBlendUntil>t && contract.blendTau>0){
+                const double step=dt>0?dt:1.0/60.0;
+                blend=1-std::exp(-step/contract.blendTau);
+                if(blend<0.001) blend=0;
+            }
+        }
+        lastPresentBlended=blend>0;
+        lastPresentBlend=blend;
+        lastPresentKind=current.kind;
+        lastPresentX=showX; lastPresentY=showY;
+        if(presentCatLayer) presentCatLayer(fb,showX,showY,alpha,blend);
+        else if(blend>0) cat.showCross(fb,showX,showY,alpha,blend);
         else cat.show(fb,showX,showY,alpha);
     }
     void drop(double t){
@@ -257,6 +300,7 @@ struct Pet {
         wakeProgress=0; wakeFrameTime=t; wakeHoldUntil=0; lastMove=t;
         vx=vy=0; released=-10; wake=-10; wakeFull=false; restAnchored=false; pointerSamples=0;
         screen=nullptr; screenDirty=true; nextDisplayCheck=0; initBreed();
+        gaitBlendUntil=-1; lastGaitKind=-1;
     }
     bool holdsPosition(double t)const{return rejoining && t<followAfter;}
     bool tracksDuring(Clip clip)const{
@@ -931,7 +975,9 @@ struct Pet {
         int hz=std::min(120,int(std::max(1.0,capHz)));
         const auto* breedPtr=breedRest();
         double preX=x,preY=y;
+        double targetX=x,targetY=y;
         bool followBranch=false;
+        const bool interactive=drag || gestureActive(t);
         if(breedPtr) sleeping=false;
         if(holdsPosition(t)){
             clip=action; progress=duration>0?(t-actionTime)/duration:0;
@@ -971,6 +1017,13 @@ struct Pet {
                 tx=bcx-48*s*ex; ty=bcy-48*s*ey;
             }
             bound(tx,ty,s);
+            if(!interactive){
+                const double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
+                const double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
+                const auto& env=stableGaitEnvelope(s/2);
+                if(!env.empty()) placement::place(p.x,p.y,tx,ty,env,radius,minTop);
+            }
+            targetX=tx; targetY=ty;
             const double response=drag?28:(tightFollow?32:15);
             double follow=1-std::exp(-dt*response);
             if(fastWakeLaunch){
@@ -1035,12 +1088,22 @@ struct Pet {
         int id=spriteId(coat,clip,clip.at(angle,progress));
         auto fb=supply.sprite(id,s/2);
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        const bool interactive=drag || gestureActive(t);
-        presentCat(p,*fb,interactive,catAlpha);
+        presentCat(p,*fb,clip,interactive,catAlpha,t,dt);
         if(followBranch && dt>0){
             // Measure logical locomotion, not the silhouette-dependent display
             // anchor from presentCat(); placement corrections are not travel.
-            travelSpeed+=(std::hypot(x-preX,y-preY)/(s*dt)-travelSpeed)*(1-std::exp(-dt*18));
+            const double raw=std::hypot(x-preX,y-preY)/(s*dt);
+            if(!drag && !rejoining && !stepIntoFollow && !(duration>0 && t-actionTime<duration) &&
+               raw<stopSpeed){
+                // Small residual motion below the gait threshold is visual stop:
+                // snap to the already envelope-placed target and drain the speed
+                // filter quickly so the body does not keep stepping in place.
+                x=targetX; y=targetY;
+                travelSpeed*=std::exp(-dt/0.02);
+                if(travelSpeed<stopSpeed) travelSpeed=0;
+            }else{
+                travelSpeed+=(raw-travelSpeed)*(1-std::exp(-dt*18));
+            }
             if(stepIntoFollow && (t-followAfter>=followStepSeconds || travelSpeed>walkSpeed)) stepIntoFollow=false;
         }
         if(drag || t-released<.9){
@@ -1076,7 +1139,7 @@ struct Pet {
         if(renderedCoat!=coat){
             renderedCoat=coat; action=Clip{}; duration=0; actionTime=-10;
             wake=-10; wakeFull=false; restAnchored=false; pointerSamples=0;
-            vx=vy=0; released=-10;
+            vx=vy=0; released=-10; gaitBlendUntil=-1; lastGaitKind=-1;
         }
         return renderLegacy(p,t,dt);
     }
@@ -1196,60 +1259,46 @@ struct Pet {
         double radius=placement::kPointerClearanceLogicalPx*dpi+0.5;
         double minTop=area.top+placement::kTopFenceLogicalPx*dpi;
         double ntx=tx,nty=ty;
+        if(!interactive){
+            const auto& env=stableGaitEnvelope(s/2);
+            if(!env.empty()) placement::place(p.x,p.y,ntx,nty,env,radius,minTop);
+        }
+        double speed=std::hypot(ntx-x,nty-y)/s;
         Clip clip=black_idle;
-double progress=std::fmod(t/4,1.),hz=capHz,speed=0;
-        int id=-1;
-        bool movingClip=false,anchored=false;
-        double nextPhase=phase;
-        for(int pass=0;pass<3;pass++){
-            if(!interactive && id>=0){
-                auto fb=supply.sprite(id,s/2);
-                if(!fb->silhouette.empty()){
-                    placement::place(p.x,p.y,ntx,nty,fb->silhouette,radius,minTop);
-                    anchored=true;
-                }
-            }
-            speed=std::hypot(ntx-x,nty-y)/s;
-            clip=black_idle;progress=std::fmod(t/4,1.);hz=capHz;movingClip=false;
-            if(drag){
-                clip=black_stretch;progress=std::fmod(t/2.8,1.);
-            }else if(t-actionTime<duration){
-                clip=action;progress=(t-actionTime)/duration;
-            }else if(wakeActive(t)){
-                clip=black_wake;progress=legacyWakeProgress(t);hz=capHz;
-            }else if(quiet>=sleepAfter){
-                // Finish one breathing cycle, then hold the first sleeping pose.
-                clip=black_sleep;
-                bool settled=quiet>=sleepAfter+sleepCycle;
-                progress=settled?0.:(quiet-sleepAfter)/sleepCycle;
-                hz=settled?0:10;
-            }else if(quiet>=2.3){
-                clip=black_lieDown;progress=(quiet-2.3)/2.1;hz=20;
-            }else if(quiet>=1.1){
-                clip=black_sit;progress=(quiet-1.1)/4;hz=12;
-            }else if(speed>2.5){
-                clip=speed>20?black_run:black_walk;movingClip=true;
-                nextPhase=std::fmod(phase+dt*(speed>20?2.27:1.39),1.);
-                progress=nextPhase;
-            }else if(quiet>.85)hz=15;
-            int nid=spriteId(coat,clip,clip.at(angle,progress));
-            if(nid==id)break;
-            id=nid;anchored=false;
-        }
-        if(movingClip)phase=nextPhase;
-        auto fb=supply.sprite(id,s/2);
-        if(!interactive && !anchored && !fb->silhouette.empty()){
-            placement::place(p.x,p.y,ntx,nty,fb->silhouette,radius,minTop);
-            speed=std::hypot(ntx-x,nty-y)/s;
-        }
+        double progress=std::fmod(t/4,1.),hz=capHz;
+        if(drag){
+            clip=black_stretch;progress=std::fmod(t/2.8,1.);
+        }else if(t-actionTime<duration){
+            clip=action;progress=(t-actionTime)/duration;
+        }else if(wakeActive(t)){
+            clip=black_wake;progress=legacyWakeProgress(t);hz=capHz;
+        }else if(quiet>=sleepAfter){
+            // Finish one breathing cycle, then hold the first sleeping pose.
+            clip=black_sleep;
+            bool settled=quiet>=sleepAfter+sleepCycle;
+            progress=settled?0.:(quiet-sleepAfter)/sleepCycle;
+            hz=settled?0:10;
+        }else if(quiet>=2.3){
+            clip=black_lieDown;progress=(quiet-2.3)/2.1;hz=20;
+        }else if(quiet>=1.1){
+            clip=black_sit;progress=(quiet-1.1)/4;hz=12;
+        }else if(speed>2.5){
+            clip=speed>20?black_run:black_walk;
+            phase=std::fmod(phase+dt*(speed>20?2.27:1.39),1.);
+            progress=phase;
+        }else if(quiet>.85)hz=15;
+        auto fb=supply.sprite(spriteId(coat,clip,clip.at(angle,progress)),s/2);
         double follow=1-std::exp(-dt*(drag?28:(tightFollow?32:15)));
         if(changed){x=ntx;y=nty;}
         else if(!ignoredAsleepMove){
             x+=(ntx-x)*follow;y+=(nty-y)*follow;
-            if(speed<.3){x=ntx;y=nty;}
+            // Below the idle distance threshold the remaining offset is sub-2px:
+            // snap exactly onto the envelope-placed target so the idle pose does
+            // not keep creeping or leave a hidden display displacement.
+            if(speed<2.5){x=ntx;y=nty;}
         }
         int catAlpha=(std::clamp(opacity,10,100)*255+50)/100;
-        presentCat(p,*fb,interactive,catAlpha);
+        presentCat(p,*fb,clip,interactive,catAlpha,t,dt);
         if(drag || t-released<.9){
             if(drag){
                 vx=std::clamp(.65*vx+.35*dx/dt,-1100*s,1100*s);

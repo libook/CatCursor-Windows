@@ -22,10 +22,11 @@ struct Checker {
     int frames = 0;
     double worstClearance = 1e9;
     double highestTop = 1e9;
+    double highestEnvelopeTop = 1e9;
     std::string error;
     bool trace = false;
     std::vector<int> traceKind;
-    std::vector<double> traceX, traceY;
+    std::vector<double> traceX, traceY, traceBlend, traceLogicX, traceLogicY;
     // Existing scenarios validate placement on every frame; the long settle
     // trace samples geometry every N frames while checking every clip/anchor.
     int geometryStride = 1;
@@ -39,6 +40,9 @@ struct Checker {
         traceKind.clear();
         traceX.clear();
         traceY.clear();
+        traceBlend.clear();
+        traceLogicX.clear();
+        traceLogicY.clear();
     }
 
     void onFrame(const Sprite& fb, double x, double y, int) {
@@ -49,6 +53,9 @@ struct Checker {
             traceKind.push_back(fb.id >> 16);
             traceX.push_back(x);
             traceY.push_back(y);
+            traceBlend.push_back(pet->lastPresentBlended ? pet->lastPresentBlend : 0.0);
+            traceLogicX.push_back(pet->x);
+            traceLogicY.push_back(pet->y);
         }
         if (geometryStride > 1 && (frames - 1) % geometryStride != 0) return;
         const double radius = placement::kPointerClearanceLogicalPx * pet->dpi + 0.5;
@@ -61,6 +68,14 @@ struct Checker {
         const double top = y + fb.silhouette.top;
         if (nearest < worstClearance) worstClearance = nearest;
         if (top < highestTop) highestTop = top;
+        if (animation::clipContract(pet->lastPresentKind).placement ==
+            animation::PlacementClass::StableEnvelope) {
+            const auto& env = pet->stableGaitEnvelope(fb.scale);
+            if (!env.empty()) {
+                const double envTop = y + env.top;
+                if (envTop < highestEnvelopeTop) highestEnvelopeTop = envTop;
+            }
+        }
         // Allow a tiny floating-point tolerance; placement::place works in
         // continuous logical coordinates before Layer::show rounds the anchor.
         if (nearest + 0.05 < radius) {
@@ -85,14 +100,175 @@ struct Scenario {
 };
 
 bool isLocomotionClip(int kind) {
-    switch (kind) {
-    case ClipWalk: case ClipRun:
-    case NK_SlowWalk: case NK_LastStep:
-    case NK_PushLastStep: case NK_PushSlowWalk:
-    case NK_PushWalk: case NK_PushRun:
-        return true;
-    default:
-        return false;
+    return animation::clipContract(kind).role == animation::ClipRole::Locomotion;
+}
+
+double segmentDistance(double px, double py, double ax, double ay, double bx, double by) {
+    const double dx = bx - ax, dy = by - ay;
+    const double len2 = dx * dx + dy * dy;
+    double t = len2 > 1e-12 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0.0;
+    t = std::clamp(t, 0.0, 1.0);
+    return std::hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+bool insideEnvelope(const ccgen::GaitEnvelope& e, double x, double y, double tol) {
+    bool inside = false;
+    const int n = e.pointCount;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        const double xi = e.points[2 * i], yi = e.points[2 * i + 1];
+        const double xj = e.points[2 * j], yj = e.points[2 * j + 1];
+        if (((yi > y) != (yj > y)) &&
+            (x < (xj - xi) * (y - yi) / (yj - yi) + xi))
+            inside = !inside;
+    }
+    if (inside) return true;
+    double best = 1e9;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        best = std::min(best, segmentDistance(x, y,
+            e.points[2 * j], e.points[2 * j + 1], e.points[2 * i], e.points[2 * i + 1]));
+    }
+    return best <= tol;
+}
+
+void verifyEnvelopeCoverage(Pet& pet, int coat, std::string& error) {
+    const auto* e = ccgen::gaitEnvelopeFor(coat);
+    if (!e || e->pointCount < 3 || !e->points) {
+        error = "missing gait envelope";
+        return;
+    }
+    if (e->top >= 0) { error = "invalid envelope top"; return; }
+    const double kScale = 0.5;
+    auto checkClip = [&](int kind, int dirs, int count) {
+        if (!error.empty()) return;
+        const int dirsToCheck[4] = {0, dirs / 4, dirs / 2, (dirs * 3) / 4};
+        const int framesToCheck[3] = {0, count / 2, count - 1};
+        for (int d : dirsToCheck) for (int f : framesToCheck) {
+            if (d < 0 || d >= dirs || f < 0 || f >= count) continue;
+            const Clip c{kind, dirs, count};
+            auto sp = pet.supply.sprite(spriteId(coat, c, d * count + f), kScale);
+            if (!sp || sp->silhouette.empty()) {
+                error = "empty sampled silhouette";
+                return;
+            }
+            for (const auto& q : sp->silhouette.edge) {
+                const double nx = q.x / kScale, ny = q.y / kScale;
+                if (!insideEnvelope(*e, nx, ny, 1.0)) {
+                    char buf[200];
+                    std::snprintf(buf, sizeof(buf), "frame outside envelope kind=%d dir=%d frame=%d at %.1f,%.1f",
+                                  kind, d, f, nx, ny);
+                    error = buf;
+                    return;
+                }
+            }
+            if (sp->silhouette.top / kScale < e->top - 1.0) {
+                error = "frame silhouette top above envelope";
+                return;
+            }
+        }
+    };
+    if (supportsRestCycle(coat)) {
+        const int kinds[] = {ClipWalk, ClipRun, NK_Idle, NK_SlowWalk, NK_LastStep};
+        const auto* table = cc::clipTable();
+        for (int kind : kinds) {
+            if (kind < 16) {
+                checkClip(kind, table[kind].dirs, table[kind].count);
+                continue;
+            }
+            const auto* rc = ccgen::findRestClip(coat, kind);
+            if (!rc) {
+                char buf[120];
+                std::snprintf(buf, sizeof(buf), "missing rest clip kind %d", kind);
+                error = buf;
+                return;
+            }
+            checkClip(kind, rc->dirs, rc->count);
+        }
+    } else {
+        const auto* table = cc::clipTable();
+        for (int kind : {ClipIdle, ClipWalk, ClipRun})
+            checkClip(kind, table[kind].dirs, table[kind].count);
+    }
+}
+
+void verifyContracts(Pet& pet) {
+    // Every clip kind must declare a contract; adding a kind without one is a
+    // build-gate failure even if no current state machine reaches it yet.
+    for (int kind = 0; kind < animation::kClipContractCount; ++kind) {
+        const auto& c = animation::clipContract(kind);
+        if (c.role == animation::ClipRole::Unknown || !c.name || !c.name[0]) {
+            std::printf("FAIL clip kind %d has no animation contract\n", kind);
+            std::exit(1);
+        }
+        if (c.family == animation::GaitFamily::FollowGait) {
+            if (c.placement != animation::PlacementClass::StableEnvelope || c.blendTau <= 0) {
+                std::printf("FAIL gait clip kind %d must use stable envelope + cross-fade\n", kind);
+                std::exit(1);
+            }
+        }
+        if (c.placement == animation::PlacementClass::StableEnvelope &&
+            c.family != animation::GaitFamily::FollowGait) {
+            std::printf("FAIL stable-envelope clip kind %d lacks a gait family\n", kind);
+            std::exit(1);
+        }
+    }
+    const int gestureKinds[] = {ClipPawLeft, ClipPawRight, ClipPawBoth, ClipRoll,
+                                ClipSpinFall, ClipPurr360, ClipMeow, NK_Roll, NK_SpinFall};
+    for (int kind : gestureKinds) {
+        Clip c; c.kind = kind;
+        if (!Pet::gestureClip(c) || animation::clipContract(kind).placement !=
+                                    animation::PlacementClass::Interactive) {
+            std::printf("FAIL gesture clip kind %d is not interactive in contract\n", kind);
+            std::exit(1);
+        }
+    }
+    const auto* table = cc::clipTable();
+    for (int i = 0; i < 16; ++i) {
+        if (animation::clipContract(i).role == animation::ClipRole::Unknown) {
+            std::printf("FAIL clipTable row %d has no contract\n", i);
+            std::exit(1);
+        }
+        if (table[i].count <= 0 || table[i].dirs <= 0) {
+            std::printf("FAIL clipTable row %d has invalid timing\n", i);
+            std::exit(1);
+        }
+    }
+    for (int coat = 0; coat < kNumCoats; ++coat) {
+        const auto* e = ccgen::gaitEnvelopeFor(coat);
+        if (!e || e->pointCount < 3 || !animation::isStableGait(ClipWalk) ||
+            animation::gaitEnvelopeSilhouette(coat, 1.0).empty()) {
+            std::printf("FAIL coat=%d skin=%s has no gait envelope\n", coat, coats[coat].key);
+            std::exit(1);
+        }
+        int n = 0;
+        const auto* clips = ccgen::restClipsFor(coat, n);
+        for (int i = 0; i < n; ++i) {
+            if (clips[i].kind < 0 || clips[i].kind >= animation::kClipContractCount ||
+                animation::clipContract(clips[i].kind).role == animation::ClipRole::Unknown) {
+                std::printf("FAIL coat=%d rest clip kind %d has no contract\n", coat, clips[i].kind);
+                std::exit(1);
+            }
+        }
+    }
+    // gait() may only return contracted locomotion/idle/push kinds.
+    Pet g;
+    for (int pushing = 0; pushing <= 1; ++pushing) {
+        const double speeds[] = {0, stopSpeed * 0.5, stopSpeed + 1, slowWalkSpeed + 1,
+                                 walkSpeed + 1, runSpeed + 1};
+        for (double v : speeds) {
+            const auto& c = animation::clipContract(g.gait(v, pushing != 0).kind);
+            if (c.role == animation::ClipRole::Unknown) {
+                std::printf("FAIL gait() returned uncontracted kind\n");
+                std::exit(1);
+            }
+            if (!pushing && !animation::isStableGait(g.gait(v, false).kind)) {
+                std::printf("FAIL follow gait speed %.1f left stable-envelope family\n", v);
+                std::exit(1);
+            }
+            if (pushing && c.placement != animation::PlacementClass::Interactive) {
+                std::printf("FAIL push gait speed %.1f must remain interactive\n", v);
+                std::exit(1);
+            }
+        }
     }
 }
 
@@ -176,6 +352,7 @@ void runScenario(Pet& pet, Checker& checker, int coat, const char* name, POINT p
     checker.frames = 0;
     checker.worstClearance = 1e9;
     checker.highestTop = 1e9;
+    checker.highestEnvelopeTop = 1e9;
     checker.error.clear();
     checker.pointer = pointer;
     int calls = 0;
@@ -223,9 +400,10 @@ int main() {
         }
     }
     Pet pet;
+    verifyContracts(pet);
     Checker checker;
     checker.pet = &pet;
-    pet.presentCatLayer = [&](const Sprite& fb, double x, double y, int alpha) {
+    pet.presentCatLayer = [&](const Sprite& fb, double x, double y, int alpha, double) {
         checker.onFrame(fb, x, y, alpha);
     };
 
@@ -252,6 +430,7 @@ int main() {
         checker.frames = 0;
         checker.worstClearance = 1e9;
         checker.highestTop = 1e9;
+        checker.highestEnvelopeTop = 1e9;
         checker.error.clear();
         checker.pointer = p;
         int calls = 0;
@@ -274,9 +453,11 @@ int main() {
         resetPet(pet, coat, nearTop);
         runScenario(pet, checker, coat, "top-fence", nearTop, 0, dt, 6);
         const double topFence = pet.area.top + placement::kTopFenceLogicalPx * pet.dpi;
-        if (std::fabs(checker.highestTop - topFence) > 0.5) {
-            std::printf("FAIL coat=%d (%s) skin=%s: top fence not exercised (%.3f vs %.3f)\n",
-                        coat, "top-fence", coats[coat].key, checker.highestTop, topFence);
+        if (std::fabs(checker.highestEnvelopeTop - topFence) > 0.5 ||
+            checker.highestTop + 0.05 < topFence) {
+            std::printf("FAIL coat=%d (%s) skin=%s: top fence not exercised (env %.3f actual %.3f vs %.3f)\n",
+                        coat, "top-fence", coats[coat].key, checker.highestEnvelopeTop,
+                        checker.highestTop, topFence);
             return 1;
         }
 
@@ -288,6 +469,7 @@ int main() {
         checker.frames = 0;
         checker.worstClearance = 1e9;
         checker.highestTop = 1e9;
+        checker.highestEnvelopeTop = 1e9;
         checker.error.clear();
         int restCalls = 0;
         bool sawRest = false;
@@ -314,6 +496,7 @@ int main() {
         checker.frames = 0;
         checker.worstClearance = 1e9;
         checker.highestTop = 1e9;
+        checker.highestEnvelopeTop = 1e9;
         checker.error.clear();
         bool sawWake = false;
         for (int i = 0; i < 10; ++i) {
@@ -398,6 +581,131 @@ int main() {
                            settleError)) {
             std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "move-settle",
                         coats[coat].key, settleError.c_str());
+            return 1;
+        }
+        checker.resetTrace(false);
+
+        // 5) Smooth move then stop at 60 FPS: displayed anchor must advance
+        //    monotonically (no step-forward-then-retract), never hide logical
+        //    travel, blend every stable-gait switch continuously, and settle
+        //    to Idle within 8 frames of visible motion ending.
+        resetPet(pet, coat, center);
+        pet.size = 78;
+        pet.angle = -pi / 4;
+        checker.geometryStride = 1;
+        checker.resetTrace(true);
+        checker.frames = 0;
+        checker.error.clear();
+        const double smoothDt = 1.0 / 60.0;
+        double smoothTime = 0;
+        int smoothCalls = 0;
+        auto feedSmooth = [&](POINT q) {
+            checker.pointer = q;
+            pet.render(q, smoothTime, smoothDt);
+            ++smoothCalls;
+            smoothTime += smoothDt;
+        };
+        for (int i = 0; i < 30 && checker.error.empty(); ++i) feedSmooth(center);
+        POINT q{center.x, center.y};
+        for (int i = 0; i < 30 && checker.error.empty(); ++i) {
+            q = POINT{center.x - (i + 1) * 5, center.y};
+            feedSmooth(q);
+        }
+        const size_t stopStart = checker.traceKind.size();
+        const int smoothHold = restCycle ? 40 : 16;
+        for (int i = 0; i < smoothHold && checker.error.empty(); ++i) feedSmooth(q);
+        if (!checker.error.empty() || checker.frames != smoothCalls) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "smooth-stop",
+                        coats[coat].key,
+                        !checker.error.empty() ? checker.error.c_str() : "presentCat bypassed");
+            return 1;
+        }
+        const size_t ntraces = checker.traceKind.size();
+        if (stopStart < 1 || ntraces < stopStart + size_t(smoothHold)) {
+            std::printf("FAIL coat=%d (smooth-stop): incomplete trace\n", coat);
+            return 1;
+        }
+        double prevX = checker.traceX[stopStart - 1];
+        for (size_t i = stopStart; i < ntraces; ++i) {
+            if (checker.traceX[i] > prevX + 0.08) {
+                std::printf("FAIL coat=%d (%s) skin=%s: display anchor backtracked %.3f->%.3f at stop frame %zu\n",
+                            coat, "smooth-stop", coats[coat].key, prevX, checker.traceX[i], i - stopStart);
+                return 1;
+            }
+            prevX = checker.traceX[i];
+        }
+        int firstIdle = -1;
+        for (size_t i = stopStart; i < ntraces; ++i) {
+            const bool idle = restCycle ? checker.traceKind[i] == NK_Idle
+                                        : checker.traceKind[i] == ClipIdle;
+            if (idle) { firstIdle = int(i); break; }
+        }
+        if (firstIdle < 0) {
+            std::printf("FAIL coat=%d (%s) skin=%s: never entered idle after stop\n",
+                        coat, "smooth-stop", coats[coat].key);
+            return 1;
+        }
+        for (size_t i = size_t(firstIdle); i < ntraces; ++i) {
+            const bool idle = restCycle ? checker.traceKind[i] == NK_Idle
+                                        : checker.traceKind[i] == ClipIdle;
+            if (!idle) {
+                std::printf("FAIL coat=%d (%s) skin=%s: left idle at frame %zu after stop (kind=%d, firstIdle=%d)\n",
+                            coat, "smooth-stop", coats[coat].key, i - stopStart,
+                            checker.traceKind[i], firstIdle);
+                return 1;
+            }
+        }
+        for (size_t i = size_t(firstIdle); i < ntraces; ++i) {
+            const double hidden = std::hypot(checker.traceX[i] - checker.traceLogicX[i],
+                                             checker.traceY[i] - checker.traceLogicY[i]);
+            if (hidden > 0.1) {
+                std::printf("FAIL coat=%d (%s) skin=%s: hidden display displacement %.3f px after stop\n",
+                            coat, "smooth-stop", coats[coat].key, hidden);
+                return 1;
+            }
+        }
+        int stoppedAtFrame = -1;
+        for (size_t i = stopStart + 2; i + 1 < ntraces; ++i) {
+            const double d0 = std::hypot(checker.traceX[i] - checker.traceX[i - 1],
+                                         checker.traceY[i] - checker.traceY[i - 1]);
+            const double d1 = std::hypot(checker.traceX[i + 1] - checker.traceX[i],
+                                         checker.traceY[i + 1] - checker.traceY[i]);
+            if (d0 < 0.15 && d1 < 0.15) { stoppedAtFrame = int(i); break; }
+        }
+        if (stoppedAtFrame < 0 || firstIdle > stoppedAtFrame + 8) {
+            std::printf("FAIL coat=%d (%s) skin=%s: stride-in-place after visible stop (idle %d, stopped %d)\n",
+                        coat, "smooth-stop", coats[coat].key, firstIdle, stoppedAtFrame);
+            return 1;
+        }
+        int gaitTransitions = 0;
+        for (size_t i = stopStart; i < ntraces; ++i) {
+            const int prev = checker.traceKind[i - 1], cur = checker.traceKind[i];
+            if (prev == cur) continue;
+            if (!animation::isStableGait(prev) || !animation::isStableGait(cur)) continue;
+            ++gaitTransitions;
+            if (!(checker.traceBlend[i] > 0.0 && checker.traceBlend[i] < 1.0)) {
+                std::printf("FAIL coat=%d (%s) skin=%s: gait switch %d->%d bypassed cross-fade\n",
+                            coat, "smooth-stop", coats[coat].key, prev, cur);
+                return 1;
+            }
+            if (i + 1 < ntraces && !(checker.traceBlend[i + 1] > 0.0)) {
+                std::printf("FAIL coat=%d (%s) skin=%s: cross-fade snapped off after switch %d->%d\n",
+                            coat, "smooth-stop", coats[coat].key, prev, cur);
+                return 1;
+            }
+        }
+        if (gaitTransitions < (restCycle ? 2 : 1)) {
+            std::printf("FAIL coat=%d (%s) skin=%s: gait transition/blend path not exercised (%d)\n",
+                        coat, "smooth-stop", coats[coat].key, gaitTransitions);
+            return 1;
+        }
+        // 6) Envelope coverage: sampled frames of every gait-family clip must
+        //    stay inside the generated stable collision hull for this coat.
+        std::string envError;
+        verifyEnvelopeCoverage(pet, coat, envError);
+        if (!envError.empty()) {
+            std::printf("FAIL coat=%d (%s) skin=%s: %s\n", coat, "envelope", coats[coat].key,
+                        envError.c_str());
             return 1;
         }
         checker.resetTrace(false);
