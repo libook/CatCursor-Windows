@@ -1,0 +1,1080 @@
+{
+  "schemaVersion": 1,
+  "formatVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "converter": {
+    "name": "cc-animal-converter",
+    "version": "0.2.0"
+  },
+  "hookCompiler": {
+    "version": "0.2.0"
+  },
+  "upstream": {
+    "commit": "bd5ee05331306d9ee756cff795179d7a9453f1e2",
+    "files": [
+      {
+        "path": "Resources/upstream/breed_rest.cjs",
+        "sha256": "46ad28c0c09539def51dfea2a3d5090249d7aa433304389ba3351895d77ccedd"
+      },
+      {
+        "path": "Resources/upstream/calico.js",
+        "sha256": "0958c9cb2d5c9088985dc57045a5177616715731fb24a216f8770d7521cabff5"
+      },
+      {
+        "path": "Resources/upstream/cat_models.cjs",
+        "sha256": "e6d1c1dd58a94179bcb916a0e7fbe9f0e695007e32630bd318a8ea30b81e9014"
+      },
+      {
+        "path": "Resources/upstream/cat.js",
+        "sha256": "2537c9e4adf93a461a7621a97929c4d0274c49e7c53da93d4899126900aadc62"
+      },
+      {
+        "path": "Resources/upstream/golden.js",
+        "sha256": "45dce2b40682cc52f47aa12fb472270298dcccd80415c17b8299ba16ee07c2c4"
+      },
+      {
+        "path": "Resources/upstream/silver_rest.cjs",
+        "sha256": "588085de5855db0984f8ff539097028be7e67002bff94aae8c70ce0174fa1310"
+      },
+      {
+        "path": "src/animation_contract.h",
+        "sha256": "a5a035f34a0c9c6e2d5fbd03da4d47e4deeb52ee6ba2eb2dc221377ad7f6b103"
+      },
+      {
+        "path": "src/rig/pose_clips.h",
+        "sha256": "71e172a7af7ad79005619d2c819d99130326cd189bdb78739a575e0bf91bda4b"
+      },
+      {
+        "path": "src/rig/skins.json",
+        "sha256": "07388834189d5b337783162c82e33fb9e113b857b3b80eb8b7719f19befb22a3"
+      },
+      {
+        "path": "tools/rig/skins.cjs",
+        "sha256": "6f3d1c52d024e8a2fbf499876fff530a122987ecc8cd35ac3eb15264bc1464e9"
+      }
+    ]
+  },
+  "pack": {
+    "file": "batch4.ccpack",
+    "sha256": "1f858ba676213ccb93df13c3f6ce4551b2a12799ed8b377b4e9e55fada4d9812",
+    "sizeBytes": 2412944,
+    "sectionCount": 13
+  },
+  "pool": {
+    "frames": 7289,
+    "clips": 155,
+    "tailRefs": 2447,
+    "uniqueTailCurves": 1395,
+    "hookPrograms": 16,
+    "capabilities": 3
+  },
+  "skins": [
+    {
+      "key": "silver",
+      "coat": "silver",
+      "hookFamily": "silver",
+      "contentHash": "e3106370328fbb07ad515e5dde9c4a44cc0bdd2133845b76c737d96ae200d502",
+      "capabilities": [
+        "cc.raster.leg-shade.v1",
+        "cc.raster.ear-lining.v1",
+        "cc.raster.tail-material.v1"
+      ],
+      "hooks": [
+        {
+          "name": "silver.pose",
+          "kind": "pose",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "80ba969387e8e177b5ea990291fe28f2117416615f0ae1a03c55112b5f4cc198",
+          "sourceHash": "65736850974c1b4c0b84da99f5889e66a3bfc025921c0ba26ad9d27cfe092555",
+          "stepLimit": 138,
+          "instructionCount": 153,
+          "upstreamHash": "22f848306c3677735579414f9de0bd8a31922ef9e67a73cf5c3551774f2423de"
+        },
+        {
+          "name": "silver.ears",
+          "kind": "ears",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "44bf0c21dcd019515dfd40836b5bc47967fabfa8dc35bb99e759119aa7f1fd91",
+          "sourceHash": "3b646298d2c3346cfbec8bd176e7adc3073964b25ded0bad0cb98a553a3043e3",
+          "stepLimit": 116,
+          "instructionCount": 124,
+          "upstreamHash": "c63029c862c60f9d818b1ebeeddefb3b0d895b51bce6411d6f5ac1c37192c5b0"
+        },
+        {
+          "name": "silver.paint",
+          "kind": "paint",
+          "mode": "core+capability",
+          "capabilities": [
+            "cc.raster.leg-shade.v1",
+            "cc.raster.ear-lining.v1"
+          ],
+          "programHash": "1d839192f651f9e772930ddddeadc0fd7e1be8026f6a5081f762bf8dffbaf1ad",
+          "sourceHash": "cdc0249a8b4fb87c6cbdd989490e01a087a0176200e16cb8846c598f90699cde",
+          "stepLimit": 18,
+          "instructionCount": 18,
+          "upstreamHash": "5272d3b4b55f4ed3df21255f647af030777cf57e25f0f66e553288abc390c0b7"
+        },
+        {
+          "name": "silver.face",
+          "kind": "face",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "114274443e0a658281bc78a7813501b1d2c4b7d2a9843745557746dd979acda0",
+          "sourceHash": "1ede12e8639aab74335bb05498269dac4ba2d2f923cafb3b26058e312a344026",
+          "stepLimit": 107,
+          "instructionCount": 107,
+          "upstreamHash": "56d051b7778f824ce797565d5282b53e33feda35586184c5ab9777ac44ddbca5"
+        },
+        {
+          "name": "silver.tailPaint",
+          "kind": "tailPaint",
+          "mode": "capability:cc.raster.tail-material.v1",
+          "capabilities": [
+            "cc.raster.tail-material.v1"
+          ],
+          "programHash": "92e8ecefa6a50348af6a37654aa77a35ce9a6dd2eac5dbe0c19d3bf8d28bc96b",
+          "sourceHash": "0ac90216d456f554e04d373b48d12c85997b85b0a5bfeec515976353941caf82",
+          "stepLimit": 2,
+          "instructionCount": 2,
+          "upstreamHash": "c3ad0a3dad43e23f6d0b24779f1819f150f5c5363d274f3ee5d9cdf7966de88f"
+        }
+      ],
+      "clips": [
+        {
+          "id": "silver.clip.idle",
+          "contentHash": "b7184c0d91411602ba7859af81326d730f205cf35fc5de550bc82e808ffdd9bf",
+          "contract": "clip.idle"
+        },
+        {
+          "id": "silver.clip.walk",
+          "contentHash": "5ee88481a5fb9650616728a879981f33b6c61995eaae4d3498e62d6ff56741fa",
+          "contract": "clip.walk"
+        },
+        {
+          "id": "silver.clip.run",
+          "contentHash": "6e4822639973cd9a9a24115fec4dc0a95a4d500ac69fd180639270da9012ec97",
+          "contract": "clip.run"
+        },
+        {
+          "id": "silver.clip.sit",
+          "contentHash": "361193e6bda6e6c49bca90273709ec289c40a3f6bcc1a570f7114704c8d6c42b",
+          "contract": "clip.sit"
+        },
+        {
+          "id": "silver.clip.loading",
+          "contentHash": "76aab0565fd6ea8d428711e035205b8505940b5bebe4cbbf6f684330ef6160e9",
+          "contract": "clip.loading"
+        },
+        {
+          "id": "silver.clip.lieDown",
+          "contentHash": "7a2b2edbc2fc2fa6beb94e24bf37c64f72742adc39012ef252afed07737c7fc5",
+          "contract": "clip.lieDown"
+        },
+        {
+          "id": "silver.clip.sleep",
+          "contentHash": "75495fa62d2c6b8eefdd6de75a37ae755ad83c274e807984bb15e6ef12efeaaf",
+          "contract": "clip.sleep"
+        },
+        {
+          "id": "silver.clip.wake",
+          "contentHash": "61acf66339be33245053388092486839fcfdc6902be99e984dfa3a7941220e90",
+          "contract": "clip.wake"
+        },
+        {
+          "id": "silver.clip.pawLeft",
+          "contentHash": "ad8ee6b774c8727fb5a527f17533acf0ff2694d5b0a304493ae82a138cf64624",
+          "contract": "clip.pawLeft"
+        },
+        {
+          "id": "silver.clip.pawRight",
+          "contentHash": "5a1547e187059d53a79c16dee24ebb3e612af9e386c5eeed4f8cb8cb212a8853",
+          "contract": "clip.pawRight"
+        },
+        {
+          "id": "silver.clip.pawBoth",
+          "contentHash": "a0002c93a160b16d381a8f78d5b9722999aa52506b82e3fcab77f43fcf1ef32d",
+          "contract": "clip.pawBoth"
+        },
+        {
+          "id": "silver.clip.spinFall",
+          "contentHash": "126db4e5d1b15c5e37c0d77fb381a80da07ff595d3775f38167dbeebe0c15dad",
+          "contract": "clip.spinFall"
+        },
+        {
+          "id": "silver.clip.purr360",
+          "contentHash": "55ad92cac585a10a35e4c703aa44f15a81583ca4889076b40ce43e69011419d7",
+          "contract": "clip.purr360"
+        },
+        {
+          "id": "silver.clip.stretch",
+          "contentHash": "2f975e855cb273f12bf5b8d1af0df8f3bb1dd271e8430ceecb1ac675dc0abe01",
+          "contract": "clip.stretch"
+        },
+        {
+          "id": "silver.clip.meow",
+          "contentHash": "a64ac21a145fdf3dfa1e317ea8a707276335c9d819a7476a2d7c86d6469864ca",
+          "contract": "clip.meow"
+        },
+        {
+          "id": "silver.clip.roll",
+          "contentHash": "ca0b05108a9f5945d4c56be6022c0aa01e73c2df0d660ac320f2c0458420207c",
+          "contract": "clip.roll"
+        },
+        {
+          "id": "silver.nk.pushIdle",
+          "contentHash": "08b071c2c7a3fa4590d96c1daa96047456f3d8af4224c7e582bde3877c3fb80a",
+          "contract": "nk.pushIdle"
+        },
+        {
+          "id": "silver.nk.idle",
+          "contentHash": "312fe3541d2e3e72310310fff98d550282085038e13ecea01247e33a04405392",
+          "contract": "nk.idle"
+        },
+        {
+          "id": "silver.nk.slowWalk",
+          "contentHash": "c9bf58442bfb84cede601c1c469beca667ef87f04d901e565a45fcf4b6d9af96",
+          "contract": "nk.slowWalk"
+        },
+        {
+          "id": "silver.nk.lastStep",
+          "contentHash": "0b4973bbf50ab68bf4644893fd75da73b73372fa64e467f6ee65dfeb0b3028f8",
+          "contract": "nk.lastStep"
+        },
+        {
+          "id": "silver.nk.pushLastStep",
+          "contentHash": "9ccac9b9805fc61224675df96cfcdbf719dbd581abd65b9c8ff8a6b1d42760db",
+          "contract": "nk.pushLastStep"
+        },
+        {
+          "id": "silver.nk.pushSlowWalk",
+          "contentHash": "15345cb7dbba1574bb26628801d3f1623052fab5512358dd82496d46dc761f64",
+          "contract": "nk.pushSlowWalk"
+        },
+        {
+          "id": "silver.nk.pushWalk",
+          "contentHash": "c8df0d55272f6ecaa758f38fe036290281ccb188720d43ed9f6330c76fb2e5ba",
+          "contract": "nk.pushWalk"
+        },
+        {
+          "id": "silver.nk.pushRun",
+          "contentHash": "f84605da5336cea654115f2df116f648935dd88f0fd8f6a0f9000f034a07c331",
+          "contract": "nk.pushRun"
+        },
+        {
+          "id": "silver.nk.sitDown",
+          "contentHash": "d60a78c05105f4033729d43722b38b6341e8243c77fa08fcb8d8c4ff831bf359",
+          "contract": "nk.sitDown"
+        },
+        {
+          "id": "silver.nk.sit",
+          "contentHash": "2bcb96d7119a58c8569489830828504134b96c51d79f463403e811615c2f3fea",
+          "contract": "nk.sit"
+        },
+        {
+          "id": "silver.nk.lieDown",
+          "contentHash": "e523105d89f57b9741823257a9a460d8e84cb735d7fcaeae40a5feea6d8d6857",
+          "contract": "nk.lieDown"
+        },
+        {
+          "id": "silver.nk.doze",
+          "contentHash": "043b18e264c20d9f72fce15e89c5f8e292b5213efc30b728e488b94e86662962",
+          "contract": "nk.doze"
+        },
+        {
+          "id": "silver.nk.roll",
+          "contentHash": "7844eaea7b3966325e8cf68ef697a44cbf46cf16aadbc7ddbf9e11464b3f9fe2",
+          "contract": "nk.roll"
+        },
+        {
+          "id": "silver.nk.spinFall",
+          "contentHash": "5355d15cde8227e467d955bb5feed1fc9b6841f6e879fc6c6b1e20ca078aaea2",
+          "contract": "nk.spinFall"
+        },
+        {
+          "id": "silver.nk.prone",
+          "contentHash": "881de3224643a10d8e1a353ba17925748b76c06425e1cdad1607a5d7def48646",
+          "contract": "nk.prone"
+        },
+        {
+          "id": "silver.nk.lowerChin",
+          "contentHash": "ece736285496f3c5a7ec1c977c42efcb8b05c3cee1e26867e917329217c14767",
+          "contract": "nk.lowerChin"
+        },
+        {
+          "id": "silver.nk.chinDown",
+          "contentHash": "3ea1dd2b49a2e6559543d7a71f0947536a1304efa486499f52ce2fc86bf93281",
+          "contract": "nk.chinDown"
+        },
+        {
+          "id": "silver.nk.followFromSit",
+          "contentHash": "5d18d38c4edb8d9e565acbef019dec99d37ff7615b98de5fa19330ef5c1f5b7c",
+          "contract": "nk.followFromSit"
+        },
+        {
+          "id": "silver.nk.followFromProne",
+          "contentHash": "1dd207c69795542615d767ff60176a92b8e178e2ef58fdab0c39eccb65f844fe",
+          "contract": "nk.followFromProne"
+        },
+        {
+          "id": "silver.nk.followFromChinDown",
+          "contentHash": "3eb4fbef58246de9c2dc80a2b30c9dd5cfecd55a6782802d7b91b34874466553",
+          "contract": "nk.followFromChinDown"
+        },
+        {
+          "id": "silver.nk.sleep0",
+          "contentHash": "ae366ad1b7ef79c63f84734adb30d8c98e144f88ef2bb61771eb2c41656f1254",
+          "contract": "nk.sleep0"
+        },
+        {
+          "id": "silver.nk.sleep1",
+          "contentHash": "d8405b167efaac148de626a3068309dc712f4ec0a49fdb4322cad90a4e851bf8",
+          "contract": "nk.sleep1"
+        },
+        {
+          "id": "silver.nk.sleep2",
+          "contentHash": "0add2dae07e8f35391569c1fdcea07686c5538ad98a46f4d7308416a021fe7d0",
+          "contract": "nk.sleep2"
+        },
+        {
+          "id": "silver.nk.turn0",
+          "contentHash": "649a5249b1370ff6e055592ba35cd3baacb3f6587bdddc9d28c8c0ff592d024c",
+          "contract": "nk.turn0"
+        },
+        {
+          "id": "silver.nk.turn1",
+          "contentHash": "dc2f517e7d6f193e235cc9a24ea75929921f373fb397e1c16238823efcfdf17d",
+          "contract": "nk.turn1"
+        },
+        {
+          "id": "silver.nk.turn2",
+          "contentHash": "9a421e53cd8d2c84bc52c9195ed304f7836faab3f1f93029f914401d3d5aea97",
+          "contract": "nk.turn2"
+        },
+        {
+          "id": "silver.nk.wake0",
+          "contentHash": "055a2c2978dd99d2d9e0d693d85eab72925498557f62b57a81430426cc7bdb80",
+          "contract": "nk.wake0"
+        },
+        {
+          "id": "silver.nk.wake1",
+          "contentHash": "8d327b62f9fba9c8014fecc1f501fdb7ead54f67eb959bb6cb1ecfcac07f316c",
+          "contract": "nk.wake1"
+        },
+        {
+          "id": "silver.nk.wake2",
+          "contentHash": "31f19734585b54ff669b7f4693512b8dc30fd51ee6e3852e261294cf158e83cc",
+          "contract": "nk.wake2"
+        },
+        {
+          "id": "silver.nk.recover0",
+          "contentHash": "53236d7e3f6af94eb28e0a56492a59ca9676b6982533a5736bb02db2d024b0de",
+          "contract": "nk.recover0"
+        },
+        {
+          "id": "silver.nk.recover1",
+          "contentHash": "d14718f51fdf77605f2bb0ca720222712786771eade4c2226523e0402d2a21ac",
+          "contract": "nk.recover1"
+        },
+        {
+          "id": "silver.nk.recover2",
+          "contentHash": "23ef8ac206710d47ebd2dd8b9c83867079bc7f76bfea80d9c14de0739aed83bd",
+          "contract": "nk.recover2"
+        },
+        {
+          "id": "silver.nk.stretchRear0",
+          "contentHash": "0aab2243469692e52b53b6ae04aa5717f4b5ef3605b3d1f9365db47f8c7db303",
+          "contract": "nk.stretchRear0"
+        },
+        {
+          "id": "silver.nk.stretchRear1",
+          "contentHash": "f54695003c3c2094baa33b81bfcd55ee2e832e8aeed512b11151de33bba03218",
+          "contract": "nk.stretchRear1"
+        },
+        {
+          "id": "silver.nk.stretchRear2",
+          "contentHash": "ce35f48fff307afe92772dd8ed9ce287809325dd7a3af4bacf11cd88e1f40f92",
+          "contract": "nk.stretchRear2"
+        },
+        {
+          "id": "silver.nk.rearRecover0",
+          "contentHash": "c0e3d4e86c13b87cff083cc08a0cea2199449c1ef6b92b1d801889a29a76e80c",
+          "contract": "nk.rearRecover0"
+        },
+        {
+          "id": "silver.nk.rearRecover1",
+          "contentHash": "eeb22b84a92b710f21f548e4ca5c258b8910fde8b73850f2094ead3520a28781",
+          "contract": "nk.rearRecover1"
+        },
+        {
+          "id": "silver.nk.rearRecover2",
+          "contentHash": "4b215e6d99fce69b139ed40e3d401dd2b3d345920420f5def22405f02243d6e8",
+          "contract": "nk.rearRecover2"
+        }
+      ]
+    },
+    {
+      "key": "devon",
+      "coat": "devon",
+      "hookFamily": "devon",
+      "contentHash": "908518e0ee7f1e8345637a3963271c3da082c45e7e58ce24e85ce3493cd5daa0",
+      "capabilities": [
+        "cc.raster.leg-shade.v1",
+        "cc.raster.ear-lining.v1"
+      ],
+      "hooks": [
+        {
+          "name": "devon.pose",
+          "kind": "pose",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "3a5706a8ba46abb66b0d54aa5d9142398a31d6a658864020538db38fcd8e2513",
+          "sourceHash": "2915df6c4cc43c5af12e4cde4946438de576a09088406f8be96c5c9b67342ed6",
+          "stepLimit": 138,
+          "instructionCount": 153,
+          "upstreamHash": "079b8715bbc1c6c94e8051a8fb58f901ba21fd2abbde972edd6c9980dafbd649"
+        },
+        {
+          "name": "devon.ears",
+          "kind": "ears",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "f49951bb8223ca2c1d6d5a90da1c7eb485f7d31be2182249f748976acc77e63d",
+          "sourceHash": "83e1cd00f2ee60ca76dcfa99c02df7887b2cea9fe018b26dd0f6684539a34286",
+          "stepLimit": 116,
+          "instructionCount": 124,
+          "upstreamHash": "c63029c862c60f9d818b1ebeeddefb3b0d895b51bce6411d6f5ac1c37192c5b0"
+        },
+        {
+          "name": "devon.tailShape",
+          "kind": "tailShape",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "c39324bf8a128e3fccc7e57f5ffbf842347555a701c4875da32679d52c63be4e",
+          "sourceHash": "1357a588bc8dea7bec98a95eaa1edc18f80a5644076a21e772e7bfe70e79bc84",
+          "stepLimit": 42,
+          "instructionCount": 42,
+          "upstreamHash": "6368239957ccc98f168a0be2021c5294f641858695e433d3784ca9c3521e6aac"
+        },
+        {
+          "name": "devon.paint",
+          "kind": "paint",
+          "mode": "core+capability",
+          "capabilities": [
+            "cc.raster.leg-shade.v1",
+            "cc.raster.ear-lining.v1"
+          ],
+          "programHash": "1d839192f651f9e772930ddddeadc0fd7e1be8026f6a5081f762bf8dffbaf1ad",
+          "sourceHash": "cdc0249a8b4fb87c6cbdd989490e01a087a0176200e16cb8846c598f90699cde",
+          "stepLimit": 18,
+          "instructionCount": 18,
+          "upstreamHash": "8d40ef8e0e8164d218e29b3cc27258cee4772b38c1710601bad81b35378ec13e"
+        },
+        {
+          "name": "devon.face",
+          "kind": "face",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "5bbe2e9a8f68065d41816ab921c3e06594e73d713ee807f5beaf9270e2dffebc",
+          "sourceHash": "2796cc81d065976012796ef95305502bf7a02be40466b2ab05d7298c1776c02b",
+          "stepLimit": 107,
+          "instructionCount": 107,
+          "upstreamHash": "56d051b7778f824ce797565d5282b53e33feda35586184c5ab9777ac44ddbca5"
+        }
+      ],
+      "clips": [
+        {
+          "id": "devon.clip.idle",
+          "contentHash": "b7184c0d91411602ba7859af81326d730f205cf35fc5de550bc82e808ffdd9bf",
+          "contract": "clip.idle"
+        },
+        {
+          "id": "devon.clip.walk",
+          "contentHash": "5ee88481a5fb9650616728a879981f33b6c61995eaae4d3498e62d6ff56741fa",
+          "contract": "clip.walk"
+        },
+        {
+          "id": "devon.clip.run",
+          "contentHash": "6e4822639973cd9a9a24115fec4dc0a95a4d500ac69fd180639270da9012ec97",
+          "contract": "clip.run"
+        },
+        {
+          "id": "devon.clip.sit",
+          "contentHash": "361193e6bda6e6c49bca90273709ec289c40a3f6bcc1a570f7114704c8d6c42b",
+          "contract": "clip.sit"
+        },
+        {
+          "id": "devon.clip.loading",
+          "contentHash": "76aab0565fd6ea8d428711e035205b8505940b5bebe4cbbf6f684330ef6160e9",
+          "contract": "clip.loading"
+        },
+        {
+          "id": "devon.clip.lieDown",
+          "contentHash": "7a2b2edbc2fc2fa6beb94e24bf37c64f72742adc39012ef252afed07737c7fc5",
+          "contract": "clip.lieDown"
+        },
+        {
+          "id": "devon.clip.sleep",
+          "contentHash": "75495fa62d2c6b8eefdd6de75a37ae755ad83c274e807984bb15e6ef12efeaaf",
+          "contract": "clip.sleep"
+        },
+        {
+          "id": "devon.clip.wake",
+          "contentHash": "61acf66339be33245053388092486839fcfdc6902be99e984dfa3a7941220e90",
+          "contract": "clip.wake"
+        },
+        {
+          "id": "devon.clip.pawLeft",
+          "contentHash": "ad8ee6b774c8727fb5a527f17533acf0ff2694d5b0a304493ae82a138cf64624",
+          "contract": "clip.pawLeft"
+        },
+        {
+          "id": "devon.clip.pawRight",
+          "contentHash": "5a1547e187059d53a79c16dee24ebb3e612af9e386c5eeed4f8cb8cb212a8853",
+          "contract": "clip.pawRight"
+        },
+        {
+          "id": "devon.clip.pawBoth",
+          "contentHash": "a0002c93a160b16d381a8f78d5b9722999aa52506b82e3fcab77f43fcf1ef32d",
+          "contract": "clip.pawBoth"
+        },
+        {
+          "id": "devon.clip.spinFall",
+          "contentHash": "126db4e5d1b15c5e37c0d77fb381a80da07ff595d3775f38167dbeebe0c15dad",
+          "contract": "clip.spinFall"
+        },
+        {
+          "id": "devon.clip.purr360",
+          "contentHash": "55ad92cac585a10a35e4c703aa44f15a81583ca4889076b40ce43e69011419d7",
+          "contract": "clip.purr360"
+        },
+        {
+          "id": "devon.clip.stretch",
+          "contentHash": "2f975e855cb273f12bf5b8d1af0df8f3bb1dd271e8430ceecb1ac675dc0abe01",
+          "contract": "clip.stretch"
+        },
+        {
+          "id": "devon.clip.meow",
+          "contentHash": "a64ac21a145fdf3dfa1e317ea8a707276335c9d819a7476a2d7c86d6469864ca",
+          "contract": "clip.meow"
+        },
+        {
+          "id": "devon.clip.roll",
+          "contentHash": "ca0b05108a9f5945d4c56be6022c0aa01e73c2df0d660ac320f2c0458420207c",
+          "contract": "clip.roll"
+        },
+        {
+          "id": "devon.nk.pushIdle",
+          "contentHash": "08b071c2c7a3fa4590d96c1daa96047456f3d8af4224c7e582bde3877c3fb80a",
+          "contract": "nk.pushIdle"
+        },
+        {
+          "id": "devon.nk.idle",
+          "contentHash": "312fe3541d2e3e72310310fff98d550282085038e13ecea01247e33a04405392",
+          "contract": "nk.idle"
+        },
+        {
+          "id": "devon.nk.slowWalk",
+          "contentHash": "c9bf58442bfb84cede601c1c469beca667ef87f04d901e565a45fcf4b6d9af96",
+          "contract": "nk.slowWalk"
+        },
+        {
+          "id": "devon.nk.lastStep",
+          "contentHash": "0b4973bbf50ab68bf4644893fd75da73b73372fa64e467f6ee65dfeb0b3028f8",
+          "contract": "nk.lastStep"
+        },
+        {
+          "id": "devon.nk.pushLastStep",
+          "contentHash": "9ccac9b9805fc61224675df96cfcdbf719dbd581abd65b9c8ff8a6b1d42760db",
+          "contract": "nk.pushLastStep"
+        },
+        {
+          "id": "devon.nk.pushSlowWalk",
+          "contentHash": "15345cb7dbba1574bb26628801d3f1623052fab5512358dd82496d46dc761f64",
+          "contract": "nk.pushSlowWalk"
+        },
+        {
+          "id": "devon.nk.pushWalk",
+          "contentHash": "c8df0d55272f6ecaa758f38fe036290281ccb188720d43ed9f6330c76fb2e5ba",
+          "contract": "nk.pushWalk"
+        },
+        {
+          "id": "devon.nk.pushRun",
+          "contentHash": "f84605da5336cea654115f2df116f648935dd88f0fd8f6a0f9000f034a07c331",
+          "contract": "nk.pushRun"
+        },
+        {
+          "id": "devon.nk.sitDown",
+          "contentHash": "9add8773ea973ced020aba9fb608629d27f8448ad4e9e7239b07a338080aa7e3",
+          "contract": "nk.sitDown"
+        },
+        {
+          "id": "devon.nk.sit",
+          "contentHash": "aa924fa60a25f96bb9f3c6809d1cd5ee08649f3f41cdacf6d4eff48ec1fe3f51",
+          "contract": "nk.sit"
+        },
+        {
+          "id": "devon.nk.lieDown",
+          "contentHash": "ae4cd4a55a898aa570ce88450dc8d33f110d5d6b3578c2f2396515e3a1962c57",
+          "contract": "nk.lieDown"
+        },
+        {
+          "id": "devon.nk.doze",
+          "contentHash": "0e8b9ea617c4c5b8f95caa0ba0cc8d49ecdcec259dcf834824b0b48ad4981a63",
+          "contract": "nk.doze"
+        },
+        {
+          "id": "devon.nk.roll",
+          "contentHash": "7844eaea7b3966325e8cf68ef697a44cbf46cf16aadbc7ddbf9e11464b3f9fe2",
+          "contract": "nk.roll"
+        },
+        {
+          "id": "devon.nk.spinFall",
+          "contentHash": "5355d15cde8227e467d955bb5feed1fc9b6841f6e879fc6c6b1e20ca078aaea2",
+          "contract": "nk.spinFall"
+        },
+        {
+          "id": "devon.nk.prone",
+          "contentHash": "5854f074ba0aca8426408cd6630c3f55411267203705161b566ce0676c76c8a8",
+          "contract": "nk.prone"
+        },
+        {
+          "id": "devon.nk.lookLeft",
+          "contentHash": "6483d5097b6949bbe38dfa5fa2dff243c962b0aee8cd4ee6cd2ae03fad1f103d",
+          "contract": "nk.lookLeft"
+        },
+        {
+          "id": "devon.nk.lookRight",
+          "contentHash": "34fa1f068b1824b0860c08c0f79cea8c48c69c10076296d18759323e83edd288",
+          "contract": "nk.lookRight"
+        },
+        {
+          "id": "devon.nk.followFromSit",
+          "contentHash": "d2673a27248b70ac0eada9d97017b9758f12dcdd80ea525529a0162237837b7e",
+          "contract": "nk.followFromSit"
+        },
+        {
+          "id": "devon.nk.followFromProne",
+          "contentHash": "d85996e7e4c6ef35c73aa3413e5bb0a9b22a94a49547998ba55e6ccd7532cf21",
+          "contract": "nk.followFromProne"
+        },
+        {
+          "id": "devon.nk.jumpAfterWake",
+          "contentHash": "538f2c23847eb2fa075249b264a0b671d0bb43af61925aa054b948a84ee2d6f3",
+          "contract": "nk.jumpAfterWake"
+        },
+        {
+          "id": "devon.nk.sleep0",
+          "contentHash": "c5696ed92186ae8183db24d61b38df9d1176fc11a25d36ad7a84418746ef7657",
+          "contract": "nk.sleep0"
+        },
+        {
+          "id": "devon.nk.sleep1",
+          "contentHash": "a230fdb7babf9230cac58aa784dec5a7ee5042b6319016216064560000d48fc3",
+          "contract": "nk.sleep1"
+        },
+        {
+          "id": "devon.nk.turn0",
+          "contentHash": "b43dc6eec041f73a90fa9f2bd34a49473101dc4030e8f0d1dfbbaafd561ff3f8",
+          "contract": "nk.turn0"
+        },
+        {
+          "id": "devon.nk.turn1",
+          "contentHash": "54a86ab8f5609b835eb5aab4f7092c6dc7899cdd1ca1d096537d4c39387d8df0",
+          "contract": "nk.turn1"
+        },
+        {
+          "id": "devon.nk.wake0",
+          "contentHash": "f54be948ab16b555cf9fdcc9b9f8c570db7733fd1392f910d4b9cb89e7774b7a",
+          "contract": "nk.wake0"
+        },
+        {
+          "id": "devon.nk.wake1",
+          "contentHash": "43afee196dc15ef60922704d553c36c629b726862fcc50624a19122eac9c1d0d",
+          "contract": "nk.wake1"
+        },
+        {
+          "id": "devon.nk.recover0",
+          "contentHash": "884bcedbdcccdd7a9670921e7d6a383da33f84234122f2be8814e1e151e7d6f3",
+          "contract": "nk.recover0"
+        },
+        {
+          "id": "devon.nk.recover1",
+          "contentHash": "42d35f8ab5a8e8b2cb9a43e686b3ae2c69e4d854fd184ce94c56b938925d7399",
+          "contract": "nk.recover1"
+        },
+        {
+          "id": "devon.nk.stretchRear0",
+          "contentHash": "9c902b861ef8b76437172f06b9aea940c7219a10e6fa8b97c3ce95489a8c52bb",
+          "contract": "nk.stretchRear0"
+        },
+        {
+          "id": "devon.nk.stretchRear1",
+          "contentHash": "9c3e24ce08c0dd1369eee3d43153e6b98d4bd35d8fe139e8a365643ea974e22e",
+          "contract": "nk.stretchRear1"
+        },
+        {
+          "id": "devon.nk.rearRecover0",
+          "contentHash": "91bb883e1fe6888857a9ba57898df53d2f53218b87917d2c4584105dec824814",
+          "contract": "nk.rearRecover0"
+        },
+        {
+          "id": "devon.nk.rearRecover1",
+          "contentHash": "80f7697f3762d408b8483f264a6c379b993d89d44d309b625a82d989a58c7d11",
+          "contract": "nk.rearRecover1"
+        }
+      ]
+    },
+    {
+      "key": "longhair",
+      "coat": "longhair",
+      "hookFamily": "longhair",
+      "contentHash": "ad1eb68ac97b4e0e52344e31c61cd9413947f8c198a85a9a24e72dc9787518e7",
+      "capabilities": [
+        "cc.raster.leg-shade.v1",
+        "cc.raster.ear-lining.v1"
+      ],
+      "hooks": [
+        {
+          "name": "longhair.pose",
+          "kind": "pose",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "2c4cf5a6bf2668468fc401ef1c4acace8ec8a97d315eed12c500740dc3449d19",
+          "sourceHash": "55e5e6d9ea433d04cfae0fc7c92a87679fce36d3f45240f9bb090a2407e2f711",
+          "stepLimit": 138,
+          "instructionCount": 153,
+          "upstreamHash": "6df54919d57857a48a3bc1f15ac72967258909fbbe01abbef093169d2f4bfab2"
+        },
+        {
+          "name": "longhair.ears",
+          "kind": "ears",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "e5e278fde7408295a7c47d0893a6f5239d366335772bf4162f68c8b4a3ee27d7",
+          "sourceHash": "d225fe66166487e3633890f2c5b682527112a20a8dbfc3fcf4d31c567cf992c7",
+          "stepLimit": 116,
+          "instructionCount": 124,
+          "upstreamHash": "c63029c862c60f9d818b1ebeeddefb3b0d895b51bce6411d6f5ac1c37192c5b0"
+        },
+        {
+          "name": "longhair.lumps",
+          "kind": "lumps",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "317a613ce14c2bf37dc7a21c9cbb3cee9fcc50b754c397c52994966c0d47015a",
+          "sourceHash": "6d27bb4235668d35c63820e0bf081315943a78e340699661ad842d82c3468b0b",
+          "stepLimit": 68,
+          "instructionCount": 68,
+          "upstreamHash": "a8379afea28ebb58479ae0fffd419df7882733cb1ecb00129fd965bc0458db0a"
+        },
+        {
+          "name": "longhair.tailRadius",
+          "kind": "tailRadius",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "e5e1839530cbc7be83368988e913f6f4c09cdbc2db9c5b2d13051672d56acde7",
+          "sourceHash": "14da563efcda5b5731e35fe267ea15d7a00e65e8cd3e54b5563d29b9a5db72ca",
+          "stepLimit": 44,
+          "instructionCount": 44,
+          "upstreamHash": "a747a53d6f4e32fcd7fc4ae872474940ce2d19d3f3ba3a4241b3be31a80438f0"
+        },
+        {
+          "name": "longhair.paint",
+          "kind": "paint",
+          "mode": "core+capability",
+          "capabilities": [
+            "cc.raster.leg-shade.v1",
+            "cc.raster.ear-lining.v1"
+          ],
+          "programHash": "1d839192f651f9e772930ddddeadc0fd7e1be8026f6a5081f762bf8dffbaf1ad",
+          "sourceHash": "cdc0249a8b4fb87c6cbdd989490e01a087a0176200e16cb8846c598f90699cde",
+          "stepLimit": 18,
+          "instructionCount": 18,
+          "upstreamHash": "71490890018c06f75905158be90dbb2b9005f398ee25e821212c06ad625a7d58"
+        },
+        {
+          "name": "longhair.face",
+          "kind": "face",
+          "mode": "core",
+          "capabilities": [],
+          "programHash": "114274443e0a658281bc78a7813501b1d2c4b7d2a9843745557746dd979acda0",
+          "sourceHash": "1ede12e8639aab74335bb05498269dac4ba2d2f923cafb3b26058e312a344026",
+          "stepLimit": 107,
+          "instructionCount": 107,
+          "upstreamHash": "56d051b7778f824ce797565d5282b53e33feda35586184c5ab9777ac44ddbca5"
+        }
+      ],
+      "clips": [
+        {
+          "id": "longhair.clip.idle",
+          "contentHash": "b7184c0d91411602ba7859af81326d730f205cf35fc5de550bc82e808ffdd9bf",
+          "contract": "clip.idle"
+        },
+        {
+          "id": "longhair.clip.walk",
+          "contentHash": "5ee88481a5fb9650616728a879981f33b6c61995eaae4d3498e62d6ff56741fa",
+          "contract": "clip.walk"
+        },
+        {
+          "id": "longhair.clip.run",
+          "contentHash": "6e4822639973cd9a9a24115fec4dc0a95a4d500ac69fd180639270da9012ec97",
+          "contract": "clip.run"
+        },
+        {
+          "id": "longhair.clip.sit",
+          "contentHash": "361193e6bda6e6c49bca90273709ec289c40a3f6bcc1a570f7114704c8d6c42b",
+          "contract": "clip.sit"
+        },
+        {
+          "id": "longhair.clip.loading",
+          "contentHash": "76aab0565fd6ea8d428711e035205b8505940b5bebe4cbbf6f684330ef6160e9",
+          "contract": "clip.loading"
+        },
+        {
+          "id": "longhair.clip.lieDown",
+          "contentHash": "7a2b2edbc2fc2fa6beb94e24bf37c64f72742adc39012ef252afed07737c7fc5",
+          "contract": "clip.lieDown"
+        },
+        {
+          "id": "longhair.clip.sleep",
+          "contentHash": "75495fa62d2c6b8eefdd6de75a37ae755ad83c274e807984bb15e6ef12efeaaf",
+          "contract": "clip.sleep"
+        },
+        {
+          "id": "longhair.clip.wake",
+          "contentHash": "61acf66339be33245053388092486839fcfdc6902be99e984dfa3a7941220e90",
+          "contract": "clip.wake"
+        },
+        {
+          "id": "longhair.clip.pawLeft",
+          "contentHash": "ad8ee6b774c8727fb5a527f17533acf0ff2694d5b0a304493ae82a138cf64624",
+          "contract": "clip.pawLeft"
+        },
+        {
+          "id": "longhair.clip.pawRight",
+          "contentHash": "5a1547e187059d53a79c16dee24ebb3e612af9e386c5eeed4f8cb8cb212a8853",
+          "contract": "clip.pawRight"
+        },
+        {
+          "id": "longhair.clip.pawBoth",
+          "contentHash": "a0002c93a160b16d381a8f78d5b9722999aa52506b82e3fcab77f43fcf1ef32d",
+          "contract": "clip.pawBoth"
+        },
+        {
+          "id": "longhair.clip.spinFall",
+          "contentHash": "126db4e5d1b15c5e37c0d77fb381a80da07ff595d3775f38167dbeebe0c15dad",
+          "contract": "clip.spinFall"
+        },
+        {
+          "id": "longhair.clip.purr360",
+          "contentHash": "55ad92cac585a10a35e4c703aa44f15a81583ca4889076b40ce43e69011419d7",
+          "contract": "clip.purr360"
+        },
+        {
+          "id": "longhair.clip.stretch",
+          "contentHash": "2f975e855cb273f12bf5b8d1af0df8f3bb1dd271e8430ceecb1ac675dc0abe01",
+          "contract": "clip.stretch"
+        },
+        {
+          "id": "longhair.clip.meow",
+          "contentHash": "a64ac21a145fdf3dfa1e317ea8a707276335c9d819a7476a2d7c86d6469864ca",
+          "contract": "clip.meow"
+        },
+        {
+          "id": "longhair.clip.roll",
+          "contentHash": "ca0b05108a9f5945d4c56be6022c0aa01e73c2df0d660ac320f2c0458420207c",
+          "contract": "clip.roll"
+        },
+        {
+          "id": "longhair.nk.pushIdle",
+          "contentHash": "08b071c2c7a3fa4590d96c1daa96047456f3d8af4224c7e582bde3877c3fb80a",
+          "contract": "nk.pushIdle"
+        },
+        {
+          "id": "longhair.nk.idle",
+          "contentHash": "312fe3541d2e3e72310310fff98d550282085038e13ecea01247e33a04405392",
+          "contract": "nk.idle"
+        },
+        {
+          "id": "longhair.nk.slowWalk",
+          "contentHash": "c9bf58442bfb84cede601c1c469beca667ef87f04d901e565a45fcf4b6d9af96",
+          "contract": "nk.slowWalk"
+        },
+        {
+          "id": "longhair.nk.lastStep",
+          "contentHash": "0b4973bbf50ab68bf4644893fd75da73b73372fa64e467f6ee65dfeb0b3028f8",
+          "contract": "nk.lastStep"
+        },
+        {
+          "id": "longhair.nk.pushLastStep",
+          "contentHash": "9ccac9b9805fc61224675df96cfcdbf719dbd581abd65b9c8ff8a6b1d42760db",
+          "contract": "nk.pushLastStep"
+        },
+        {
+          "id": "longhair.nk.pushSlowWalk",
+          "contentHash": "15345cb7dbba1574bb26628801d3f1623052fab5512358dd82496d46dc761f64",
+          "contract": "nk.pushSlowWalk"
+        },
+        {
+          "id": "longhair.nk.pushWalk",
+          "contentHash": "c8df0d55272f6ecaa758f38fe036290281ccb188720d43ed9f6330c76fb2e5ba",
+          "contract": "nk.pushWalk"
+        },
+        {
+          "id": "longhair.nk.pushRun",
+          "contentHash": "f84605da5336cea654115f2df116f648935dd88f0fd8f6a0f9000f034a07c331",
+          "contract": "nk.pushRun"
+        },
+        {
+          "id": "longhair.nk.sitDown",
+          "contentHash": "de3516ac6f1bdd03c521e432877f72060e75335f34de77a419c04ca61e3c8ec1",
+          "contract": "nk.sitDown"
+        },
+        {
+          "id": "longhair.nk.sit",
+          "contentHash": "cb15abcec574d9ad16127db5a09736709453a989cc84d73c9f21151e12300905",
+          "contract": "nk.sit"
+        },
+        {
+          "id": "longhair.nk.lieDown",
+          "contentHash": "80ed4947f3f02a0e5c0227f0f947c76dd89002dd3a3149c80c4564a9dd47fd35",
+          "contract": "nk.lieDown"
+        },
+        {
+          "id": "longhair.nk.doze",
+          "contentHash": "fd502762ab8e9631bb4d7d6d87429f80f5345e9866dcdeb4a6faaa410bd09880",
+          "contract": "nk.doze"
+        },
+        {
+          "id": "longhair.nk.roll",
+          "contentHash": "7844eaea7b3966325e8cf68ef697a44cbf46cf16aadbc7ddbf9e11464b3f9fe2",
+          "contract": "nk.roll"
+        },
+        {
+          "id": "longhair.nk.spinFall",
+          "contentHash": "5355d15cde8227e467d955bb5feed1fc9b6841f6e879fc6c6b1e20ca078aaea2",
+          "contract": "nk.spinFall"
+        },
+        {
+          "id": "longhair.nk.prone",
+          "contentHash": "04bb1a098f69c3e856f185879acb68a9fc179a8035061579e82216c0a095817e",
+          "contract": "nk.prone"
+        },
+        {
+          "id": "longhair.nk.lookLeft",
+          "contentHash": "3c3ce5776365686754265446d991b77c094a306776b33a914432d1185f5e86a7",
+          "contract": "nk.lookLeft"
+        },
+        {
+          "id": "longhair.nk.lookRight",
+          "contentHash": "e5b4abbe887f38726a575b90a918790e77bef283e28d74ee6cccac04ac6e9ecf",
+          "contract": "nk.lookRight"
+        },
+        {
+          "id": "longhair.nk.followFromSit",
+          "contentHash": "27706fec71ff8f69e96c5ce02a701a339bdf85ca7ef7223138d0de84a9f23808",
+          "contract": "nk.followFromSit"
+        },
+        {
+          "id": "longhair.nk.followFromProne",
+          "contentHash": "158f6cd693f614f9761a91fc8d562adbddb1973066af4781efa93d1d8d1234e2",
+          "contract": "nk.followFromProne"
+        },
+        {
+          "id": "longhair.nk.sleep0",
+          "contentHash": "77c508550f4e14718219694f8d4405f2f9141f81b296d93e1d41e8e9d1823834",
+          "contract": "nk.sleep0"
+        },
+        {
+          "id": "longhair.nk.sleep1",
+          "contentHash": "c8b0faeeb105f418a1209360ac4d80223c122a8e98402ae7bfa0ffba65f902cf",
+          "contract": "nk.sleep1"
+        },
+        {
+          "id": "longhair.nk.sleep2",
+          "contentHash": "d9ee117f8c0309df7fb93f40e184a81c00801f90bea5c9098377a560ea75a844",
+          "contract": "nk.sleep2"
+        },
+        {
+          "id": "longhair.nk.turn0",
+          "contentHash": "be0cb9feab04710e9d4d4ea6975b1e370841130b0a53bccbdc8d2392711c0efc",
+          "contract": "nk.turn0"
+        },
+        {
+          "id": "longhair.nk.turn1",
+          "contentHash": "b3c2c024c648f7b9e142535f979bcbfc5ba0a6e07f1f62af7e346eac18d60ef3",
+          "contract": "nk.turn1"
+        },
+        {
+          "id": "longhair.nk.turn2",
+          "contentHash": "835c2d9897ab027517bbdcd0b37a18e1a06f126377079fab474835dfc36accd8",
+          "contract": "nk.turn2"
+        },
+        {
+          "id": "longhair.nk.wake0",
+          "contentHash": "4f4bee761910acd42b770bdac4f04a7b8de985ec65b9709af8ebb5bb6488363e",
+          "contract": "nk.wake0"
+        },
+        {
+          "id": "longhair.nk.wake1",
+          "contentHash": "b1dbdbdce4ff27eeb83d3ffbd3a04ca5ec16d61518ba60d938a211475b434bb6",
+          "contract": "nk.wake1"
+        },
+        {
+          "id": "longhair.nk.wake2",
+          "contentHash": "81a91cb958d3cf3f966924b0adde873aca5a788669afc212e7a0c8fea5f957fd",
+          "contract": "nk.wake2"
+        },
+        {
+          "id": "longhair.nk.recover0",
+          "contentHash": "151325c79d10fa2183f86a0ab317c3273d313a857bae408bfac1a058bac825c2",
+          "contract": "nk.recover0"
+        },
+        {
+          "id": "longhair.nk.recover1",
+          "contentHash": "0c47f534148f616f5e51afb40e7bd4693d7f76db04d55ca2e6d145704ce92e19",
+          "contract": "nk.recover1"
+        },
+        {
+          "id": "longhair.nk.recover2",
+          "contentHash": "3cb34f0dcadeaff40cf418e5cee005cd0d2692a19abb70e8f0fa976b19216f83",
+          "contract": "nk.recover2"
+        },
+        {
+          "id": "longhair.nk.stretchRear0",
+          "contentHash": "1bbac20de50df543cd0a19511ab5fd30dcbe4a51808c557769fe5da0aeef5a46",
+          "contract": "nk.stretchRear0"
+        },
+        {
+          "id": "longhair.nk.stretchRear1",
+          "contentHash": "cb1d3ccd583d56994d47ecc6fa51b24575bd8509eb0ebebc557dff519feac8f9",
+          "contract": "nk.stretchRear1"
+        },
+        {
+          "id": "longhair.nk.stretchRear2",
+          "contentHash": "94dc7cc587f054d5628bbb7b688e1309e0c5db51057d4fb3cd2224ffb2c87db3",
+          "contract": "nk.stretchRear2"
+        },
+        {
+          "id": "longhair.nk.rearRecover0",
+          "contentHash": "1326f637209ade1d2673dab6f37d3159fccfd2b81e3ff7157fba758e2365ad93",
+          "contract": "nk.rearRecover0"
+        },
+        {
+          "id": "longhair.nk.rearRecover1",
+          "contentHash": "8f7aa866b955ba0e0131a87e1753ef92ce54ca439af735d2ec5a06d01007830c",
+          "contract": "nk.rearRecover1"
+        },
+        {
+          "id": "longhair.nk.rearRecover2",
+          "contentHash": "c2f6e1d50995ea08e6add01338f91d948c2dee0b3b18b50822703aee617b8112",
+          "contract": "nk.rearRecover2"
+        }
+      ]
+    }
+  ]
+}

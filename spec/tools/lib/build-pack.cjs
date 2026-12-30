@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const {
-    SECTION, StringTableBuilder, encodePack, align8, sha256Hex,
+    SECTION, StringTableBuilder, encodePack, encodeCompressedPoolSection, align8, sha256Hex,
 } = require('./catpack.cjs');
 const { stableStringify } = require('./canonical.cjs');
 const { CAPABILITIES } = require('./capabilities.cjs');
@@ -60,7 +60,10 @@ function remapHookProgramCode(entry, fullCapIndexToPack) {
     return buf;
 }
 
-function buildPackModel({ skins, contracts, shared, skinData }) {
+function buildPackModel({ skins, contracts, shared, skinData, poolCompression = 'auto' }) {
+    if (!['auto', 'always', 'never'].includes(poolCompression)) {
+        throw new Error(`invalid poolCompression mode: ${poolCompression}`);
+    }
     const strings = new StringTableBuilder();
     const str = v => strings.add(v);
     str('');
@@ -366,7 +369,27 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
         { type: SECTION.SPECS, data: specsBuf, itemCount: specsBuf.length, stride: 0 },
     ];
 
-    const packBuffer = encodePack({ sections });
+    let finalSections = sections;
+    const densePackBuffer = encodePack({ sections });
+    const densePackBytes = densePackBuffer.length;
+    const usePoolCompression = poolCompression === 'always'
+        || (poolCompression === 'auto' && densePackBytes > 2800000);
+    if (usePoolCompression) {
+        finalSections = sections.map(s => {
+            if (s.type === SECTION.FRAMES) {
+                return encodeCompressedPoolSection({
+                    type: s.type, raw: s.data, itemCount: s.itemCount, stride: s.stride,
+                });
+            }
+            if (s.type === SECTION.TAILS) {
+                return encodeCompressedPoolSection({
+                    type: s.type, raw: s.data, itemCount: s.itemCount, stride: s.stride,
+                });
+            }
+            return s;
+        });
+    }
+    const packBuffer = encodePack({ sections: finalSections });
 
     return {
         packBuffer,
@@ -385,10 +408,14 @@ function buildPackModel({ skins, contracts, shared, skinData }) {
             hookPrograms: hookOrder.length,
             hookCodeBytes: hookCodeBuf.length,
             capabilities: capRegistry.length,
+            densePackBytes,
+            poolCompression: usePoolCompression ? 'deflate-planar-delta32-byteplane' : 'none',
         },
-        breakdown: sections.map(s => ({
+        breakdown: finalSections.map(s => ({
             type: s.type,
             byteLength: s.data.length,
+            uncompressedByteLength: s.uncompressedLength !== undefined ? s.uncompressedLength : s.data.length,
+            flags: s.flags || 0,
             itemCount: s.itemCount,
             stride: s.stride,
             paddedLength: align8(s.data.length),

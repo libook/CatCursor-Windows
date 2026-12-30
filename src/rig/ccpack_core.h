@@ -15,6 +15,7 @@
 #include <vector>
 #include "ccpack_json.h"
 #include "ccpack_skeleton.h"
+#include "../third_party/miniz_tinfl.h"
 
 namespace ccpack {
 
@@ -115,7 +116,7 @@ enum : uint32_t {
     SEC_EVENT_SLOTS = 0x0050, SEC_EVENT_CANDIDATES = 0x0051
 };
 
-struct Section { uint32_t type = 0, offset = 0, length = 0, itemCount = 0, stride = 0, crc = 0; uint16_t version = 0, flags = 0; };
+struct Section { uint32_t type = 0, offset = 0, length = 0, itemCount = 0, stride = 0, crc = 0; uint16_t version = 0, flags = 0; uint32_t rawLength = 0; };
 struct Warning { std::string code, detail; JValue toJson() const { JValue j = JValue::obj(); j["code"] = JValue::str(code); if (!detail.empty()) j["detail"] = JValue::str(detail); return j; } };
 struct Clip { std::string id, contract; uint32_t contractIndex = 0, frameStart = 0, frameCount = 0; double duration = 0; bool loop = false; };
 struct Contract { std::string id, role, placement, gaitFamily, transition; uint16_t version = 0; };
@@ -134,6 +135,7 @@ struct FrameRec { float pose[73]; int32_t tailIndex; };
 
 struct Pack {
     std::vector<uint8_t> owned_;
+    std::unordered_map<uint32_t, std::vector<uint8_t>> inflated_;
     const uint8_t* data_ = nullptr;
     size_t size_ = 0;
     bool owns_ = false;
@@ -155,7 +157,43 @@ struct Pack {
     JValue specs_ = JValue::obj();
 
     const Section* section(uint32_t t) const { for (const auto& s : sections_) if (s.type == t) return &s; return nullptr; }
-    const uint8_t* secPtr(const Section* s) const { return s ? data_ + s->offset : nullptr; }
+    const uint8_t* secPtr(const Section* s) const {
+        if (!s) return nullptr;
+        auto it = inflated_.find(s->type);
+        if (it != inflated_.end()) return it->second.data();
+        return data_ + s->offset;
+    }
+    bool inflatePoolSection(const Section& s, std::vector<uint8_t>& decoded, std::string& err) const {
+        const uint32_t f = s.flags;
+        if (f != 0x0001u && f != 0x000fu) { err = "unsupported section flags"; return false; }
+        if (f == 0x000fu && s.type != SEC_FRAMES && s.type != SEC_TAILS) { err = "pool transform flags on non-pool section"; return false; }
+        const uint64_t rawLen = (uint64_t)s.itemCount * s.stride;
+        if (rawLen > 64ull * 1024ull * 1024ull) { err = "uncompressed section too large"; return false; }
+        std::vector<uint8_t> tmp((size_t)rawLen);
+        const uint8_t* src = data_ + s.offset;
+        size_t got = tinfl_decompress_mem_to_mem(tmp.data(), tmp.size(), src, s.length, 0);
+        if (got == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED || got != rawLen) { err = "section DEFLATE inflate failed"; return false; }
+        if (f == 0x0001u) { decoded = std::move(tmp); return true; }
+        if (s.stride % 4 != 0) { err = "pool stride not 4-byte aligned"; return false; }
+        const uint32_t count = s.itemCount, fields = s.stride / 4;
+        decoded.assign((size_t)rawLen, 0);
+        std::vector<uint32_t> words(count);
+        size_t pos = 0;
+        for (uint32_t c = 0; c < fields; c++) {
+            std::fill(words.begin(), words.end(), 0u);
+            for (uint32_t b = 0; b < 4; b++) {
+                for (uint32_t i = 0; i < count; i++) words[i] |= (uint32_t)tmp[pos++] << (b * 8);
+            }
+            uint32_t prev = 0;
+            for (uint32_t i = 0; i < count; i++) {
+                prev += words[i];
+                uint8_t* dst = decoded.data() + (size_t)i * s.stride + c * 4;
+                dst[0] = (uint8_t)(prev & 0xff); dst[1] = (uint8_t)((prev >> 8) & 0xff);
+                dst[2] = (uint8_t)((prev >> 16) & 0xff); dst[3] = (uint8_t)((prev >> 24) & 0xff);
+            }
+        }
+        return true;
+    }
     std::string str(uint32_t off) const { auto it = strings_.find(off); return it == strings_.end() ? std::string() : it->second; }
 
     static bool loadFile(const std::string& path, Pack& out, std::string& err) {
@@ -201,7 +239,8 @@ struct Pack {
             uint32_t reserved = rd32(e + 28);
             if (i && s.type <= prevType) { err = "ToC not strictly sorted"; return false; }
             prevType = s.type;
-            if (s.flags != 0 || reserved != 0) { err = "section entry flags/reserved must be 0"; return false; }
+            if (reserved != 0) { err = "section entry reserved must be 0"; return false; }
+            if (s.flags != 0 && s.flags != 0x0001u && s.flags != 0x000fu) { err = "unsupported section flags"; return false; }
             if ((s.offset & 7u) != 0 || (uint64_t)s.offset + s.length > n) { err = "section range/alignment invalid"; return false; }
             if (s.offset < 64 && s.length != 0) { err = "section overlaps header"; return false; }
             if ((uint64_t)s.offset < (uint64_t)toc + (uint64_t)count * 32 && s.length) { err = "section overlaps ToC"; return false; }
@@ -209,6 +248,14 @@ struct Pack {
                 if (s.length && o.length && s.offset < o.offset + o.length && o.offset < s.offset + s.length) { err = "sections overlap"; return false; }
             }
             if (crc32(p + s.offset, s.length) != s.crc) { err = "section CRC32 mismatch"; return false; }
+            s.rawLength = s.length;
+            if (s.flags != 0) {
+                if (s.type != SEC_FRAMES && s.type != SEC_TAILS) { err = "compressed section must be FRAMES/TAILS"; return false; }
+                std::vector<uint8_t> decoded;
+                if (!out.inflatePoolSection(s, decoded, err)) return false;
+                s.rawLength = (uint32_t)decoded.size();
+                out.inflated_[s.type] = std::move(decoded);
+            }
             out.sections_.push_back(s);
         }
         const uint32_t required[] = {SEC_STRINGS, SEC_FRAMES, SEC_TAILS, SEC_SKINS, SEC_CLIPS, SEC_CONTRACTS, SEC_CAP_REFS, SEC_CAPABILITIES, SEC_HOOK_PROGRAMS, SEC_HOOK_CODE, SEC_EVENT_SLOTS, SEC_EVENT_CANDIDATES};
@@ -217,8 +264,10 @@ struct Pack {
             const Section* s = out.section(required[i]);
             if (!s) { err = "missing required section 0x" + std::to_string(required[i]); return false; }
             if (s->version != 1) { err = "unsupported known section version"; return false; }
+            if (s->rawLength != s->length && s->type != SEC_FRAMES && s->type != SEC_TAILS && s->type != SEC_SPECS) { err = "unexpected compressed section"; return false; }
             if (strides[i] && s->stride != strides[i]) { err = "unexpected section stride"; return false; }
-            if (required[i] == SEC_HOOK_CODE && s->itemCount != s->length) { err = "HOOK_CODE itemCount != byteLength"; return false; }
+            if (strides[i] && (uint64_t)s->itemCount * s->stride != s->rawLength) { err = "section raw length/count mismatch"; return false; }
+            if (required[i] == SEC_HOOK_CODE && s->itemCount != s->rawLength) { err = "HOOK_CODE itemCount != byteLength"; return false; }
         }
         for (const auto& s : out.sections_) {
             bool known = false;
@@ -236,16 +285,16 @@ struct Pack {
         const Section* ss = section(SEC_STRINGS);
         const uint8_t* sp = secPtr(ss);
         size_t pos = 0;
-        while (pos < ss->length) {
-            if (pos + 2 > ss->length) { err = "truncated string table"; return false; }
+        while (pos < ss->rawLength) {
+            if (pos + 2 > ss->rawLength) { err = "truncated string table"; return false; }
             uint16_t len = rd16(sp + pos);
-            if (pos + 2 + len > ss->length) { err = "truncated string entry"; return false; }
+            if (pos + 2 + len > ss->rawLength) { err = "truncated string entry"; return false; }
             strings_[(uint32_t)pos] = std::string((const char*)sp + pos + 2, len);
             pos += 2 + len;
         }
         if (strings_.empty() || !strings_.count(0) || !strings_[0].empty()) { err = "string table entry 0 must be empty"; return false; }
         const Section* fs = section(SEC_FRAMES);
-        if ((uint64_t)fs->itemCount * 296 != fs->length) { err = "FRAMES length/count mismatch"; return false; }
+        if ((uint64_t)fs->itemCount * 296 != fs->rawLength) { err = "FRAMES length/count mismatch"; return false; }
         const uint8_t* fp = secPtr(fs);
         frames_.resize(fs->itemCount);
         for (uint32_t i = 0; i < fs->itemCount; i++) {
@@ -253,7 +302,7 @@ struct Pack {
             frames_[i].tailIndex = rdi32(fp + i * 296 + 292);
         }
         const Section* ts = section(SEC_TAILS);
-        if ((uint64_t)ts->itemCount * 156 != ts->length) { err = "TAILS length/count mismatch"; return false; }
+        if ((uint64_t)ts->itemCount * 156 != ts->rawLength) { err = "TAILS length/count mismatch"; return false; }
         const uint8_t* tp = secPtr(ts);
         tails_.resize((size_t)ts->itemCount * 39);
         for (size_t i = 0; i < tails_.size(); i++) tails_[i] = rdf32(tp + i * 4);

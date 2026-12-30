@@ -38,7 +38,9 @@ function readPack(buf) {
     const sec = new Map();
     for (let i = 0; i < header.sectionCount; i++) {
         const e = cp.decodeTocEntry(buf, header.tocOffset + i * 32);
-        sec.set(e.type, { ...e, data: buf.subarray(e.offset, e.offset + e.length) });
+        const stored = buf.subarray(e.offset, e.offset + e.length);
+        const decoded = e.flags === 0 ? stored : cp.decodeSectionData(stored, e).data;
+        sec.set(e.type, { ...e, storedLength: e.length, rawLength: decoded.length, data: decoded });
     }
     const st = cp.parseStringTable(sec.get(cp.SECTION.STRINGS).data);
     const smap = new Map(st.entries.map(e => [e.offset, e.value]));
@@ -414,7 +416,7 @@ function evalRequest(model, manifest, req, opts = {}) {
         legFR: { knee: v3(sk.legFR.knee), paw: v3(sk.legFR.paw), foot: v3(sk.legFR.foot) },
         legBL: { knee: v3(sk.legBL.knee), paw: v3(sk.legBL.paw), foot: v3(sk.legBL.foot) },
         legBR: { knee: v3(sk.legBR.knee), paw: v3(sk.legBR.paw), foot: v3(sk.legBR.foot) },
-        tail: { t0: v3(sk.tail0), t3: v3(sk.tail3), t6: v3(sk.tail6), t12: v3(sk.tail12) },
+        tail: { t0: v3(sk.tail[0]), t3: v3(sk.tail[3]), t6: v3(sk.tail[6]), t12: v3(sk.tail[12]) },
         headAxisX: v3(sk.headAxes.x), headAxisY: v3(sk.headAxes.y), headAxisZ: v3(sk.headAxes.z),
     };
     const result = {

@@ -65,6 +65,7 @@ struct LegNode { SVec hip, knee, paw, foot, toe, dir, floor; int side = 1; bool 
 struct EarNode { SVec base, tip; };
 struct MorphEar { double x=0, y=0, z=0, a=0, b=0, hw=0, hh=0, th=0; };
 typedef void (*EarFn)(int side, const cc::Pose::Ear&, const void* ctx, std::vector<MorphEar>& out);
+typedef double (*TailRadiusFn)(double u, const void* ctx, const AnimalCfg& spec);
 struct Skeleton {
     RootXf F;
     SVec root, pelvis, spine, chest, neck, mid, neckCtl, back, head;
@@ -123,7 +124,8 @@ inline EarShape earShape(double side, double pitch, double splay, double y) {
     return {side * (e + T), a + R, c + iA, (fo + fi) / 2.0, th, h, side * p};
 }
 
-inline Skeleton solveSkeleton(const cc::Pose& Q, const AnimalCfg& spec, EarFn earFn = nullptr, const void* earCtx = nullptr) {
+inline Skeleton solveSkeleton(const cc::Pose& Q, const AnimalCfg& spec, EarFn earFn = nullptr, const void* earCtx = nullptr,
+                              TailRadiusFn tailRadiusFn = nullptr, const void* tailRadiusCtx = nullptr) {
     Skeleton o;
     RootXf y = ccpack::makeRootXf(Q.root);
     SVec F = {Q.pelvis.x, Q.pelvis.y, Q.pelvis.z};
@@ -231,7 +233,8 @@ inline Skeleton solveSkeleton(const cc::Pose& Q, const AnimalCfg& spec, EarFn ea
             SVec cV = TA[n - 1];
             SVec UV = cV + MA * aA;
             double tailU = cc::clamp(n, 0.0, spec.tailN) / spec.tailN;
-            double rad = cc::lerp(spec.tailR0, spec.tailR1, std::pow(tailU, 0.9));
+            double rad = tailRadiusFn ? tailRadiusFn(tailU, tailRadiusCtx, spec)
+                                      : cc::lerp(spec.tailR0, spec.tailR1, std::pow(tailU, 0.9));
             double dV = NA + rad;
             if (Cq && UV.y < dV) {
                 SVec GV = UV, FV = x;

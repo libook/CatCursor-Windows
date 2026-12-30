@@ -53,32 +53,40 @@ function loadRenderers() {
     require(path.join(SRC, 'calico.js'));
     require(path.join(SRC, 'golden.js'));
     require(path.join(SRC, 'cat_models.cjs'));
-    require(path.join(SRC, 'breed_rest.cjs'));
+    const breedRest = require(path.join(SRC, 'breed_rest.cjs'));
     const local = { CatRig: globalThis.CatRig, CatClips: globalThis.CatClips, CatPose: globalThis.CatPose };
     const upstreamAnim = { console };
     upstreamAnim.globalThis = upstreamAnim;
     vm.createContext(upstreamAnim);
     vm.runInContext(fs.readFileSync(path.join(SRC, 'animals.js'), 'utf8'), upstreamAnim, { filename: 'animals.js' });
     const skins = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'rig', 'skins.json'), 'utf8'));
-    return { createCanvas, stylePose, local, upstreamAnim, skins };
+    return { createCanvas, stylePose, local, upstreamAnim, skins, breedRest };
 }
+
+const CE = Math.cos(22 * Math.PI / 180);
 
 function renderPackPose(env, skinDef, poseArray, frameGeom) {
     const isUp = skinDef.rig === 'upstream';
     const rig = isUp ? env.upstreamAnim : env.local;
     const animal = rig.CatRig.ANIMALS[skinDef.animal] || rig.CatRig.ANIMALS[skinDef.coat];
     const animalScale = Number(animal && animal.scale) || 1;
+    const board = Number(frameGeom && frameGeom.board) || 0;
+    const liftHeight = Number(frameGeom && frameGeom.height) || 0;
     const canvas = env.createCanvas(600, 600);
     const ctx = canvas.getContext('2d');
     ctx.resetTransform();
     ctx.clearRect(0, 0, 600, 600);
     ctx.save();
-    ctx.translate(300, 300 - 2 * animalScale * (Number(frameGeom && frameGeom.height) || 0));
+    ctx.translate(300, 300);
     ctx.scale(2 * animalScale, 2 * animalScale);
+    if (board > 0 && env.breedRest && env.breedRest.drawBoard) env.breedRest.drawBoard(ctx, board);
+    ctx.save();
+    if (liftHeight !== 0) ctx.translate(0, -CE * liftHeight);
     const pose = ref.reconstructPose(poseArray);
     const P = rig.CatPose.make ? rig.CatPose.make(pose) : pose;
     rig.CatRig.coat = skinDef.coat;
     rig.CatRig.draw(ctx, P, { coat: skinDef.coat });
+    ctx.restore();
     ctx.restore();
     const img = ctx.getImageData(0, 0, 600, 600).data;
     const raw = Buffer.alloc(600 * 600 * 4);
@@ -123,6 +131,33 @@ function main() {
                 id: `contract.${skinKey}.${clip.contract}`, request: req,
                 coverage: { kind: 'contract', contract: clip.contract, skinKey }, expected: roundFloats(r.result),
             });
+            // Extra L1 vector at the highest board/lift frame of any rest clip
+            // that carries non-zero rest geometry (batch-4 high-board cat).
+            let bestAbs = -1, bestScore = 0, bestBoard = 0, bestHeight = 0;
+            for (let abs = 0; abs < clip.frameCount; abs++) {
+                const fr = ref.frameAt(model, clip, abs);
+                const score = Math.abs(fr.board) + Math.abs(fr.height);
+                if ((fr.board > 0 || fr.height > 0) && score > bestScore) {
+                    bestScore = score; bestAbs = abs; bestBoard = fr.board; bestHeight = fr.height;
+                }
+            }
+            if (bestAbs >= 0) {
+                const count = SHARED_SHAPES[clip.contract] ? SHARED_SHAPES[clip.contract][1] : clip.frameCount;
+                const dirs = clip.frameCount / count;
+                const yi = Math.floor(bestAbs / count);
+                const fi = bestAbs % count;
+                const greq = { skinKey, clipId: clip.contract, yawIndex: yi, direction: dirs, frame: fi };
+                const gr = ref.evalRequest(model, manifest, greq, { upstream });
+                vectors.push({
+                    id: `geometry.${skinKey}.${clip.contract}.f${fi}`,
+                    request: greq,
+                    coverage: {
+                        kind: 'geometry', skinKey, contract: clip.contract,
+                        board: bestBoard, height: bestHeight, frame: bestAbs,
+                    },
+                    expected: roundFloats(gr.result),
+                });
+            }
         }
     }
     const seenFamilies = new Set();
@@ -219,6 +254,35 @@ function main() {
                 category, skipCount: 0, nonEmptyPixels: nz,
             });
             newCount++;
+            // Ensure high-board / lifted rest frames get their own visual golden
+            // (mid-frame sampling alone misses the board perch / ascent frames).
+            let bestAbs = -1, bestScore = 0;
+            for (let fi = 0; fi < clip.frameCount; fi++) {
+                const fr2 = ref.frameAt(model, clip, fi);
+                const score = Math.abs(fr2.board) + Math.abs(fr2.height);
+                if ((fr2.board > 0 || fr2.height > 0) && score > bestScore) { bestScore = score; bestAbs = fi; }
+            }
+            if (bestAbs >= 0 && bestAbs !== abs) {
+                const nf = bestAbs % count;
+                const ny = Math.floor(bestAbs / count);
+                const fr2 = ref.frameAt(model, clip, bestAbs);
+                const geom2 = fr2.geometry || fr2.geom || fr2;
+                const raw2 = renderPackPose(env, skinDef, fr2.pose, geom2);
+                let nz2 = 0;
+                for (let i = 3; i < raw2.length; i += 4) if (raw2[i]) nz2++;
+                if (!nz2) throw new Error(`empty highboard golden ${skinKey}.${clip.contract}`);
+                const hid = `highboard.${skinKey}.${clip.contract}.y${ny}.f${nf}`;
+                const gz2 = zlib.gzipSync(raw2, { level: 9 });
+                const hfile = `${hid}.rgba.gz`;
+                fs.writeFileSync(path.join(IMAGES, hfile), gz2);
+                goldens.push({
+                    id: hid, image: `images/${hfile}`, width: 600, height: 600, imageBytes: raw2.length,
+                    imageSha256: sha(raw2), imageCompressedBytes: gz2.length,
+                    request: { skinKey, clipId: clip.contract, yawIndex: ny, direction: dirs, frame: nf, width: 600, height: 600 },
+                    category, skipCount: 0, nonEmptyPixels: nz2,
+                });
+                newCount++;
+            }
         }
     }
 

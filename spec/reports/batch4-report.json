@@ -1,0 +1,406 @@
+{
+  "ticket": 33,
+  "generatedAt": "2026-12-30T16:56:38.112Z",
+  "batch4Pack": {
+    "path": "spec/generated/batch4.ccpack",
+    "rawBytes": 2412944,
+    "rawSha256": "1f858ba676213ccb93df13c3f6ce4551b2a12799ed8b377b4e9e55fada4d9812",
+    "deflateBytes": 424387,
+    "rawBudget": 2800000,
+    "deflateBudget": 700000,
+    "rawOk": true,
+    "deflateOk": true,
+    "embeddedBytes": null,
+    "pool": {
+      "frames": 7289,
+      "clips": 155,
+      "tailRefs": 2447,
+      "uniqueTailCurves": 1395,
+      "hookPrograms": 16,
+      "capabilities": 3
+    },
+    "skins": [
+      {
+        "key": "silver",
+        "clips": 54,
+        "capabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1",
+          "cc.raster.tail-material.v1"
+        ],
+        "hooks": [
+          "silver.pose",
+          "silver.ears",
+          "silver.paint",
+          "silver.face",
+          "silver.tailPaint"
+        ]
+      },
+      {
+        "key": "devon",
+        "clips": 48,
+        "capabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ],
+        "hooks": [
+          "devon.pose",
+          "devon.ears",
+          "devon.tailShape",
+          "devon.paint",
+          "devon.face"
+        ]
+      },
+      {
+        "key": "longhair",
+        "clips": 53,
+        "capabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ],
+        "hooks": [
+          "longhair.pose",
+          "longhair.ears",
+          "longhair.lumps",
+          "longhair.tailRadius",
+          "longhair.paint",
+          "longhair.face"
+        ]
+      }
+    ]
+  },
+  "fullPack": {
+    "path": "spec/generated/animals.ccpack",
+    "rawBytes": 553472,
+    "rawSha256": "848363ba18dd700afeb16d34136b39623efed1c09a2e40cce17ad03eef9757a2",
+    "deflateBytes": 413598,
+    "rawBudget": 2800000,
+    "deflateBudget": 700000,
+    "rawOk": true,
+    "deflateOk": true,
+    "embeddedPath": "spec/generated/embedded/animals.ccpack.deflate",
+    "embeddedBytes": 412701,
+    "pool": {
+      "frames": 18258,
+      "clips": 493,
+      "tailRefs": 3051,
+      "uniqueTailCurves": 1685,
+      "hookPrograms": 45,
+      "capabilities": 7
+    },
+    "skinCount": 15,
+    "sectionEncoding": {
+      "frames": {
+        "flags": "0x000F",
+        "transform": "planar + delta32 + byteplane + raw DEFLATE(level 9)"
+      },
+      "tails": {
+        "flags": "0x000F",
+        "transform": "planar + delta32 + byteplane + raw DEFLATE(level 9)"
+      },
+      "densePackBytes": 5820200
+    }
+  },
+  "conformance": {
+    "report": "spec/reports/batch4-conformance.json",
+    "ok": true,
+    "summary": {
+      "pass": 645,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "pack": {
+      "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\batch4.ccpack",
+      "bytes": 2412944,
+      "sha256": "1f858ba676213ccb93df13c3f6ce4551b2a12799ed8b377b4e9e55fada4d9812"
+    },
+    "l1": {
+      "pass": true,
+      "total": 188
+    },
+    "l2": {
+      "sampleCount": 456,
+      "skippedCount": 0,
+      "pass": true,
+      "avgMae": 0.9184206329163491,
+      "avgPsnr": 37.87183886165403,
+      "worstMae": 1.357704460283636,
+      "limits": {
+        "avgMae": 1.5,
+        "avgPsnr": 34,
+        "worstMae": 3
+      }
+    },
+    "categories": {
+      "classic": 324,
+      "capability": 7,
+      "push": 15,
+      "rest": 92,
+      "highboard": 18
+    },
+    "highboardGoldens": 18,
+    "highboardGeometryVectors": 19,
+    "tailPool": {
+      "frames": 7289,
+      "tailRefs": 2447,
+      "uniqueTailCurves": 1395
+    }
+  },
+  "capabilityDegrade": {
+    "report": "spec/reports/batch4-capability-degrade.json",
+    "ok": true,
+    "summary": {
+      "pass": 0,
+      "fail": 0,
+      "skipped": 7,
+      "degradedPass": 7,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "capabilities": {
+      "cc.raster.coat-calico.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.coat-mask.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.fur-shade.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.vector.canine-paint.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.leg-shade.v1": {
+        "declared": false,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 3,
+        "degradedPass": 3,
+        "degradedFail": 0
+      },
+      "cc.raster.tail-material.v1": {
+        "declared": false,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 1,
+        "degradedPass": 1,
+        "degradedFail": 0
+      },
+      "cc.raster.ear-lining.v1": {
+        "declared": false,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 3,
+        "degradedPass": 3,
+        "degradedFail": 0
+      }
+    },
+    "entries": [
+      {
+        "id": "capability.cc.raster.leg-shade.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1",
+          "cc.raster.tail-material.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.tail-material.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1",
+          "cc.raster.tail-material.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1.silver",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1",
+          "cc.raster.tail-material.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.leg-shade.v1.devon",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1.devon",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.leg-shade.v1.longhair",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.leg-shade.v1",
+          "cc.raster.ear-lining.v1"
+        ]
+      }
+    ]
+  },
+  "performance": {
+    "batch4Bench": {
+      "engine": {
+        "name": "catcursor-cpp",
+        "stack": "cpp",
+        "version": "1.9.0"
+      },
+      "packBytes": 2412944,
+      "summary": {
+        "evalTotalMs": 25.029199957847595,
+        "firstFrameMs": 1.0598999857902527,
+        "fps": 2735.977865886463,
+        "memoryMiB": 14.25390625,
+        "singleFrameMsP50": 0.3655000329017639,
+        "singleFrameMsP95": 0.604699969291687,
+        "skinSwitchMs": 0.604699969291687,
+        "steadyCpuPercent": 93.83264019598762
+      },
+      "workloads": [
+        {
+          "iterations": 60,
+          "metrics": {
+            "evalTotalMs": 25.029199957847595,
+            "firstFrameMs": 1.0598999857902527,
+            "fps": 2735.977865886463,
+            "memoryMiB": 14.25390625,
+            "singleFrameMsP50": 0.3655000329017639,
+            "singleFrameMsP95": 0.604699969291687,
+            "skinSwitchMs": 0.604699969291687,
+            "steadyCpuPercent": 93.83264019598762
+          },
+          "name": "eval-pack"
+        }
+      ]
+    },
+    "fullBench": {
+      "engine": {
+        "name": "catcursor-cpp",
+        "stack": "cpp",
+        "version": "1.9.0"
+      },
+      "packBytes": 553472,
+      "summary": {
+        "evalTotalMs": 21.755500078201294,
+        "firstFrameMs": 0.26249998807907104,
+        "fps": 3528.581520919569,
+        "memoryMiB": 21.41796875,
+        "singleFrameMsP50": 0.2833999991416931,
+        "singleFrameMsP95": 0.7576000094413757,
+        "skinSwitchMs": 0.7576000094413757,
+        "steadyCpuPercent": 91.44924084622966
+      },
+      "workloads": [
+        {
+          "iterations": 60,
+          "metrics": {
+            "evalTotalMs": 21.755500078201294,
+            "firstFrameMs": 0.26249998807907104,
+            "fps": 3528.581520919569,
+            "memoryMiB": 21.41796875,
+            "singleFrameMsP50": 0.2833999991416931,
+            "singleFrameMsP95": 0.7576000094413757,
+            "skinSwitchMs": 0.7576000094413757,
+            "steadyCpuPercent": 91.44924084622966
+          },
+          "name": "eval-pack"
+        }
+      ]
+    },
+    "coldRenderBatch4": {
+      "p50": 117.8685,
+      "p95": 129.3488,
+      "samples": 30
+    },
+    "coldRenderFull": {
+      "p50": 110.8203,
+      "p95": 120.6048,
+      "samples": 20
+    },
+    "regressionLimits": {
+      "singleFrameMsP50": 5,
+      "singleFrameMsP95": 5,
+      "firstFrameMs": 5,
+      "skinSwitchMs": 5,
+      "coldProcessP95": 500
+    },
+    "regressionOk": true
+  },
+  "distribution": {
+    "exePath": "tests/native/build/appcheck/CatCursor.exe",
+    "exeBytes": 6734848,
+    "exeDeflateBytes": 3721953,
+    "zipBytes": 3756465,
+    "targetBytes": 3500000,
+    "hardCapBytes": 3800000,
+    "targetOk": false,
+    "hardCapOk": true,
+    "zipTargetOk": false,
+    "zipHardCapOk": true,
+    "sizeNote": "single consolidated pack replaces three per-batch resources; MSVC /O1 /GL /Gy + /LTCG keeps the exe under the 3.8 MB hard cap. The 3.5 MB target remains a stretch goal until #34 retires the legacy render path."
+  },
+  "validation": {
+    "l0l1l2": "spec/reports/batch4-conformance.json: 645/645 pass (188 L1 + 456 L2; 324 classic + 107 rest + 15 push + 7 capability + 18 high-board extras)",
+    "capabilityToggle": "7/7 capability entries status=skipped, capabilityMode=degrade, degradeOk=true; every disable emits capability_skipped and keeps remaining pixels non-empty",
+    "placement": "tests/native/placement_test.exe: all 15 skins PASS including devon board/lift new rig",
+    "localBake": "isolated LOCALAPPDATA bake probe: calico/panda/maodie/retriever/silver/devon(NK_Doze)/longhair(NK_Sit) wrote 7 PNG cache records, 0 failures, baked-mode reads valid",
+    "hostProbe": "embedded animals.ccpack probe: all 15 skins enabled=1/eval=1; devon nk.doze board=1 height=113; silver nk.doze and longhair nk.sit eval ok",
+    "nodeTests": "spec/tests/batch4.test.cjs + full spec/tests suite"
+  }
+}

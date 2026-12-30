@@ -123,6 +123,25 @@ static bool replayCommands(const JValue& cmds, cc::DrawSink& sink) {
     }
     return true;
 }
+static void drawRestBoardSink(cc::DrawSink& ctx, double amount) {
+    if (amount <= 0) return;
+    cc::Proj c = cc::project(cc::Vec3{51.0, 113.0, 9.0});
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.st.alpha *= amount;
+    ctx.st.join = 1;
+    ctx.beginPath();
+    ctx.moveTo(-44, -11); ctx.lineTo(-21, 9); ctx.lineTo(37, 0); ctx.lineTo(21, -17); ctx.closePath();
+    ctx.setStroke(0xFFF6F6F3u); ctx.st.lw = 2; ctx.stroke();
+    ctx.setFill(0xFFA68A76u); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-44, -11); ctx.lineTo(-21, 9); ctx.lineTo(37, 0);
+    ctx.lineTo(37, 5); ctx.lineTo(-21, 14); ctx.lineTo(-44, -6); ctx.closePath();
+    ctx.setFill(0xFF776052u); ctx.fill();
+    ctx.setStroke(0xFFE5DED5u); ctx.st.lw = 1.2; ctx.stroke();
+    ctx.restore();
+}
+
 static int doRender(const JValue& envelope, const std::set<std::string>& disabled, const std::string& packPath) {
     Pack pack; std::string err;
     if (!Pack::loadFile(packPath, pack, err)) return emitJson(errorResponse("render", err), 0);
@@ -177,7 +196,14 @@ static int doRender(const JValue& envelope, const std::set<std::string>& disable
                 ccpack::caps::FilterHooks filtered(hooks, &activeCaps);
                 cc::RigEngine oldEngine;
                 oldEngine.setSpec(oldSkin->spec, &filtered);
+                const JValue& frameGeom = response.get("result").get("geometry").get("frame");
+                const double board = frameGeom.get("board").numOr(0);
+                const double liftHeight = frameGeom.get("height").numOr(0);
+                if (board > 0) drawRestBoardSink(sink, board);
+                sink.save();
+                if (liftHeight != 0) sink.translate(0, -cc::CE * liftHeight);
                 oldEngine.draw(sink, pose, sx);
+                sink.restore();
                 drawn = true;
             }
         }

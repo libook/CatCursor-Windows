@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 'use strict';
-// #31: prepare distribution-layer deflate streams for embedded CatPack
-// resources. The v1 pack format itself stays uncompressed on disk; the host
-// inflates the RCDATA payload in memory via miniz_tinfl before loading it.
+// #33: prepare the distribution-layer deflate wrapper for the consolidated
+// 15-skin CatPack RCDATA resource.  The .ccpack itself may use container
+// section compression (flags 0x000F); the host first inflates this outer
+// wrapper with miniz_tinfl, then Pack::loadMemory decodes pool sections.
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'spec', 'generated', 'embedded');
-const PACKS = ['batch1', 'batch2', 'batch3'];
+const PACKS = ['animals'];
 
 function main() {
     fs.mkdirSync(OUT, { recursive: true });

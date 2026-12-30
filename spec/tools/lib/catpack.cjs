@@ -5,6 +5,7 @@
 // generator and reference converter can all share one byte-level contract.
 
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 const MAGIC = Buffer.from('CCPACK\0\0', 'ascii');
 const HEADER_SIZE = 64;
@@ -12,6 +13,21 @@ const TOC_ENTRY_SIZE = 32;
 const SUPPORTED_MAJOR = 1;
 const SUPPORTED_MINOR = 0;
 const MAX_STEP_LIMIT = 100000;
+
+// Optional per-section storage flags (TOC item flags, u16).  All flags default
+// to 0 (canonical dense bytes).  The pool transform flags are only valid for
+// fixed-stride numeric pool sections (FRAMES/TAILS) and only when paired with
+// DEFLATE: stored payload is a raw RFC1951 stream over a lossless field-major
+// 32-bit lane layout with per-lane modulo-2^32 delta and optional byte planes.
+const SECTION_FLAGS = Object.freeze({
+  DEFLATE: 0x0001,
+  PLANAR: 0x0002,
+  DELTA32: 0x0004,
+  BYTEPLANE: 0x0008,
+});
+const POOL_TRANSFORM_FLAGS = SECTION_FLAGS.DEFLATE | SECTION_FLAGS.PLANAR
+  | SECTION_FLAGS.DELTA32 | SECTION_FLAGS.BYTEPLANE;
+const MAX_SECTION_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
 
 const SECTION = Object.freeze({
   STRINGS: 0x0001,
@@ -275,6 +291,110 @@ function parseStringTable(data) {
   return { ok: true, entries, map };
 }
 
+// Lossless pool transform used before DEFLATE: records are transposed to
+// 32-bit field lanes, each lane is delta-coded (mod 2^32) from the previous
+// record, then the 4 bytes of each delta word are split into byte planes.
+// Layout is [field][byte-plane][record] (all little-endian byte order).
+function encodePoolTransform(raw, stride) {
+  if (stride % 4 !== 0 || raw.length % stride !== 0) {
+    throw new Error(`pool transform requires 4-byte fields; stride ${stride}, bytes ${raw.length}`);
+  }
+  const count = raw.length / stride;
+  const fields = stride / 4;
+  const out = Buffer.alloc(raw.length);
+  const words = new Uint32Array(count);
+  let pos = 0;
+  for (let c = 0; c < fields; c++) {
+    let prev = 0;
+    for (let i = 0; i < count; i++) {
+      const v = raw.readUInt32LE(i * stride + c * 4);
+      words[i] = (v - prev) >>> 0;
+      prev = v;
+    }
+    for (let b = 0; b < 4; b++) {
+      for (let i = 0; i < count; i++) out[pos++] = (words[i] >>> (b * 8)) & 0xff;
+    }
+  }
+  return out;
+}
+
+function decodePoolTransform(transformed, stride) {
+  if (stride % 4 !== 0 || transformed.length % stride !== 0) {
+    throw new Error(`pool transform requires 4-byte fields; stride ${stride}, bytes ${transformed.length}`);
+  }
+  const count = transformed.length / stride;
+  const fields = stride / 4;
+  const out = Buffer.alloc(transformed.length);
+  const words = new Uint32Array(count);
+  let pos = 0;
+  for (let c = 0; c < fields; c++) {
+    words.fill(0);
+    for (let b = 0; b < 4; b++) {
+      for (let i = 0; i < count; i++) {
+        words[i] = (words[i] | (transformed[pos++] << (b * 8))) >>> 0;
+      }
+    }
+    let prev = 0;
+    for (let i = 0; i < count; i++) {
+      prev = (prev + words[i]) >>> 0;
+      out.writeUInt32LE(prev, i * stride + c * 4);
+    }
+  }
+  return out;
+}
+
+function decodeSectionData(stored, entry) {
+  const flags = entry.flags >>> 0;
+  if (flags === 0) return { data: stored, flags };
+  if ((flags & ~0x000f) !== 0) throw new Error(`unsupported section flags 0x${flags.toString(16)}`);
+  if ((flags & SECTION_FLAGS.DEFLATE) === 0) {
+    throw new Error(`section flags 0x${flags.toString(16)} require DEFLATE bit`);
+  }
+  const transform = flags & (SECTION_FLAGS.PLANAR | SECTION_FLAGS.DELTA32 | SECTION_FLAGS.BYTEPLANE);
+  if (transform !== 0) {
+    if (entry.type !== SECTION.FRAMES && entry.type !== SECTION.TAILS) {
+      throw new Error(`pool transform flags 0x${flags.toString(16)} are only valid for FRAMES/TAILS`);
+    }
+    if ((flags & SECTION_FLAGS.PLANAR) === 0) {
+      throw new Error(`pool transform flags 0x${flags.toString(16)} require PLANAR bit`);
+    }
+    if (flags !== POOL_TRANSFORM_FLAGS) {
+      throw new Error(`unsupported pool transform flag combination 0x${flags.toString(16)}`);
+    }
+  }
+  const stride = entry.stride >>> 0;
+  const rawLength = (entry.itemCount >>> 0) * stride;
+  if (rawLength > MAX_SECTION_UNCOMPRESSED_BYTES) {
+    throw new Error(`uncompressed section size ${rawLength} exceeds ${MAX_SECTION_UNCOMPRESSED_BYTES}`);
+  }
+  let inflated;
+  try {
+    inflated = zlib.inflateRawSync(stored, { maxOutputLength: rawLength + 1 });
+  } catch (err) {
+    throw new Error(`DEFLATE inflate failed: ${err.message}`);
+  }
+  if (inflated.length !== rawLength) {
+    throw new Error(`inflated size ${inflated.length} != item_count ${entry.itemCount} * stride ${stride} (${rawLength})`);
+  }
+  if (flags === POOL_TRANSFORM_FLAGS) {
+    return { data: decodePoolTransform(inflated, stride), flags };
+  }
+  return { data: inflated, flags };
+}
+
+function encodeCompressedPoolSection({ type, raw, itemCount, stride, level = 9 }) {
+  const transformed = encodePoolTransform(raw, stride);
+  const data = zlib.deflateRawSync(transformed, { level });
+  return {
+    type,
+    data,
+    flags: POOL_TRANSFORM_FLAGS,
+    itemCount,
+    stride,
+    uncompressedLength: raw.length,
+  };
+}
+
 module.exports = {
   MAGIC,
   HEADER_SIZE,
@@ -282,6 +402,9 @@ module.exports = {
   SUPPORTED_MAJOR,
   SUPPORTED_MINOR,
   MAX_STEP_LIMIT,
+  SECTION_FLAGS,
+  POOL_TRANSFORM_FLAGS,
+  MAX_SECTION_UNCOMPRESSED_BYTES,
   SECTION,
   SECTION_DEFS,
   SECTION_TYPE_NAMES,
@@ -304,4 +427,8 @@ module.exports = {
   StringTableBuilder,
   buildStringTable,
   parseStringTable,
+  encodePoolTransform,
+  decodePoolTransform,
+  decodeSectionData,
+  encodeCompressedPoolSection,
 };

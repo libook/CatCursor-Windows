@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "name": "batch4-capability-degrade",
+  "l2": {
+    "goldens": [
+      {
+        "id": "capability.cc.raster.leg-shade.v1",
+        "request": {
+          "skinKey": "silver",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "category": "capability",
+        "capability": "cc.raster.leg-shade.v1",
+        "image": "../conformance/images/classic.silver.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "8247599e6b5f50ed392c904d9699a61e34bd7d4806521de22148fd43179c55df"
+      },
+      {
+        "id": "capability.cc.raster.tail-material.v1",
+        "request": {
+          "skinKey": "silver",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "category": "capability",
+        "capability": "cc.raster.tail-material.v1",
+        "image": "../conformance/images/classic.silver.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "8247599e6b5f50ed392c904d9699a61e34bd7d4806521de22148fd43179c55df"
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1",
+        "request": {
+          "skinKey": "longhair",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "category": "capability",
+        "capability": "cc.raster.ear-lining.v1",
+        "image": "../conformance/images/classic.longhair.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "227068a9b2ecfab8b57bfcb79181ca32ce1099762089edded431215ae6904dc7"
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1.silver",
+        "capability": "cc.raster.ear-lining.v1",
+        "category": "capability",
+        "request": {
+          "skinKey": "silver",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "image": "../conformance/images/classic.silver.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "8247599e6b5f50ed392c904d9699a61e34bd7d4806521de22148fd43179c55df"
+      },
+      {
+        "id": "capability.cc.raster.leg-shade.v1.devon",
+        "capability": "cc.raster.leg-shade.v1",
+        "category": "capability",
+        "request": {
+          "skinKey": "devon",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "image": "../conformance/images/classic.devon.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "3720fd8a4697e5e2136df46991beda9e7d84af0847205592cef011f738ebe8b5"
+      },
+      {
+        "id": "capability.cc.raster.ear-lining.v1.devon",
+        "capability": "cc.raster.ear-lining.v1",
+        "category": "capability",
+        "request": {
+          "skinKey": "devon",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "image": "../conformance/images/classic.devon.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "3720fd8a4697e5e2136df46991beda9e7d84af0847205592cef011f738ebe8b5"
+      },
+      {
+        "id": "capability.cc.raster.leg-shade.v1.longhair",
+        "capability": "cc.raster.leg-shade.v1",
+        "category": "capability",
+        "request": {
+          "skinKey": "longhair",
+          "clipId": "clip.idle",
+          "yawIndex": 4,
+          "direction": 16,
+          "frame": 3,
+          "width": 600,
+          "height": 600
+        },
+        "image": "../conformance/images/classic.longhair.idle.y4.f3.rgba.gz",
+        "width": 600,
+        "height": 600,
+        "imageBytes": 1440000,
+        "imageSha256": "227068a9b2ecfab8b57bfcb79181ca32ce1099762089edded431215ae6904dc7"
+      }
+    ]
+  }
+}

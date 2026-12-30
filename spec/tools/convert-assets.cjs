@@ -69,6 +69,7 @@ function parseArgs(argv) {
         noCache: false,
         classicVariants: [],
         onlyClips: null,
+        poolCompression: 'auto',
     };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -85,6 +86,7 @@ function parseArgs(argv) {
         else if (a === '--no-cache') opts.noCache = true;
         else if (a === '--classic-variants') opts.classicVariants = take('--classic-variants').split(',').map(s => s.trim()).filter(Boolean);
         else if (a === '--only-clips') opts.onlyClips = take('--only-clips').split(',').map(s => s.trim()).filter(Boolean);
+        else if (a === '--pool-compression') opts.poolCompression = take('--pool-compression');
         else if (a === '--help' || a === '-h') opts.help = true;
         else throw new Error(`unknown option: ${a}`);
     }
@@ -104,6 +106,7 @@ function usage() {
         '  --no-cache          bypass cache reads/writes (full cold conversion)',
         '  --classic-variants <a,b>  extract animal/style-specific classic clips for these skins',
         '  --only-clips <a,b>  keep only the listed clip keys (test fixtures / scoped packs)',
+        '  --pool-compression <auto|always|never>  DEFLATE+planar pool encoding (default: auto when dense pack > 2.8 MB)',
         '  --check             cold recompute and compare against existing pack/manifest; never writes',
         'Exit codes: 0 = ok/up-to-date, 1 = conversion/drift/validation failure, 2 = usage/I/O error.',
     ].join('\n');
@@ -554,6 +557,7 @@ function main(argv = process.argv.slice(2)) {
             contracts,
             shared: extracted.shared,
             skinData: extracted.skinData,
+            poolCompression: opts.poolCompression,
         });
         const packFile = `${name}.ccpack`;
         const upstreamCommit = resolveUpstreamCommit(opts.root, inputFiles);

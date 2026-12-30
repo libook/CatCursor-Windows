@@ -80,6 +80,10 @@ public:
         return true;
     }
 
+    static double speciesTailRadius(double u, const void* ctx, const AnimalCfg& spec) {
+        return morphTailRadius(*static_cast<const Skin*>(ctx), u, spec);
+    }
+
     // Reconstruct frame -> skeleton -> hook inputs. Tail curve overrides solved tail.
     bool buildInputs(const Skin& skin, const Clip& clip, uint32_t absFrame, InputSnapshot& snap, std::string& err) const {
         if (absFrame >= clip.frameCount) { err = "frame out of range"; return false; }
@@ -98,7 +102,7 @@ public:
         AnimalCfg skCfg = pack_.skeletonCfg(skin);
         applySpeciesPose(skin, poseObj, skCfg);
         std::string morphKey = skin.key;
-        snap.sk = solveSkeleton(poseObj, skCfg, morphEarsFn, &morphKey);
+        snap.sk = solveSkeleton(poseObj, skCfg, morphEarsFn, &morphKey, speciesTailRadius, &skin);
         applySpeciesTailShape(skin, snap.sk, poseObj, skCfg);
         if (fr.tailIndex >= 0 && (size_t)(fr.tailIndex + 1) * 39 <= pack_.tails_.size()) {
             for (int i = 0; i < 13; i++) {

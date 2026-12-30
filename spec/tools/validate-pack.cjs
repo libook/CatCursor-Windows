@@ -6,7 +6,7 @@ const cp = require('./lib/catpack.cjs');
 
 const {
   HEADER_SIZE, TOC_ENTRY_SIZE, SUPPORTED_MAJOR, MAX_STEP_LIMIT,
-  SECTION, SECTION_DEFS, SECTION_TYPE_NAMES,
+  SECTION, SECTION_DEFS, SECTION_TYPE_NAMES, SECTION_FLAGS, POOL_TRANSFORM_FLAGS,
   CONTRACT_ROLES, CONTRACT_PLACEMENTS, CONTRACT_GAITS, CONTRACT_TRANSITIONS,
   HOOK_KINDS, KNOWN_CAPABILITIES, CAPABILITY_ID_RE,
   crc32, sha256Hex, packDigest, decodeHeader, decodeTocEntry, sectionName, parseStringTable,
@@ -123,9 +123,22 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
     if (e.version !== 1) {
       fail('unsupported_section_version', `${name}: section version ${e.version} is not supported`, { section: name, offset: e.tocOffset + 4 });
     }
-    if (e.flags !== 0) {
-      fail('unsupported_section_flags', `${name}: section flags 0x${e.flags.toString(16)} are not supported by v1.0`, { section: name, offset: e.tocOffset + 6 });
-      continue;
+    const storedFlags = e.flags & 0xffff;
+    const compressed = storedFlags !== 0;
+    const validCompressedFlags = storedFlags === SECTION_FLAGS.DEFLATE || storedFlags === POOL_TRANSFORM_FLAGS;
+    if (compressed) {
+      if (!validCompressedFlags) {
+        fail('unsupported_section_flags', `${name}: section flags 0x${storedFlags.toString(16)} are not supported`, { section: name, offset: e.tocOffset + 6 });
+        continue;
+      }
+      if (storedFlags === POOL_TRANSFORM_FLAGS && e.type !== SECTION.FRAMES && e.type !== SECTION.TAILS) {
+        fail('unsupported_section_flags', `${name}: pool transform flags are only valid for FRAMES/TAILS`, { section: name, offset: e.tocOffset + 6 });
+        continue;
+      }
+      if (def.stride === null) {
+        fail('unsupported_section_flags', `${name}: compressed storage is not supported for variable-length sections`, { section: name, offset: e.tocOffset + 6 });
+        continue;
+      }
     }
     const data = buf.subarray(e.offset, e.offset + e.length);
     const actualCrc = crc32(data);
@@ -136,8 +149,14 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
       if (e.stride !== def.stride) {
         fail('invalid_section_stride', `${name}: stride ${e.stride} != expected ${def.stride}`, { section: name, offset: e.tocOffset + 20 });
       }
-      if (e.length !== e.itemCount * def.stride) {
+      if (!compressed && e.length !== e.itemCount * def.stride) {
         fail('section_size_mismatch', `${name}: byte_length ${e.length} != item_count ${e.itemCount} * stride ${def.stride}`, { section: name, offset: e.offset });
+      }
+      if (compressed) {
+        const rawLength = e.itemCount * def.stride;
+        if (rawLength > cp.MAX_SECTION_UNCOMPRESSED_BYTES) {
+          fail('section_size_mismatch', `${name}: uncompressed size ${rawLength} exceeds cap`, { section: name, offset: e.offset });
+        }
       }
     } else if (e.stride !== 0) {
       fail('invalid_section_stride', `${name}: variable section stride must be 0, got ${e.stride}`, { section: name, offset: e.tocOffset + 20 });
@@ -167,12 +186,22 @@ function validatePackBuffer(buf, { manifest = null } = {}) {
     const e = seenKnownTypes.get(id);
     if (!e) return null;
     if (e.offset > buf.length || e.length > buf.length - e.offset) return null;
-    return { ...e, data: buf.subarray(e.offset, e.offset + e.length) };
+    const stored = buf.subarray(e.offset, e.offset + e.length);
+    let data = stored;
+    if (e.flags !== 0) {
+      try {
+        data = cp.decodeSectionData(stored, e).data;
+      } catch (err) {
+        fail('section_decompress_error', `${sectionName(id)}: ${err.message}`, { section: sectionName(id), offset: e.offset });
+        return null;
+      }
+    }
+    return { ...e, data, storedLength: e.length, rawLength: data.length };
   };
   const fixedCount = (id, name, stride) => {
     const s = sec(id);
     if (!s) return null;
-    if (s.stride !== stride || s.length !== s.itemCount * stride) return null;
+    if (s.stride !== stride || s.data.length !== s.itemCount * stride) return null;
     return s;
   };
 

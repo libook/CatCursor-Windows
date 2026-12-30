@@ -2,12 +2,8 @@
 #include <windows.h>
 #include "sound_ids.h"
 #define IDR_CATPACK 900
-#define IDR_CATPACK2 901
-#define IDR_CATPACK3 902
 101 ICON "../Assets/AppIcon.ico"
-IDR_CATPACK RCDATA "../spec/generated/embedded/batch1.ccpack.deflate"
-IDR_CATPACK2 RCDATA "../spec/generated/embedded/batch2.ccpack.deflate"
-IDR_CATPACK3 RCDATA "../spec/generated/embedded/batch3.ccpack.deflate"
+IDR_CATPACK RCDATA "../spec/generated/embedded/animals.ccpack.deflate"
 1 RT_MANIFEST "app.manifest"
 1 VERSIONINFO
  FILEVERSION 1,8,2,0
