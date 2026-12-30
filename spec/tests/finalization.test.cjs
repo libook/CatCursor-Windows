@@ -37,7 +37,8 @@ test('v1.0 deliverables, handoff packs and ADR 0008 exist', () => {
     const adr = readText('docs/adr/0008-animal-asset-spec-v1.md');
     for (const n of ['0001', '0002', '0003', '0004', '0005', '0006', '0007']) assert.ok(adr.includes(n), `ADR 0008 missing ${n}`);
     const rust = readText('spec/handoff/rust-m2.md');
-    for (const token of ['tiny-skia', 'Win32', 'Direct2D', 'conformance-runner.cjs']) assert.ok(rust.includes(token), `rust-m2 missing ${token}`);
+    for (const token of ['Direct2D 软件光栅', 'D2D1_RENDER_TARGET_TYPE_SOFTWARE', 'BGRA8', '600×600', 'tiny-skia', '缓存 PNG 编解码', '不是实时矢量光栅', 'Win32', 'Direct2D', 'conformance-runner.cjs']) assert.ok(rust.includes(token), `rust-m2 missing ${token}`);
+    assert.ok(!rust.includes('使用 `tiny-skia` 做 600×600 软件光栅'), 'rust-m2 still describes tiny-skia as the live software rasterizer');
     const mac = readText('spec/handoff/mac-js-m3.md');
     for (const token of ['Mac', 'Canvas', 'conformance-runner.cjs', '预乘']) assert.ok(mac.includes(token), `mac-js-m3 missing ${token}`);
 });

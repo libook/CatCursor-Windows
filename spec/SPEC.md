@@ -21,7 +21,7 @@
 - 新增动物、片段或能力不能修改既有旧片段的数据或实现语义；
 - 任何技术栈实现本规范后，同一资产包可在不同栈之间共享，并通过统一的 L0/L1/L2 与基准门禁验收。
 
-规范本身不包含任何具体渲染库或平台 API。Windows C++ 实现是首个参考实现；Rust M2（`tiny-skia` 软件光栅 + Win32/Direct2D 呈现边界）与 Mac/JS M3 为外部栈交接目标，接入说明见 `handoff/`，本仓库不实现外部栈。
+规范本身不包含任何具体渲染库或平台 API。Windows C++ 实现是首个参考实现；Rust M2（现有 Direct2D 软件光栅 + Win32/Direct2D 呈现边界；`tiny-skia` 仅缓存 PNG 编解码）与 Mac/JS M3 为外部栈交接目标，接入说明见 `handoff/`，本仓库不实现外部栈。
 
 ## 2. 术语
 
@@ -229,7 +229,7 @@
 跨栈交接包（本仓库不实现外部栈）：
 
 - [`handoff/README.md`](handoff/README.md)：公共接入清单、夹具运行方式与官方 conformance 报告要求；
-- [`handoff/rust-m2.md`](handoff/rust-m2.md)：Rust M2（首期 `tiny-skia` 软件光栅 + Win32/Direct2D 呈现边界）；
+- [`handoff/rust-m2.md`](handoff/rust-m2.md)：Rust M2（沿用现有 Direct2D 软件光栅 + Win32/Direct2D 呈现边界；`tiny-skia` 仅缓存 PNG 编解码）；
 - [`handoff/mac-js-m3.md`](handoff/mac-js-m3.md)：Mac/JS M3（Node/Canvas 或等价 JS 渲染栈）。
 
 ## 11. ADR 引用关系

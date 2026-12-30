@@ -338,7 +338,8 @@ check('handoff.external-stacks', () => {
     for (const token of ['1.0', 'spec-v1.0', 'all-skins.ccpack', 'animals.ccpack', 'conformance-runner.cjs', '1,641', '96/96', 'CC_PROTOCOL_DISABLE_CAPABILITIES']) {
         assert(readme.includes(token), `handoff README missing "${token}"`);
     }
-    for (const token of ['tiny-skia', 'Win32', 'Direct2D', 'conformance-runner.cjs', '1,641']) assert(rust.includes(token), `rust-m2 missing "${token}"`);
+    for (const token of ['Direct2D 软件光栅', 'D2D1_RENDER_TARGET_TYPE_SOFTWARE', 'BGRA8', '600×600', 'tiny-skia', '缓存 PNG 编解码', '不是实时矢量光栅', 'Win32', 'Direct2D', 'conformance-runner.cjs', '1,641']) assert(rust.includes(token), `rust-m2 missing "${token}"`);
+    assert(!rust.includes('使用 `tiny-skia` 做 600×600 软件光栅'), 'rust-m2 still describes tiny-skia as the live software rasterizer');
     for (const token of ['Mac', 'Canvas', 'conformance-runner.cjs', '1,641', '预乘']) assert(mac.includes(token), `mac-js-m3 missing "${token}"`);
     return { rust: 'spec/handoff/rust-m2.md', macJs: 'spec/handoff/mac-js-m3.md' };
 });

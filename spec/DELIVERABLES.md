@@ -22,7 +22,7 @@
 | 发行包边界 | `tools/build.ps1`、`.github/workflows/release.yml`、`.github/workflows/spec-gates.yml` | 发行 zip 仅含 `CatCursor.exe`、`LICENSE`、`NOTICE.md`、`README.md`、`README.en.md`；不包含独立 `.ccpack` 或 `.rgba.gz` 黄金帧；内嵌资源仅位于 exe 内；PR 跑 `--check`/L0/L1/体积/单测/构建，nightly/release 跑 L2/回滚/3 轮基准/体积 |
 | 许可与署名 | `LICENSE`、`NOTICE.md`、`spec/LICENSE`、`spec/NOTICE.md`、`src/third_party/miniz-LICENSE.txt` | MIT、上游项目与 fork 署名、音效/模型/miniz 许可、派生真值 NOTICE 完整；发行包携带根 NOTICE |
 | 术语与 ADR | `GLOSSARY.md`、`spec/TERMS.md`、`docs/adr/*.md` | 术语一致；既有 ADR 0001–0007 约束保留，格式落地替代关系记录于新 ADR 0008 |
-| 跨栈交接包 | `spec/handoff/README.md`、`spec/handoff/rust-m2.md`、`spec/handoff/mac-js-m3.md` | Rust M2（`tiny-skia` 软件光栅 + Win32/Direct2D 呈现边界）与 Mac/JS M3 接入步骤、夹具运行方式、官方 conformance 报告要求；不在本仓实现外部栈 |
+| 跨栈交接包 | `spec/handoff/README.md`、`spec/handoff/rust-m2.md`、`spec/handoff/mac-js-m3.md` | Rust M2（沿用现有 Direct2D 软件光栅 + Win32/Direct2D 呈现边界；`tiny-skia` 仅缓存 PNG 编解码）与 Mac/JS M3 接入步骤、夹具运行方式、官方 conformance 报告要求；不在本仓实现外部栈 |
 | 验收证据 | `spec/reports/hardening-report.md`、`v1.0-audit.{json,md}`、`l1-fixture-conformance.json`、`l2-full-conformance.json`、`batch4-conformance.json`、`batch4-capability-degrade.json`、`performance-report.md`、`size-gate.json` | 全部门禁通过；规范 v1.0 审计 11/11；Node 全量 86/86（15 个测试文件，含 `finalization.test.cjs` 标签注解校验）；放置 15/15；烘焙探针 7/7；宿主单包探针 15/15 |
 
 ## 发布校验命令

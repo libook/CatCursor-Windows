@@ -6,7 +6,7 @@
 
 - `SPEC.md` — 规范正文 v1.0（容器、数据模型、版本与错误语义、验收分层、交付物与交接）
 - `DELIVERABLES.md` — 规范 v1.0 必需交付物逐项清单、审计要点与发布校验命令
-- `handoff/` — Rust M2（`tiny-skia` + Win32/Direct2D 边界）与 Mac/JS M3 交接说明、适配器接入与官方 conformance 报告要求
+- `handoff/` — Rust M2（沿用现有 Direct2D 软件光栅 + Win32/Direct2D 边界；`tiny-skia` 仅缓存 PNG 编解码）与 Mac/JS M3 交接说明、适配器接入与官方 conformance 报告要求
 - `HOOK_IR.md` — 钩子原语字节码（`CCIR` v1）完整规范：57 个核心 op、20 个 `DRAW` 子操作、字段表、坐标/取整/渐变语义与受限 JS 编译器契约
 - `ADAPTER_PROTOCOL.md` — 跨栈进程级适配器协议 v1（`capabilities`/`eval`/`render`/`bench`、能力降级、L1/L2 比较与报告约定）
 - `CONVERTER.md` — 参考转换器用法、退出码、缓存/漂移检查、当前产物与耗时基线
