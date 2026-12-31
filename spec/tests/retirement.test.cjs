@@ -60,9 +60,11 @@ test('CI workflows gate PR on --check/L0/L1/size and nightly/release on L2/media
     assert.ok(/check-size-gate\.cjs/.test(wf));
     assert.ok(/schedule:/.test(wf));
     assert.ok(/npm ci --prefix tools/.test(wf), 'spec-gates workflow must install conversion dependencies');
+    assert.ok(/fetch-depth: 0/.test(wf), 'spec-gates workflow needs full git history for upstream.commit');
     const release = read('.github/workflows/release.yml');
     assert.ok(/spec-release-gates|conformance-runner|bench-gate/.test(release), 'release workflow must run deep spec gates');
     assert.ok(/npm ci --prefix tools/.test(release), 'release workflow must install conversion dependencies');
+    assert.ok(/fetch-depth: 0/.test(release), 'release workflow needs full git history for upstream.commit');
 });
 
 test('size, compatibility and rollback gate reports pass', () => {
