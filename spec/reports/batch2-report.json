@@ -1,0 +1,181 @@
+{
+  "ticket": 31,
+  "generatedAt": "2026-12-30T15:45:28.935Z",
+  "batchPack": {
+    "path": "spec/generated/batch2.ccpack",
+    "rawBytes": 2269640,
+    "deflateBytes": 142224,
+    "rawBudget": 2800000,
+    "deflateBudget": 700000,
+    "rawOk": true,
+    "deflateOk": true,
+    "pool": {
+      "frames": 7568,
+      "clips": 104,
+      "tailRefs": 0,
+      "uniqueTailCurves": 0,
+      "hookPrograms": 9,
+      "capabilities": 1
+    },
+    "clips": 104,
+    "hooks": 17
+  },
+  "allSkins": {
+    "path": "spec/generated/all-skins.ccpack",
+    "rawBytes": 2769624,
+    "deflateBytes": 514975,
+    "pool": {
+      "frames": 7952,
+      "clips": 493,
+      "tailRefs": 3051,
+      "uniqueTailCurves": 1685,
+      "hookPrograms": 45,
+      "capabilities": 7
+    },
+    "note": "kept on the legacy shared classic pool; batch2 variant pack is separate during migration"
+  },
+  "embeddedResources": {
+    "batch1": {
+      "file": "spec/generated/embedded/batch1.ccpack.deflate",
+      "bytes": 192297
+    },
+    "batch2": {
+      "file": "spec/generated/embedded/batch2.ccpack.deflate",
+      "bytes": 139002
+    }
+  },
+  "conformance": {
+    "report": "spec/reports/batch2-conformance.json",
+    "ok": true,
+    "summary": {
+      "pass": 585,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "pack": {
+      "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\batch2.ccpack",
+      "bytes": 2269640,
+      "sha256": "11d7944621904002b416e08e63afde0e50f6544b6e90c7a73e4baaf0203ef2d4"
+    },
+    "l1": {
+      "pass": true,
+      "total": 111
+    },
+    "l2": {
+      "sampleCount": 473,
+      "skippedCount": 0,
+      "pass": true,
+      "avgMae": 0.8528197428598997,
+      "avgPsnr": 37.15082402721839,
+      "worstMae": 2.0408720393725006,
+      "limits": {
+        "avgMae": 1.5,
+        "avgPsnr": 34,
+        "worstMae": 3
+      }
+    },
+    "categories": {
+      "classic": 432,
+      "capability": 1,
+      "push": 20,
+      "rest": 20
+    }
+  },
+  "performance": {
+    "bench": {
+      "engine": {
+        "name": "catcursor-cpp",
+        "stack": "cpp",
+        "version": "1.9.0"
+      },
+      "packBytes": 2269640,
+      "summary": {
+        "evalTotalMs": 27.181699991226196,
+        "firstFrameMs": 0.6419999897480011,
+        "fps": 2833.6639400933627,
+        "memoryMiB": 13.91015625,
+        "singleFrameMsP50": 0.3528999984264374,
+        "singleFrameMsP95": 0.833899974822998,
+        "skinSwitchMs": 0.833899974822998,
+        "steadyCpuPercent": 92.29873307083841
+      },
+      "workloads": [
+        {
+          "iterations": 60,
+          "metrics": {
+            "evalTotalMs": 27.181699991226196,
+            "firstFrameMs": 0.6419999897480011,
+            "fps": 2833.6639400933627,
+            "memoryMiB": 13.91015625,
+            "singleFrameMsP50": 0.3528999984264374,
+            "singleFrameMsP95": 0.833899974822998,
+            "skinSwitchMs": 0.833899974822998,
+            "steadyCpuPercent": 92.29873307083841
+          },
+          "name": "eval-pack"
+        }
+      ]
+    },
+    "coldRender": {
+      "p50": 124.8654,
+      "p95": 132.9309,
+      "samples": 30,
+      "perCase": [
+        {
+          "id": "classic.dog.idle.y4.f3",
+          "p50": 128.8145,
+          "p95": 132.3145
+        },
+        {
+          "id": "classic.pug.walk.y0.f3",
+          "p50": 132.6887,
+          "p95": 132.9309
+        },
+        {
+          "id": "classic.dachshund.sit.y0.f17",
+          "p50": 129.786,
+          "p95": 129.8837
+        },
+        {
+          "id": "classic.hamster.idle.y8.f5",
+          "p50": 124.194,
+          "p95": 125.2796
+        },
+        {
+          "id": "push.dog.nk.pushWalk.y4.f10",
+          "p50": 124.6798,
+          "p95": 124.8654
+        },
+        {
+          "id": "rest.hamster.nk.roll.y2.f13",
+          "p50": 116.3115,
+          "p95": 121.7132
+        }
+      ]
+    }
+  },
+  "engine": {
+    "source": {
+      "files": 8,
+      "lines": 2703,
+      "bytes": 142686
+    },
+    "adapterExeBytes": 1159680,
+    "hostNote": "two embedded deflated RCDATA CatPack resources (900=batch1, 901=batch2) inflated at load; default switch enables black,orange,golden,rabbit,dog,pug,dachshund,hamster; batch3/4 stay legacy",
+    "appcheckExe": {
+      "bytes": 6924800,
+      "deflateBytes": 3710497
+    },
+    "releaseZipNote": "pack-level budgets pass; transitional dual-pack exe hard limit <=3.8 MB passes, 3.5 MB target remains a #33/#34 full-pack consolidation item"
+  },
+  "validation": {
+    "l0l1l2": "spec/reports/batch2-conformance.json: all stages pass (111 L1 vectors + 473 L2 goldens; 40 new rest/push goldens)",
+    "placement": "tests/native/placement_test.exe: all 15 skins PASS pointer clearance and top fence with batch1+batch2 enabled",
+    "hostProbe": "embedded deflated resources load in-process; dog/pug/dachshund/hamster enabled+evaluateFrame ok; calico/silver/longhair return legacy",
+    "build": "tests/native/build appcheck build succeeds with resource ids 900 and 901",
+    "nodeTests": "spec/tests/batch2.test.cjs (4 tests) + full spec/tests suite"
+  }
+}

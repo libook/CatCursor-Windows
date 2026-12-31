@@ -43,13 +43,13 @@ Windows 版使用 C++ 原生矢量实时绘制动物，动作方向为行走、�
 
 需要带有 C++ 桌面开发工具和 Windows SDK 的 Visual Studio 2022；不需要 Node.js 或 npm。在项目根目录执行 `tools\build.cmd`，输出为 `dist\native\CatCursor.exe`。构建直接编译 C++ 源码并链接 Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP、Version API 与 DWM API，不再需要预烘焙动画帧。
 
-Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`node tools\rig\export_animals.cjs --check` 检查生成数据是否最新，`node tools\rig\golden_regress.cjs --skin black --quick` 校验原生渲染与 JS 真值的一致性（需 `tools` 下的 npm 依赖，仅开发验证用）。
+Node.js 仅在开发期重新转换通用动物资产包或运行一致性/性能门禁时需要：`node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals --check` 冷重算并逐字节校验，`cmd /c tests\rig\build_ccpack.cmd` 构建独立适配器，随后用 `spec\tools\conformance-runner.cjs` 跑 L0/L1/L2，`spec\tools\check-size-gate.cjs`、`verify-compat-gates.cjs`、`bench-gate.cjs` 分别校验体积、兼容回滚与性能门槛。运行时不需要 Node.js、npm 或预烘焙动画帧。
 
 所有动物渲染路径都通过 `Pet::presentCat()` 这个唯一显示入口完成放置：正常跟随与待机步态族使用 `src/animation_contract.h` 的片段契约与 `src/rig/gait_envelope_gen.h` 的稳定碰撞包络（同时约束跟随目标和显示锚点），其余非互动片段按当前帧轮廓保持指针净空（`placement::kPointerClearanceLogicalPx * dpi + 0.5`，约一个字）与顶部围栏（`area.top + placement::kTopFenceLogicalPx * dpi`），拍爪/翻滚/拖动/推球等互动动作保持原贴近手感；稳定步态切换由 `Pet::presentableGaitSprite()` 做姿态级平滑：从当前姿态向目标帧骨骼姿态插值并实时栅格化为单一清晰矢量轮廓（不走像素交叉淡化，避免双肢/双尾重影与移动拖影），过渡结束后回到正常帧缓存。`tests/native/placement_test.cpp` 会遍历 `coats[]` 中全部皮肤，模拟跟随、屏幕顶部、休息与醒来、平滑移动后停步、包络覆盖与契约完整性，并校验每帧位置与 `presentCat` 调用次数；`tools\build.ps1` 自动编译运行该测试，因此以后新增动物或片段若漏接契约、漏生成包络或放置约束会直接构建失败。新增皮肤或修改步态族几何后运行 `tools\generate-gait-envelopes.cmd` 重新生成包络（见 `docs/adr/0005-contract-driven-animation-and-placement.md`）。
 
 ## C++ 原生矢量渲染器
 
-`src/rig/` 提供不依赖 JS 引擎的 Direct2D 原生矢量渲染器，15 款皮肤的经典动作已全部完成逐钩子/动作曲线移植并通过 full golden 回归（阈值见 `tools/rig/golden_regress.cjs`）；新休息周期/推球片段由 `tools/rig/export_rest_clips.cjs` 从 `Resources/upstream/silver_rest.cjs`、`breed_rest.cjs`、`cat_models.cjs` 与合并后的 `cat.js` 导出到 `src/rig/rest_clips_gen.h`，并在 `src/clips.h` 以 `NewClipKind` 18..67 接入。桌面程序通过 `graphics.h` 与 `clips.h` 接入该渲染器，共享渲染器实现位于 `src/rig/rig_renderer.h`，测试与回归工具见 [src/rig/PORTING.md](../src/rig/PORTING.md)。
+`src/rig/` 提供不依赖 JS 引擎的 C++ 动物资产驱动引擎（`ccpack_core.h`/`ccpack_eval.h`/`ccpack_caps.h`）与绘制后端。运行时的唯一默认资产是内嵌的 `spec/generated/embedded/animals.ccpack.deflate`（RCDATA 900，解压为 `animals.ccpack`），包含 15 款皮肤全部经典/休息/推球片段、45 个 CCIR v1 钩子程序与 7 个可选栅格能力；`src/rig/rig_animals.h` 从包内 `SKINS`/`SPECS` 动态构建皮肤规格，`src/graphics.h`、`src/clips.h`、`src/pet.h` 只保留这一条包驱动路径，旧迁移开关、旧生成头文件、旧导出器与旧指纹清单已删除。开发期转换与回归流程见 [src/rig/PORTING.md](../src/rig/PORTING.md) 与 [spec/SPEC.md](../spec/SPEC.md)。
 
 ## 应用内更新器与安装目录（v1.7.0）
 
@@ -62,6 +62,6 @@ Node.js 仅在重新导出上游动物数据或运行黄金回归时需要：`no
 ## v1.8.0：三只新猫、重做休息周期与紧密跟随
 
 - 新增银渐层（silver）、三花德文（devon）、蓝灰英长（longhair）三款皮肤，渲染器补齐 `tailRadius`、`tailShape`、`legSegments`、`frontSeparation`、`floorBridges`、`limbDefinition`、`pupilCloseAt` 等钩子；三花德文带木板（`boardTop=204.5`、`boardRight=130.0`）与上下板动作。
-- `tools/rig/export_rest_clips.cjs` 从 fork 真值脚本导出 50 种新片段（`NewClipKind` 18..67，共 6787 帧、3051 条尾巴曲线）到 `src/rig/rest_clips_gen.h`；`src/pet.h` 为具备新片段能力的五只猫（黑/橘/银渐层/三花德文/蓝灰英长）启用新休息状态机、推球四档步态与紧密跟随六子项，其余十款皮肤自动回退旧流程。
+- v1.8 的 50 种新片段（休息周期/推球/紧密跟随等，历史编号 `NewClipKind` 18..67）现全部由转换器打包进 `animals.ccpack` 的 `FRAMES`/`TAILS`/`CLIPS` 池，运行时由包内片段时长与帧形状驱动；`pet.h` 为新流程猫启用新休息状态机、推球四档步态与紧密跟随六子项，其他皮肤按各自包内片段自然跳过不适用动作。
 - 紧密跟随的六个子项（坐姿后直接跟随、趴姿后直接跟随、睡醒后跳过伸展和慢追、停步后就近休息、眩晕转圈时继续跟随、三花德文加快下板）默认总开关关闭、前三个子项默认勾选，配置持久化到 `preferences.txt`；在设置窗口中只对五只新流程猫可用，其他动物置灰。
 - 来源与许可：三只新猫、重做的休息周期、推球四档步态、紧密跟随与相关上游数据移植自 [ICLiuLi/CatCursor4Win](https://github.com/ICLiuLi/CatCursor4Win)（MIT 许可）。上游提供的是 JS/C++ 实验实现与本项目采用不同的渲染架构，本版按 ADR 0001/0002 将其行为与片段以 C++ 实时矢量方式落地。

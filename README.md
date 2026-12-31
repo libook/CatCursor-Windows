@@ -83,7 +83,7 @@ Windows 版默认使用 Win32 分层窗口和 C++ Direct2D 原生矢量渲染器
 
 1. 在 `src/` 用 MSVC 编译 `main.cpp`（内含 C++ 动物模型、动作曲线、毛色钩子和 Direct2D 渲染器），链接资源、Common Controls、Direct2D、WIC、XAudio2、MMDevice API、WinHTTP、Version API 与 DWM API，生成 `dist\native\CatCursor.exe`（版本资源来自 `src\app.rc`）。
 2. 编译并运行放置回归测试（`tests\native\placement_test.cpp`），遍历 `coats[]` 中全部动物，检查跟随、顶部围栏、休息与醒来帧的指针净空，避免以后新增动物遗漏放置约束。
-3. 打包 `dist\CatCursor-Windows-x64.zip`（含 `CatCursor.exe`、`LICENSE`、`README.md`、`README.en.md`）并输出 SHA-256。
+3. 打包 `dist\CatCursor-Windows-x64.zip`（含 `CatCursor.exe`、`LICENSE`、`NOTICE.md`、`README.md`、`README.en.md`）并输出 SHA-256。
 
 仅修改 C++ 代码时可直接运行 `tools\build.cmd` 重编，无需任何预生成步骤。
 
@@ -93,8 +93,17 @@ Windows 版默认使用 Win32 分层窗口和 C++ Direct2D 原生矢量渲染器
 # 放置回归（遍历全部皮肤，验证指针净空与顶部围栏；build.ps1 会自动运行）
 .\tests\native\build_test.cmd; .\tests\native\build\placement_test.exe
 
-# 黄金帧回归：以仓库内 JS CatRig 渲染为真值检查原生渲染（需 Node.js 与 tools 的 npm 依赖，仅开发验证用）
-node tools\rig\golden_regress.cjs --quick
+# 通用动物资产包冷校验：重算转换结果并与 spec\generated\animals.ccpack / 清单逐字节比对
+node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals --check
+
+# 体积预算校验（包 raw/DEFLATE 与 3.8MB 发行 zip 硬上限）
+node spec\tools\check-size-gate.cjs
+
+# 兼容性、未知能力跳过与成对回滚验证
+node spec\tools\verify-compat-gates.cjs
+
+# 规范 v1.0 交付物/许可/哈希/发行包内容审计（完整运行还会冷跑转换器 --check）
+node spec\tools\audit-v1.cjs
 
 # 依次测试默认实时渲染、本地烘焙读取和静止休眠模式（加 -Sleep 追加约 65 秒的深睡与唤醒测量）
 .\tools\measure.ps1
@@ -119,14 +128,15 @@ git push origin v1.6.0
 ## 目录结构
 
 - `src/`：Windows 原生版 C++/Win32 源码与资源，包括 `main.cpp`、实时渲染接入 `graphics.h`、动作元数据 `clips.h`、本地烘焙缓存 `frame_cache.h`、PNG 编解码 `frame_png.h` 与更新检查 `updates.h`。
-- `src/rig/`：C++ 原生矢量渲染器与 15 款皮肤移植，桌面程序默认直接使用，详见 [PORTING.md](src/rig/PORTING.md)。
-- `tools/`：构建与打包脚本 `build.ps1`、性能测试 `measure.ps1`，以及仅开发使用的 `rig/` 数据导出与黄金回归工具。
-- `tests/rig/`：渲染器测试程序 `rig_test.cpp` 与构建脚本；`tests/preview/calico.html` 是三花猫配色检查页面。
-- `Resources/`：`Sounds/` 为内嵌音效 WAV；`upstream/` 为上游小猫与小动物骨骼和动作脚本（`cat.js`、`calico.js`、`golden.js`、`yarn.js`、`animals.js`，以及新休息周期使用的 `cat_models.cjs`、`silver_rest.cjs`、`breed_rest.cjs` 等），作为移植数据来源与黄金回归真值。
+- `src/rig/`：C++ 动物资产驱动引擎（`ccpack_core.h`/`ccpack_eval.h`）与 15 款皮肤绘制后端，桌面程序默认只加载内嵌 `animals.ccpack`，详见 [PORTING.md](src/rig/PORTING.md) 与 [spec/SPEC.md](spec/SPEC.md)。
+- `tools/`：构建与打包脚本 `build.ps1`、性能测试 `measure.ps1`、构建清单生成 `write-build-manifest.cjs`，以及 `rig/` 下的皮肤注册表与放置包络生成工具。
+- `tests/rig/`：独立 C++ 适配器 `ccpack_adapter.cpp` 与构建脚本 `build_ccpack.cmd`（供 conformance/benchmark 调用）；`tests/preview/calico.html` 是三花猫配色检查页面。
+- `Resources/`：`Sounds/` 为内嵌音效 WAV；`upstream/` 为上游小猫与小动物骨骼和动作脚本（`cat.js`、`calico.js`、`golden.js`、`yarn.js`、`animals.js`，以及新休息周期使用的 `cat_models.cjs`、`silver_rest.cjs`、`breed_rest.cjs` 等），作为转换输入与像素真值来源。
+- `spec/`：通用动物资产格式规范 v1.0（`SPEC.md`、`DELIVERABLES.md`、`handoff/` 跨栈交接包）、转换器、夹具、测试、报告与门禁脚本，详见 [spec/README.md](spec/README.md)；唯一运行时资产为 `spec/generated/animals.ccpack` 与 JSON 清单。
 - `Assets/`：应用图标与 15 款皮肤预览图。
 
 ## 许可证
 
-本项目采用 [MIT License](LICENSE)，Copyright (c) 2026 CatCursor contributors。
+本项目采用 [MIT License](LICENSE)，Copyright (c) 2026 CatCursor contributors。上游署名、派生测试真值与发行包资产边界见 [NOTICE.md](NOTICE.md)。
 
 项目源自 [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor) 的 Windows 实现，并包含来自上游社区 PR #13、#14、#20、#23 的 Windows 相关改动；金毛模型（`Resources/upstream/animals.js`）与动物音效素材（`Resources/Sounds/`）来自上游 v1.3.0（含 MIT 许可）。v1.8.0 的三只新猫（银渐层、三花德文、蓝灰英长）、重做的休息周期、推球四档步态、紧密跟随与相关上游脚本/数据移植自 [ICLiuLi/CatCursor4Win](https://github.com/ICLiuLi/CatCursor4Win)（MIT 许可）。更新包解压使用 [miniz](https://github.com/richgel999/miniz) 的 `tinfl` 单文件解码器（MIT 许可，见 `src/third_party/miniz-LICENSE.txt`）。原项目及上述贡献同样以 MIT 许可证授权。Windows 独立版本由本仓库维护，问题反馈请前往本仓库 Issues。

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "formatVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "converter": {
+    "name": "cc-animal-converter",
+    "version": "1.0.0"
+  },
+  "hookCompiler": {
+    "version": "1.0.0"
+  },
+  "upstream": {
+    "commit": "fixture-local",
+    "files": [
+      {
+        "path": "fixtures/minimal.source.js",
+        "sha256": "127703b340f355ed3905edc0d9ba7d85aaa4fb607d4ae37437aced455c39cc6c"
+      }
+    ]
+  },
+  "pack": {
+    "file": "minimal.ccpack",
+    "sha256": "4a40ad59defcc946a789ac9dc6212f7e75451ad38d96a2463a9a4b0fb0ae57b5",
+    "sizeBytes": 1288,
+    "sectionCount": 12
+  },
+  "skins": [
+    {
+      "key": "black",
+      "contentHash": "5115b3b630d7c8eab6ae1cc8744e46531772725103843afbb371d67c74f285a6",
+      "capabilities": [],
+      "clips": [
+        {
+          "id": "clip.idle",
+          "contentHash": "525d1df6ee9c0a4c035320b606e220a3635e24cd259f1f8eb3b3fc158ad665da",
+          "contract": "clip.idle"
+        }
+      ]
+    }
+  ]
+}

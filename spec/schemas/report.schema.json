@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catcursor.local/spec/report.schema.json",
+  "title": "CatCursor conformance and benchmark report",
+  "type": "object",
+  "required": ["schemaVersion", "tool", "generatedAt", "mode", "suite", "adapter", "environment", "stages", "summary", "capabilities", "errors", "ok"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "mode": { "enum": ["pr", "release", "all"] },
+    "requestedStages": { "type": "array", "items": { "enum": ["l0", "l1", "l2", "bench", "size"] } },
+    "suite": {
+      "type": "object",
+      "required": ["name", "path"],
+      "properties": { "name": { "type": "string" }, "path": { "type": ["string", "null"] } }
+    },
+    "pack": {
+      "type": ["object", "null"],
+      "required": ["path", "bytes", "sha256"],
+      "properties": {
+        "path": { "type": "string" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": ["string", "null"] }
+      }
+    },
+    "adapter": {
+      "type": "object",
+      "required": ["path", "ok", "declaredCapabilities"],
+      "properties": {
+        "path": { "type": "string" },
+        "ok": { "type": "boolean" },
+        "engine": { "type": ["object", "null"] },
+        "protocolVersion": { "type": ["integer", "null"] },
+        "formatVersion": { "type": ["object", "null"] },
+        "declaredCapabilities": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["platform", "arch", "node"],
+      "properties": {
+        "platform": { "type": "string" },
+        "arch": { "type": "string" },
+        "node": { "type": "string" },
+        "release": { "type": "string" },
+        "cpuModel": { "type": ["string", "null"] },
+        "cpuCount": { "type": "integer" },
+        "totalMemoryBytes": { "type": "number" },
+        "dpi": { "type": ["number", "null"] },
+        "dpiScale": { "type": ["number", "null"] }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "required": ["l0", "l1", "l2", "bench", "size"],
+      "properties": {
+        "l0": {
+          "type": "object",
+          "required": ["enabled", "pass", "results"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "pass": { "type": "boolean" },
+            "results": { "type": "array", "items": { "$ref": "#/$defs/result" } }
+          }
+        },
+        "l1": {
+          "type": "object",
+          "required": ["enabled", "pass", "results"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "pass": { "type": "boolean" },
+            "results": { "type": "array", "items": { "$ref": "#/$defs/result" } }
+          }
+        },
+        "l2": {
+          "type": "object",
+          "required": ["enabled", "pass", "results"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "pass": { "type": "boolean" },
+            "metrics": {
+              "type": ["object", "null"],
+              "properties": {
+                "sampleCount": { "type": "integer" },
+                "skippedCount": { "type": "integer" },
+                "avgMae": { "type": "number" },
+                "avgPsnr": { "type": "number" },
+                "worstMae": { "type": "number" },
+                "pass": { "type": "boolean" },
+                "limits": {
+                  "type": "object",
+                  "properties": {
+                    "avgMae": { "type": "number" },
+                    "avgPsnr": { "type": "number" },
+                    "worstMae": { "type": "number" }
+                  }
+                }
+              }
+            },
+            "results": { "type": "array", "items": { "$ref": "#/$defs/result" } }
+          }
+        },
+        "bench": {
+          "type": "object",
+          "required": ["enabled", "pass"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "pass": { "type": "boolean" },
+            "result": { "type": ["object", "null"] }
+          }
+        },
+        "size": {
+          "type": "object",
+          "required": ["enabled", "pass"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "pass": { "type": "boolean" },
+            "report": { "type": ["object", "null"] }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["pass", "fail", "skipped", "degradedPass", "degradedFail"],
+      "properties": {
+        "pass": { "type": "integer", "minimum": 0 },
+        "fail": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "degradedPass": { "type": "integer", "minimum": 0 },
+        "degradedFail": { "type": "integer", "minimum": 0 },
+        "stageFailures": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["declared", "pass", "fail", "skipped", "degradedPass", "degradedFail"],
+        "properties": {
+          "declared": { "type": "boolean" },
+          "pass": { "type": "integer", "minimum": 0 },
+          "fail": { "type": "integer", "minimum": 0 },
+          "skipped": { "type": "integer", "minimum": 0 },
+          "degradedPass": { "type": "integer", "minimum": 0 },
+          "degradedFail": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "ok": { "type": "boolean" }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": ["id", "level", "status", "errors"],
+      "properties": {
+        "id": { "type": "string" },
+        "level": { "enum": ["L0", "L1", "L2"] },
+        "status": { "enum": ["pass", "fail", "skipped"] },
+        "capabilityMode": { "enum": ["native", "degrade"] },
+        "requires": { "type": "array", "items": { "type": "string" } },
+        "missingCapabilities": { "type": "array", "items": { "type": "string" } },
+        "degradeOk": { "type": "boolean" },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "unionPixels": { "type": "integer" },
+            "mae": { "type": "number" },
+            "rmse": { "type": "number" },
+            "psnr": { "type": "number" },
+            "maxChannelDiff": { "type": "number" },
+            "gt16Percent": { "type": "number" }
+          }
+        },
+        "durationMs": { "type": "number" }
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catcursor.local/spec/adapter.schema.json",
+  "title": "CatCursor cross-stack adapter protocol v1",
+  "type": "object",
+  "required": ["protocolVersion", "command"],
+  "properties": {
+    "protocolVersion": { "const": 1 },
+    "command": { "enum": ["capabilities", "eval", "render", "bench"] },
+    "packPath": { "type": ["string", "null"] },
+    "outPath": { "type": "string" },
+    "request": { "type": "object" },
+    "ok": { "type": "boolean" },
+    "error": { "type": "string" },
+    "result": { "type": "object" },
+    "skippedCapabilities": { "type": "array", "items": { "type": "string" } },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "engine": {
+      "type": "object",
+      "required": ["name", "version", "stack"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "stack": { "type": "string" }
+      }
+    },
+    "formatVersion": {
+      "type": "object",
+      "required": ["major"],
+      "properties": {
+        "major": { "const": 1 },
+        "minor": { "type": "integer", "minimum": 0 },
+        "supportedMajors": { "type": "array", "items": { "type": "integer" } }
+      }
+    },
+    "capabilities": { "type": "array", "items": { "type": "string" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "command": { "const": "capabilities" } } },
+      "then": {
+        "required": ["protocolVersion", "command", "engine", "formatVersion", "capabilities"]
+      }
+    },
+    {
+      "if": { "properties": { "command": { "const": "render" } } },
+      "then": {
+        "required": ["protocolVersion", "command", "ok", "result"],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": ["width", "height", "format", "bytes", "sha256"],
+            "properties": {
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "format": { "const": "rgba8-premul" },
+              "bytes": { "type": "integer", "minimum": 4 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "command": { "const": "eval" } } },
+      "then": {
+        "required": ["protocolVersion", "command", "ok", "result"],
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "skinKey": { "type": "string" },
+              "clipId": { "type": "string" },
+              "pose": { "type": "array", "items": { "type": "number" }, "minItems": 70, "maxItems": 70 },
+              "skeleton": { "type": "object" },
+              "geometry": { "type": "object" },
+              "drawCommands": { "type": "array", "items": { "type": "object", "required": ["op"] } },
+              "selectedSlot": { "type": ["object", "string", "null"] }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

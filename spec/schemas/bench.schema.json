@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catcursor.local/spec/bench.schema.json",
+  "title": "CatCursor benchmark result (adapter bench result payload)",
+  "type": "object",
+  "required": ["engine", "packBytes", "workloads", "summary"],
+  "properties": {
+    "engine": {
+      "type": "object",
+      "required": ["name", "version", "stack"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "stack": { "type": "string" }
+      }
+    },
+    "packBytes": { "type": "integer", "minimum": 0 },
+    "workloads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "iterations", "metrics"],
+        "properties": {
+          "name": { "type": "string" },
+          "iterations": { "type": "integer", "minimum": 0 },
+          "metrics": { "$ref": "#/$defs/metrics" }
+        }
+      }
+    },
+    "summary": { "$ref": "#/$defs/metrics" }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "singleFrameMsP50": { "type": "number", "minimum": 0 },
+        "singleFrameMsP95": { "type": "number", "minimum": 0 },
+        "steadyCpuPercent": { "type": "number", "minimum": 0 },
+        "fps": { "type": "number", "minimum": 0 },
+        "memoryMiB": { "type": "number", "minimum": 0 },
+        "firstFrameMs": { "type": "number", "minimum": 0 },
+        "skinSwitchMs": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": { "type": "number" }
+    }
+  }
+}

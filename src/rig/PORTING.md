@@ -1,163 +1,61 @@
-# 原生 C++ 动物移植指南
+# 原生 C++ 动物资产驱动与移植指南
 
-`src/rig/` 是 Windows 原生实时矢量渲染器的模块目录。目标是把上游
-JS 动物数据里的**数值**自动导出，把每个物种独有的**行为**按钩子家族（hook
-family）只翻译一次，再用黄金帧回归验证视觉一致性。
+Windows 版运行时只读取一个通用动物资产包 `animals.ccpack`（由开发期转换器从上游 JS 数据生成）。C++ 引擎（`ccpack_core.h` / `ccpack_eval.h`）负责解析容器、骨架求解、CCIR 钩子程序、可选栅格能力与命令流；`rig_*.h` 保留绘制后端/宿主适配，15 款皮肤全部走同一条默认路径。旧的 `animals_gen.h`、`rest_clips_gen.h`、`port-manifest.json`、`export_animals.cjs`、`export_rest_clips.cjs`、`golden_regress.cjs`、`known_hooks.json` 与 `rig_test` 已退役删除。
 
 ## 快速命令
 
 ```powershell
-# 1. 重新导出数据（修改 Resources/upstream 里的动物/毛色/钩子后必须运行）
-node tools\rig\export_animals.cjs
-# 检查生成文件是否最新、是否出现未登记的钩子家族（适合 CI）
-node tools\rig\export_animals.cjs --check
+# 1. 开发期转换：上游 JS -> .ccpack + JSON 清单（加 --check 冷重算并逐字节比对）
+node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals
+node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals --check
 
-# 2. 构建测试程序（输出 tests\rig\build\rig_test.exe）
-cmd /c tests\rig\build_test.cmd
-tests\rig\build\rig_test.exe --list-skins
+# 2. 刷新内嵌压缩包（宿主 app.rc 引用 spec/generated/embedded/animals.ccpack.deflate）
+node spec\tools\make-embedded-packs.cjs
 
-# 3. 黄金帧回归：以 JS CatRig 实时渲染为真值，对比 C++ 原生输出
-node tools\rig\golden_regress.cjs --quick
-node tools\rig\golden_regress.cjs --skin black --json dist\golden.json
+# 3. 构建独立 C++ 适配器（测试/基准/一致性对照）
+cmd /c tests\rig\build_ccpack.cmd
+tests\rig\build\ccpack_adapter.exe packinfo --embedded
+
+# 4. 一致性门禁：冻结夹具 L0/L1 与生产包全量 L2
+node spec\tools\conformance-runner.cjs --adapter tests\rig\build\ccpack_adapter.exe --pack spec\generated\all-skins.ccpack --suite spec\fixtures\conformance\all-skins.suite.json --stages l0,l1 --mode all --out spec\reports\l1-fixture-conformance.json
+node spec\tools\conformance-runner.cjs --adapter tests\rig\build\ccpack_adapter.exe --pack spec\generated\animals.ccpack --suite spec\fixtures\conformance\all-skins.suite.json --stages l2 --mode all --out spec\reports\l2-full-conformance.json
+
+# 5. 宿主构建（含放置回归与构建清单）
+.\tools\build.ps1
 ```
-
-当前 15 款皮肤（`black/orange/calico/golden/panda/maodie/dog/pug/dachshund/retriever/hamster/rabbit/silver/devon/longhair`）
-的全量 108 样本基线均已通过，回归阈值在 `golden_regress.cjs` 里（默认
-`avgMAE<=1.5`、`avgPSNR>=34`、`worstMAE<=3.0`）：
-
-| 皮肤 | avgMAE | avgPSNR | worstMAE |
-|---|---:|---:|---:|
-| black | 0.945 | 36.04 | 1.338 |
-| orange | 0.852 | 37.18 | 1.166 |
-| calico | 0.773 | 37.44 | 1.163 |
-| golden | 0.861 | 38.02 | 1.231 |
-| panda | 0.874 | 36.73 | 1.330 |
-| maodie | 1.092 | 35.19 | 1.444 |
-| dog | 0.885 | 36.70 | 1.255 |
-| pug | 0.849 | 36.92 | 1.209 |
-| dachshund | 1.133 | 34.67 | 1.814 |
-| retriever | 0.773 | 37.33 | 1.067 |
-| hamster | 0.864 | 36.48 | 2.117 |
-| rabbit | 0.923 | 35.20 | 1.485 |
-| silver | 0.954 | 36.62 | 1.279 |
-| devon | 0.995 | 36.83 | 1.500 |
-| longhair | 0.995 | 37.26 | 1.381 |
-
-说明：上表为旧 16 段经典动作的黄金回归基线；新休息周期/推球片段（NK 18..67）
-由 `node tools\rig\export_rest_clips.cjs`（加 `--check` 校验）生成到
-`src/rig/rest_clips_gen.h`，覆盖银渐层、三花德文、蓝灰英长的专属片段与五只猫
-共享片段，导出后已通过 `src/rig/skins.json` 加载、`rig_test --render` 抽帧与
-三花德文全 905 帧边界核对。
 
 ## 数据流
 
 ```
-Resources/upstream/cat.js + calico.js + golden.js + tools/rig/skins.cjs ─┐
-Resources/upstream/animals.js (VM, 上游金毛) ───────────────────────────┤
-src/rig/skins.json (15 款皮肤的 key/title/rig/coat/animal) ─────────────┤
-                                                                        ▼
-                                      tools/rig/export_animals.cjs
-                                           │              │
-                                           ▼              ▼
-                         src/rig/animals_gen.h      src/rig/port-manifest.json
-                         (AnimalSpec + SkinDef)     (钩子指纹/家族/状态清单)
-                                           │
-                                           ▼
-                         rig/rig_animals.h + rig/animal_hooks.h
-                         (按 family 取适配器、判断 skin 是否可原生渲染)
+Resources/upstream/* + src/rig/skins.json ──▶ spec/tools/convert-assets.cjs
+        │                                          │
+        │                                          ├─ spec/generated/animals.ccpack
+        │                                          ├─ animals.manifest.json / hook-coverage.json
+        │                                          └─ embedded/animals.ccpack.deflate ──▶ app.rc RCDATA 900
+        ▼
+src/catpack_host.h ──▶ src/rig/rig_animals.h ──▶ skins/clips/hooks/rest metadata
+        │
+        ├─ src/graphics.h / clips.h / pet.h（只有一条包驱动默认路径）
+        └─ src/rig/ccpack_core.h + ccpack_eval.h + ccpack_caps.h（解析/求值/可选能力）
 ```
 
-- `src/rig/skins.json` 是皮肤清单的唯一来源。
-- `animals_gen.h` 里的 `SkinDef` 已经包含 `AnimalSpec` 全部尺寸/骨架/体块/
-  毛色字段和 `jsHooks` 掩码（与 `HookBit` 一致），新动物不需要手抄数值。
-- `port-manifest.json` 记录每只动物每个 JS 钩子函数源码的 SHA1 指纹，以及
-  按“核心钩子签名”（不含可选的 `lumps`）合并出的家族。毛色变体/同族犬种自动
-  归到同一个家族，不需要重复写适配器。
+- `src/rig/skins.json` 保持 15 款皮肤的 `key/title/rig/animal/coat` 与顺序；渲染规格以包内 `SPECS.skinSpecs[skin.key]` 为准（同名毛色如 local golden 与 retriever golden 不再冲突）。
+- 新增动物/皮肤：更新上游 JS 与注册表 → `--classic-variants` 生成变体 → 生成新 `animals.ccpack` 与嵌入包 → 跑 L0/L1/L2/体积/放置/烘焙回归。不再维护逐语言手抄的生成头文件。
+- 新增动作：在上游 JS 契约与转换器配方中增加 clip，转换器自动打包；旧动作是独立片段数据，不因新增动作改变已有帧池条目（池按内容去重，尾曲线按内容索引）。
+- 某个事件在皮肤上缺少对应能力/片段时，事件槽候选链返回空或可选能力跳过并产生告警，不会中断其他动作或渲染。
+- 钩子以 `CCIR v1` 程序随包发布；C++ 适配器只依赖结构与抽象层契约，不绑定特定编译器实现。
 
-### 钩子家族匹配规则
+## 可选栅格能力
 
-`tools/rig/known_hooks.json` 把当前已知的 JS 钩子指纹签名映射到 C++ 家族名、
-`cppStatus` 与 `cppSupports`。当上游更新导致某个钩子函数源码变化时：
+`src/rig/ccpack_caps.h` 注册 7 个可选能力（`cc.raster.coat-calico.v1`、`coat-mask`、`fur-shade`、`leg-shade`、`ear-lining`、`tail-material` 等）。包内能力声明与程序字节码由转换器生成；引擎遇到未声明/未知能力会跳过对应绘制并输出 `capability_skipped` 告警，`CATCURSOR_DISABLE_CAPABILITIES` 可用于开发期降级验证。
 
-- 导出器会给出 `unmapped_xxx` / `--check` 失败；
-- 此时看 `port-manifest.json` 里该动物的 `hooks` 哈希，判断是已有家族的小改动
-  还是新家族；
-- 移植/更新对应适配器后，把新的签名加进 `known_hooks.json` 并把
-  `cppStatus` 改为 `implemented`，再把实际实现的位写进 `cppSupports`。
+## 当前状态
 
-这样能明确知道“上游改了哪个钩子、影响哪些皮肤”，而不是靠手工比对。
-
-## 家族级 AnimalHooks
-
-接口在 `rig/animal_hooks.h`（声明在 `rig/rig_engine.h`），一个家族只实现一次：
-
-| JS 钩子 | C++ 成员 | 说明 |
-|---|---|---|
-| `pose` | `pose(Pose&, const AnimalSpec&)` | 骨架求解前改姿态（如仓鼠/兔子比例、犬类耳朵） |
-| `ears` | `ears(side, earPose, hi, spec, out)` | 返回 true 时用 `HookEar` 列表替换标准耳形循环 |
-| `skull` | `skull(pose, spec, out)` | 返回 true 时按组添加头骨/额头凸包；标准头骨已由 `spec.skull` 生成 |
-| `lumps` | `lumps(sk, pose, spec, out)` | 身体附加椭圆体（如兔子尾巴） |
-| `paint` | `paint(engine, sink, pose, hi)` | 毛色绘制（渐变/像素图案/贴花） |
-| `faceUnder` | `faceUnder(engine, sink, pose, F, hi)` | 标准眼睛之前的脸部贴花 |
-| `face` | `face(engine, sink, pose, F, hi)` | 标准眼睛之后、嘴巴之前的自定义脸 |
-
-`supports()` 返回该适配器真正实现的位掩码；`rig_animals.h::hooksForSkin`
-要求 `skin.jsHooks` 的每一位都被适配器覆盖，否则该皮肤不会被视为可原生渲染。
-标准条纹/白袜等基础绘制已由公共绘制管线处理，不再需要单独拒绝。
-
-### 适配器模板（以 dog/pug/dachshund 共用的 `dog_exact.h` 为例）
-
-```cpp
-struct CanineHooks final : AnimalHooks {
-    const char* family() const override { return "canine"; }
-    uint32_t supports() const override {
-        return HK_EARS | HK_SKULL | HK_PAINT | HK_POSE;
-    }
-    void pose(Pose& p, const AnimalSpec& s) const override { /* ... */ }
-    bool ears(int side, const Pose::Ear& e, bool hi, const AnimalSpec& s,
-              std::vector<HookEar>& out) const override { /* ... */ }
-    // skull / paint 同理
-};
-```
-
-实现后在 `animal_hooks.h` 的 `allFamilySlots()` 里把 `"canine"` 槽位的
-`hooks` 指向单例、`provides` 填实际位掩码；`tools/rig/known_hooks.json` 的
-`canine` 条目改为 `cppStatus: "implemented"` 并填 `cppSupports`。
-
-## 当前落地状态（2026-12-29）
-
-| 家族 | 皮肤 | 需要的钩子位 | 状态 |
-|---|---|---|---|
-| `standard` | black, orange | 无 | 内置标准管线；含橘猫标准条纹，full golden 通过 |
-| `calico` | calico | paint | 精确移植（3D 表面像素图案），full golden 通过 |
-| `golden_shaded` | golden | paint | 精确移植（线性/径向渐变毛色），full golden 通过 |
-| `panda` | panda | face/ears/skull/paint | 精确移植（像素涂层 + 贴花脸 + 耳朵/额头凸包 + stylePose） |
-| `maodie` | maodie | face/ears/paint | 精确移植（像素涂层 + 贴花脸 + 折叠耳 + stylePose） |
-| `canine` | dog, pug, dachshund | ears/skull/paint/pose | 共享精确犬类模块（垂耳、口鼻凸包、毛色块、姿态曲线逐钩子对齐） |
-| `canine_upstream` | retriever | ears/skull/paint/pose/lumps | 上游金毛精确模块（含尾簇/鬃毛 lumps 与姿态曲线） |
-| `hamster` | hamster | face/ears/skull/paint/pose | 精确移植（驼背姿态、圆耳、腮囊凸包、脸颊/鼻子贴花、奶油肚皮） |
-| `rabbit` | rabbit | face/ears/skull/lumps/paint/pose | 精确移植（长耳、尾球、门牙/粉鼻贴花、浅色胸腹、动作曲线） |
-
-说明：15 款皮肤现在全部由 `rig_test --list-skins` 标记为 `renderable=1`，并通过
-全量 108 样本 golden 回归（逐钩子/动作曲线与 JS 真值对齐）。v1.8 新增的
-silver/devon/longhair 与五只猫的新休息周期/推球片段（`src/rig/rest_clips_gen.h`）
-由 C++ 矢量渲染器按 `NewClipKind` 18..67 解码绘制；桌面程序 `src/main.cpp`
-现已默认使用该 C++ 实时矢量渲染器（`graphics.h` 调用 `rig_renderer.h` + `rig_engine.h`），
-发行包不内嵌预烘焙帧；低占用模式按需把帧写入 `%LOCALAPPDATA%\CatCursor\frame-cache` 复用。
-`rig_test` 与 `golden_regress.cjs` 继续用于验证视觉一致性和新动物移植。
-`golden_regress.cjs --artifacts <dir>` 会同时写出 `<sample>.truth.png`，便于人工核对差异。
+15 款皮肤（`black/orange/calico/golden/panda/maodie/dog/pug/dachshund/retriever/hamster/rabbit/silver/devon/longhair`）全部由新引擎渲染；生产包 `animals.ccpack` 含 18,258 帧、493 片段、1,685 条唯一尾曲线、45 个钩子程序、7 能力。全量 L2 1,641 条黄金与批 4 645 条检查作为回归门禁；宿主 `graphics.h`/`clips.h`/`pet.h` 不再包含迁移开关或旧生成头文件。
 
 ## 给后续开发者的提示
 
-- `AnimalSpec` 已经覆盖 `dim`、`body`、`head/headPull`、`earMelt`、`earLoose`、
-  `bubble`、`eyes/mouth`、`scale` 以及所有毛色字段（含 `hasPupil`、`hasStripe`、
-  `socks`、`ear/tan/cream/pink/light/nose/tongue/back/tip/spin0/spin1`）；
-  新增字段时同步改 `AnimalSpec`/`ColorSpec` 和导出器的 `emitSpec`。
-- 物种差异姿态优先放进对应家族的 `pose` 钩子；只有动作曲线本身不同才把曲线
-  加到 `pose_clips.h` 并在 `makePose` 中按 `styleCoat` 分派。
-- 上游更新 JS 动物数据时，先跑 `export_animals.cjs --check`，再按家族回归，
-  不要手工抄写数值。
-- 桌面程序已接入实时渲染；修改渲染器或动物数据后请重跑对应皮肤的 golden
-  回归与 `rig_test`，再运行 `tools\measure.ps1` 确认性能没有明显退化。
-  新增或更新皮肤后还需检查 `src/clips.h` 的皮肤顺序与 `skins.json`
-  一致、`graphics.h` 中的 `styleName` 映射完整。
+- 修改上游数据后不要手改生成物，重新跑转换器并让 `--check` 通过。
+- 修改动画/钩子后重跑 `tests\native\build_test.cmd` 的放置回归、适配器 L1/L2、`tools\build.ps1` 与 `node spec\tools\bench-gate.cjs`。
+- 常量如 `SPECS` 冲突或上游 rig 规格差异优先在转换器内修复并补回归测试，不要在宿主硬编码特例。
+- `src/rig/rig_engine.h`、`rig_draw.h` 等仍是 C++ DrawSink 绘制后端；资产数据本身全部来自 `.ccpack`。

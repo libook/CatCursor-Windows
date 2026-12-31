@@ -19,7 +19,7 @@
 #include "rig/rig_draw.h"
 #include "rig/rig_animals.h"
 #include "rig/rig_renderer.h"
-#include "rig/rest_clips_gen.h"
+#include "catpack_host.h"
 #include "rig/yarn_draw.h"
 
 inline void check(bool ok) { if(!ok) throw std::runtime_error("Windows operation failed"); }
@@ -223,7 +223,7 @@ class SpriteSupply {
         int coat=(id>>12)&0xF;
         int local=id&0xFFF;
         if(kind==ClipBall||kind==ClipBallFlip) return decodeBall(kind==ClipBallFlip,local,scale);
-        check(coat>=0 && coat<ccgen::kSkinCount && coat<kNumCoats);
+        check(coat>=0 && coat<ccgen::skinCount() && coat<kNumCoats);
         const auto& skins=ccgen::allSkins();
         const auto& skin=skins[coat];
         check(cc::skinRenderable(skin));
@@ -235,36 +235,33 @@ class SpriteSupply {
         double k=2.0*skinScale*scale;
         if(kind>=NK_PushIdle){
             check(supportsRestCycle(coat));
-            const auto* rc=ccgen::findRestClip(coat,kind);
-            check(rc!=nullptr);
-            int dir=rc->count>0?local/rc->count:0;
-            int frame=rc->count>0?local%rc->count:0;
-            check(dir>=0 && dir<rc->dirs && frame>=0 && frame<rc->count);
-            const auto& rf=ccgen::restFrame(*rc,local);
-            double vals[70];
-            for(int i=0;i<70;i++) vals[i]=rf.pose[i];
+            const char* contract=catpack_host::restContract(kind);
+            check(contract!=nullptr);
+            const int dirs=catpack_host::restDirs(kind);
+            int count=0;
+            check(catpack_host::clipShape(skin.key, contract, dirs, count));
+            int dir=count>0?local/count:0;
+            int frame=count>0?local%count:0;
+            check(dir>=0 && dir<dirs && frame>=0 && frame<count);
+            catpack_host::FrameData fd;
+            check(catpack_host::evaluateFrame(skin.key, contract, dir, dirs, frame, fd));
             cc::Pose pose;
-            cc::arrayToPose(vals,pose);
-            const float* tail=ccgen::restTail(rf.tail);
+            cc::arrayToPose(fd.pose,pose);
+            const double board=fd.board, liftHeight=fd.height, fold=fd.fold;
             const bool orange=std::strcmp(coats[coat].key,"orange")==0;
-            const double sitT=rc->count>1?double(frame)/double(rc->count-1):0.0;
+            const double sitT=count>1?double(frame)/double(count-1):0.0;
             return rasterize((kind<<16)|((coat&15)<<12)|(local&0xFFF),scale,k,
                 cacheFileName(coats[coat].key,scale),
                 [&](cc::DrawSink& ctx){
-                    if(rf.board>0) drawRestBoard(ctx,rf.board);
+                    if(board>0) drawRestBoard(ctx,board);
                     ctx.save();
-                    if(rf.height!=0) ctx.translate(0,-cc::CE*rf.height);
-                    engine.frontSeparation=orange?0.72*rf.fold:0.0;
-                    if(tail){
-                        engine.adjustTail=[tail](cc::RigEngine& E,const cc::Pose&){
-                            for(int i=0;i<13;i++) E.sk.tail[i]=cc::Vec3{tail[i*3],tail[i*3+1],tail[i*3+2]};
-                        };
-                    }else engine.adjustTail=nullptr;
-                    engine.draw(ctx,pose,k);
+                    if(liftHeight!=0) ctx.translate(0,-cc::CE*liftHeight);
+                    engine.frontSeparation=orange?0.72*fold:0.0;
                     engine.adjustTail=nullptr;
+                    engine.draw(ctx,pose,k);
                     engine.frontSeparation=0;
                     ctx.restore();
-                    if(rf.fold>0) drawRestFoldedLeg(ctx,engine.sk,rf.fold,orange);
+                    if(fold>0) drawRestFoldedLeg(ctx,engine.sk,fold,orange);
                     if(kind==NK_Sit) drawRestQuestion(ctx,engine.sk,sitT);
                 });
         }
@@ -277,6 +274,9 @@ class SpriteSupply {
         double yaw=ci.dirs==1 ? -cc::PI/4.0 : cc::TAU*dir/ci.dirs;
         const char* styleName=std::strcmp(skin.family,"canine_upstream")==0 ? "retriever" : skin.coat;
         cc::Pose pose=cc::makeFramePose(ci.key,frame,ci.count,yaw,styleName);
+        catpack_host::FrameData fd;
+        check(catpack_host::evaluateFrame(skin.key, std::string("clip.")+ci.key, dir, ci.dirs, frame, fd));
+        cc::arrayToPose(fd.pose, pose);
         engine.adjustTail=nullptr;
         engine.frontSeparation=0;
         int ballOrCat=kind;
@@ -351,17 +351,16 @@ public:
             for(int local=0;local<n;++local) ids.push_back(spriteId(coat,c,local));
         }
         if(supportsRestCycle(coat)){
-            auto add=[&](const ccgen::RestClip* list,int count){
-                for(int i=0;i<count;i++){
-                    Clip c{list[i].kind,list[i].dirs,list[i].count};
-                    const int n=c.dirs*c.count;
-                    for(int local=0;local<n;++local) ids.push_back(spriteId(coat,c,local));
-                }
-            };
-            int n=0;
-            const ccgen::RestClip* own=ccgen::restClipsFor(coat,n);
-            add(own,n);
-            add(ccgen::kRestClips_shared,ccgen::kRestClipCount_shared);
+            const auto& skin=ccgen::allSkins()[coat];
+            for(int kind=NK_PushIdle;kind<=67;++kind){
+                const char* contract=catpack_host::restContract(kind);
+                const int dirs=catpack_host::restDirs(kind);
+                int fc=0; double dur=0; bool loop=false;
+                if(!contract || !catpack_host::clipMeta(skin.key,contract,fc,dur,loop)) continue;
+                if(fc<=0 || dirs<=0 || (fc%dirs)!=0) continue;
+                Clip c{kind,dirs,fc/dirs};
+                for(int local=0;local<fc;++local) ids.push_back(spriteId(coat,c,local));
+            }
         }
         const Clip ballC{ClipBall,1,32}, flipC{ClipBallFlip,1,32};
         for(int f=0;f<32;++f){
@@ -371,8 +370,8 @@ public:
         return ids;
     }
     static void checkRenderable(){
-        check(ccgen::kSkinCount==kNumCoats);
-        const auto& skins=ccgen::allSkins();
+        check(ccgen::skinCount()==kNumCoats);
+        const auto* skins=ccgen::allSkins();
         for(int i=0;i<kNumCoats;i++){
             check(std::strcmp(skins[i].key,coats[i].key)==0);
             check(cc::skinRenderable(skins[i]));
@@ -451,18 +450,23 @@ public:
     bool gaitPose(int id,double out[70]) const {
         const int kind=id>>16, coat=(id>>12)&0xF, local=id&0xFFF;
         if(coat<0 || coat>=kNumCoats) return false;
-        const auto& skins=ccgen::allSkins();
-        if(coat>=ccgen::kSkinCount) return false;
+        if(coat>=ccgen::skinCount()) return false;
+        const auto* skins=ccgen::allSkins();
         const auto& skin=skins[coat];
         if(kind>=NK_PushIdle){
             if(!supportsRestCycle(coat)) return false;
-            const auto* rc=ccgen::findRestClip(coat,kind);
-            if(!rc || rc->count<=0) return false;
-            const int dir=local/rc->count, frame=local%rc->count;
-            if(dir<0 || dir>=rc->dirs || frame<0 || frame>=rc->count) return false;
-            const auto& rf=ccgen::restFrame(*rc,local);
-            if(rf.board!=0 || rf.height!=0 || rf.fold!=0 || rf.tail>=0) return false;
-            for(int i=0;i<70;++i) out[i]=rf.pose[i];
+            const char* contract=catpack_host::restContract(kind);
+            const int dirs=catpack_host::restDirs(kind);
+            int fc=0; double dur=0; bool loop=false;
+            if(!contract || !catpack_host::clipMeta(skin.key,contract,fc,dur,loop)) return false;
+            if(fc<=0 || dirs<=0 || (fc%dirs)!=0) return false;
+            const int count=fc/dirs;
+            const int dir=local/count, frame=local%count;
+            if(dir<0 || dir>=dirs || frame<0 || frame>=count) return false;
+            catpack_host::FrameData fd;
+            if(!catpack_host::evaluateFrame(skin.key,contract,dir,dirs,frame,fd)) return false;
+            if(fd.board!=0 || fd.height!=0 || fd.fold!=0) return false;
+            for(int i=0;i<70;++i) out[i]=fd.pose[i];
             return true;
         }
         if(kind<0 || kind>=ClipBall) return false;
@@ -470,10 +474,10 @@ public:
         const int dir=ci.count>0?local/ci.count:0;
         const int frame=ci.count>0?local%ci.count:0;
         if(dir<0 || dir>=ci.dirs || frame<0 || frame>=ci.count) return false;
-        const double yaw=ci.dirs==1?-cc::PI/4.0:cc::TAU*dir/ci.dirs;
-        const char* styleName=std::strcmp(skin.family,"canine_upstream")==0?"retriever":skin.coat;
-        cc::Pose pose=cc::makeFramePose(ci.key,frame,ci.count,yaw,styleName);
-        cc::poseToArray(pose,out);
+        catpack_host::FrameData fd;
+        if(!catpack_host::evaluateFrame(skin.key,std::string("clip.")+ci.key,dir,ci.dirs,frame,fd)) return false;
+        if(fd.board!=0 || fd.height!=0 || fd.fold!=0) return false;
+        for(int i=0;i<70;++i) out[i]=fd.pose[i];
         return true;
     }
     // Render an intermediate interpolated gait pose at the display scale. This
@@ -482,8 +486,8 @@ public:
     // leave trailing ghost images.
     std::shared_ptr<const Sprite> smoothedGaitSprite(int targetId,const double pose[70],double scale){
         const int coat=(targetId>>12)&0xF;
-        check(coat>=0 && coat<ccgen::kSkinCount && coat<kNumCoats);
-        const auto& skins=ccgen::allSkins();
+        check(coat>=0 && coat<ccgen::skinCount() && coat<kNumCoats);
+        const auto* skins=ccgen::allSkins();
         const auto& skin=skins[coat];
         check(cc::skinRenderable(skin));
         if(currentCoat!=coat){

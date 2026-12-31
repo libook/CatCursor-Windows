@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "description": "Reference runtime envelope for the handwritten C++ vector rig on the 15-skin consolidated pack. CI measures 3 runs on the same machine/assets/workload and compares the median against these limits (latency <= baseline x 2; fps >= baseline x 0.5).",
+  "workload": { "surface": "eval-pack", "iterations": 60, "iterationsRuns": 3, "pack": "spec/generated/animals.ccpack" },
+  "baseline": {
+    "firstFrameMs": 0.6,
+    "singleFrameMsP50": 0.5,
+    "singleFrameMsP95": 1.5,
+    "skinSwitchMs": 1.5,
+    "fps": 1800,
+    "memoryMiB": 24
+  },
+  "maxRegressionFactor": 2.0,
+  "minFpsFraction": 0.5
+}

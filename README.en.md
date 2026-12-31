@@ -83,7 +83,7 @@ The build script:
 
 1. Compiles `main.cpp` in `src/` with MSVC (C++ animal models, motion curves, coat hooks and Direct2D renderer are built in), links the resource file and Common Controls, Direct2D, WIC, XAudio2, MMDevice API, WinHTTP, Version API and DWM API, and produces `dist\native\CatCursor.exe` (version resource from `src\app.rc`).
 2. Builds and runs the placement regression test (`tests\native\placement_test.cpp`), which loops over every animal in `coats[]` and checks pointer clearance and the top fence in follow, rest and wake frames, so future animals cannot omit placement constraints.
-3. Packages `dist\CatCursor-Windows-x64.zip` (containing `CatCursor.exe`, `LICENSE`, `README.md` and `README.en.md`) and prints its SHA-256.
+3. Packages `dist\CatCursor-Windows-x64.zip` (containing `CatCursor.exe`, `LICENSE`, `NOTICE.md`, `README.md` and `README.en.md`) and prints its SHA-256.
 
 If you only change C++ code, run `tools\build.cmd` directly; no pre-generation step is needed.
 
@@ -93,9 +93,17 @@ Verification and performance checks:
 # Placement regression: loops over all skins and verifies pointer clearance/top fence (build.ps1 runs this automatically)
 .\tests\native\build_test.cmd; .\tests\native\build\placement_test.exe
 
-# Golden-frame regression: compare native rendering with the repo's JS CatRig truth
-# (requires Node.js and the npm dependencies under tools; development only)
-node tools\rig\golden_regress.cjs --quick
+# Cold asset-pack check: recompute conversion and compare byte-for-byte with spec\generated\animals.ccpack/manifests
+node spec\tools\convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec\generated --name animals --check
+
+# Size budget gate (raw/DEFLATE pack sizes and the 3.8 MB release zip hard cap)
+node spec\tools\check-size-gate.cjs
+
+# Compatibility, unknown-capability skip and paired rollback verification
+node spec\tools\verify-compat-gates.cjs
+
+# Spec v1.0 deliverables/license/hash/release-package audit (full run also cold-checks the converter)
+node spec\tools\audit-v1.cjs
 
 # Measure real-time rendering, local baked playback and idle sleep in turn (-Sleep appends ~65s deep-sleep and wake timing)
 .\tools\measure.ps1
@@ -120,14 +128,15 @@ git push origin v1.6.0
 ## Repository layout
 
 - `src/`: native Windows C++/Win32 sources and resources, including `main.cpp`, real-time renderer bridge `graphics.h`, clip metadata `clips.h`, local bake cache `frame_cache.h`, PNG codec `frame_png.h` and update checker `updates.h`.
-- `src/rig/`: C++ native vector renderer and the 15 ported skins, used directly by the desktop app; see [PORTING.md](src/rig/PORTING.md).
-- `tools/`: build and packaging script `build.ps1`, performance test `measure.ps1`, and development-only `rig/` data export and golden-regression tools.
-- `tests/rig/`: renderer test harness `rig_test.cpp` and its build script; `tests/preview/calico.html` is the calico color check page.
-- `Resources/`: `Sounds/` contains the embedded sound WAVs; `upstream/` holds upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, plus `cat_models.cjs`, `silver_rest.cjs`, `breed_rest.cjs` used by the new rest cycle) used as porting source and golden-regression truth.
+- `src/rig/`: C++ animal-asset driver engine (`ccpack_core.h`/`ccpack_eval.h`) and the 15 skin paint backends; the desktop app loads only the embedded `animals.ccpack`; see [PORTING.md](src/rig/PORTING.md) and [spec/SPEC.md](spec/SPEC.md).
+- `tools/`: build and packaging script `build.ps1`, performance test `measure.ps1`, build manifest writer `write-build-manifest.cjs`, and `rig/` skin registry/placement envelope tools.
+- `tests/rig/`: standalone C++ conformance adapter `ccpack_adapter.cpp` and build script `build_ccpack.cmd`; `tests/preview/calico.html` is the calico color check page.
+- `Resources/`: `Sounds/` contains the embedded sound WAVs; `upstream/` holds upstream cat and animal rig/animation scripts (`cat.js`, `calico.js`, `golden.js`, `yarn.js`, `animals.js`, plus `cat_models.cjs`, `silver_rest.cjs`, `breed_rest.cjs` used by the new rest cycle) used as conversion input and pixel truth.
+- `spec/`: cross-stack animal asset specification v1.0 (`SPEC.md`, `DELIVERABLES.md`, `handoff/` Rust M2 and Mac/JS M3 handoff packs), converter, fixtures, tests, reports and gates; see [spec/README.md](spec/README.md); the only runtime asset is `spec/generated/animals.ccpack` plus JSON manifests.
 - `Assets/`: application icon and the 15-skin preview image.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 CatCursor contributors.
+MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 CatCursor contributors. Upstream attribution, derived test truth notice and release-package asset boundary are in [NOTICE.md](NOTICE.md).
 
 Based on the Windows implementation of [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vision/CatCursor), including Windows-related changes from community PRs #13, #14, #20 and #23. The Golden Retriever model (`Resources/upstream/animals.js`) and animal sound assets (`Resources/Sounds/`) come from upstream v1.3.0 under the MIT License. The three new cats (Silver Shaded Cat, Devon Rex Calico, Blue-Gray British Longhair), reworked rest cycle, four yarn-push gaits, closely-follow behavior and related upstream scripts/data in v1.8.0 are ported from [ICLiuLi/CatCursor4Win](https://github.com/ICLiuLi/CatCursor4Win) under the MIT License. The original project and those contributions are likewise MIT-licensed. This independent Windows repository is maintained separately; please report issues here.

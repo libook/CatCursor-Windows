@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "cc-conformance-runner",
+    "version": "1.0.0"
+  },
+  "generatedAt": "2026-12-30T16:04:24.029Z",
+  "mode": "all",
+  "requestedStages": [
+    "l2"
+  ],
+  "suite": {
+    "name": "batch3-capability-degrade",
+    "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\tests\\rig\\build\\cap3.suite.json"
+  },
+  "pack": null,
+  "adapter": {
+    "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\tests\\rig\\build\\ccpack_adapter.exe",
+    "ok": true,
+    "engine": {
+      "name": "catcursor-cpp",
+      "stack": "cpp",
+      "version": "1.9.0"
+    },
+    "protocolVersion": 1,
+    "formatVersion": {
+      "major": 1,
+      "minor": 0,
+      "supportedMajors": [
+        1
+      ]
+    },
+    "declaredCapabilities": [
+      "cc.raster.ear-lining.v1",
+      "cc.raster.leg-shade.v1",
+      "cc.raster.tail-material.v1",
+      "cc.vector.canine-paint.v1"
+    ]
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v22.23.2",
+    "release": "10.0.26300",
+    "cpuModel": "Intel(R) Core(TM) Ultra 7 258V",
+    "cpuCount": 8,
+    "totalMemoryBytes": 33872523264,
+    "dpi": 96,
+    "dpiScale": 1
+  },
+  "stages": {
+    "l0": {
+      "enabled": false,
+      "pass": true,
+      "results": []
+    },
+    "l1": {
+      "enabled": false,
+      "pass": true,
+      "results": []
+    },
+    "l2": {
+      "enabled": true,
+      "pass": true,
+      "results": [
+        {
+          "id": "capability.cc.raster.coat-calico.v1",
+          "level": "L2",
+          "status": "skipped",
+          "capabilityMode": "degrade",
+          "requires": [
+            "cc.raster.coat-calico.v1"
+          ],
+          "missingCapabilities": [
+            "cc.raster.coat-calico.v1"
+          ],
+          "errors": [],
+          "warnings": [
+            {
+              "capability": "cc.raster.coat-calico.v1",
+              "code": "capability_skipped"
+            }
+          ],
+          "skippedCapabilities": [
+            "cc.raster.coat-calico.v1"
+          ],
+          "degradeOk": true,
+          "reason": "missing_capability_degrade_ok",
+          "durationMs": 150
+        },
+        {
+          "id": "capability.cc.raster.coat-mask.v1",
+          "level": "L2",
+          "status": "skipped",
+          "capabilityMode": "degrade",
+          "requires": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "missingCapabilities": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "errors": [],
+          "warnings": [
+            {
+              "capability": "cc.raster.coat-mask.v1",
+              "code": "capability_skipped"
+            }
+          ],
+          "skippedCapabilities": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "degradeOk": true,
+          "reason": "missing_capability_degrade_ok",
+          "durationMs": 157
+        },
+        {
+          "id": "capability.cc.raster.fur-shade.v1",
+          "level": "L2",
+          "status": "skipped",
+          "capabilityMode": "degrade",
+          "requires": [
+            "cc.raster.fur-shade.v1"
+          ],
+          "missingCapabilities": [
+            "cc.raster.fur-shade.v1"
+          ],
+          "errors": [],
+          "warnings": [
+            {
+              "capability": "cc.raster.fur-shade.v1",
+              "code": "capability_skipped"
+            }
+          ],
+          "skippedCapabilities": [
+            "cc.raster.fur-shade.v1"
+          ],
+          "degradeOk": true,
+          "reason": "missing_capability_degrade_ok",
+          "durationMs": 157
+        },
+        {
+          "id": "capability.cc.raster.coat-mask.v1.maodie",
+          "level": "L2",
+          "status": "skipped",
+          "capabilityMode": "degrade",
+          "requires": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "missingCapabilities": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "errors": [],
+          "warnings": [
+            {
+              "capability": "cc.raster.coat-mask.v1",
+              "code": "capability_skipped"
+            }
+          ],
+          "skippedCapabilities": [
+            "cc.raster.coat-mask.v1"
+          ],
+          "degradeOk": true,
+          "reason": "missing_capability_degrade_ok",
+          "durationMs": 160
+        }
+      ],
+      "metrics": {
+        "sampleCount": 0,
+        "skippedCount": 4,
+        "pass": false,
+        "reason": "no_samples",
+        "avgMae": 0,
+        "avgPsnr": 0,
+        "worstMae": 0,
+        "limits": {
+          "avgMae": 1.5,
+          "avgPsnr": 34,
+          "worstMae": 3
+        }
+      },
+      "skipped": true,
+      "reason": "all_samples_capability_skipped"
+    },
+    "bench": {
+      "enabled": false,
+      "pass": true,
+      "result": null
+    },
+    "size": {
+      "enabled": false,
+      "pass": true,
+      "report": null
+    }
+  },
+  "summary": {
+    "pass": 0,
+    "fail": 0,
+    "skipped": 4,
+    "degradedPass": 4,
+    "degradedFail": 0,
+    "stageFailures": []
+  },
+  "capabilities": {
+    "cc.raster.leg-shade.v1": {
+      "declared": true,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0
+    },
+    "cc.raster.ear-lining.v1": {
+      "declared": true,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0
+    },
+    "cc.raster.tail-material.v1": {
+      "declared": true,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0
+    },
+    "cc.vector.canine-paint.v1": {
+      "declared": true,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0
+    },
+    "cc.raster.coat-calico.v1": {
+      "declared": false,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 1,
+      "degradedPass": 1,
+      "degradedFail": 0
+    },
+    "cc.raster.coat-mask.v1": {
+      "declared": false,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 2,
+      "degradedPass": 2,
+      "degradedFail": 0
+    },
+    "cc.raster.fur-shade.v1": {
+      "declared": false,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 1,
+      "degradedPass": 1,
+      "degradedFail": 0
+    }
+  },
+  "errors": [],
+  "ok": true
+}

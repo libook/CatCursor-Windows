@@ -1,0 +1,110 @@
+name: Spec Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main, master, 'feat/cross-stack-animal-assets']
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-gates:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install conversion dependencies
+        shell: pwsh
+        run: npm ci --prefix tools
+      - name: Converter --check (cold recompute)
+        shell: pwsh
+        run: |
+          node spec/tools/convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec/generated --name animals --check
+      - name: Pack and size budget gates (L0)
+        shell: pwsh
+        run: |
+          node spec/tools/check-size-gate.cjs --out spec/reports/size-gate.json
+          node spec/tools/validate-pack.cjs spec/generated/animals.ccpack
+      - name: Unit + L1 + artifact tests
+        shell: pwsh
+        run: |
+          node --test --test-concurrency=1 spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
+      - name: Build C++ adapter
+        shell: cmd
+        run: tests\rig\build_ccpack.cmd
+      - name: L1 conformance (frozen fixture pack, 96 vectors)
+        shell: pwsh
+        run: |
+          node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/all-skins.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1 --mode all --out spec/reports/ci-l1.json --timeout 240000
+      - name: Build release package and verify size hard cap (<=3.8 MB)
+        shell: pwsh
+        run: |
+          .\tools\build.ps1
+          node spec/tools/check-size-gate.cjs --out spec/reports/size-gate.json
+          node spec/tools/audit-v1.cjs --zip dist/CatCursor-Windows-x64.zip --skip-recompute
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spec-pr-gates
+          path: |
+            spec/reports/ci-l1.json
+            spec/reports/size-gate.json
+            spec/reports/v1.0-audit.json
+            spec/reports/v1.0-audit.md
+            dist/native/build-manifest.json
+
+  nightly-deep:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/spec-v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install conversion dependencies
+        shell: pwsh
+        run: npm ci --prefix tools
+      - name: Converter --check (cold recompute)
+        shell: pwsh
+        run: node spec/tools/convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec/generated --name animals --check
+      - name: Build C++ adapter
+        shell: cmd
+        run: tests\rig\build_ccpack.cmd
+      - name: L2 pixel conformance (full 15-skin suite, 1641 goldens)
+        shell: pwsh
+        run: |
+          node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/animals.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1,l2 --mode all --out spec/reports/conformance-full.json --timeout 900000
+      - name: Capability degrade and batch4 645 checks
+        shell: pwsh
+        run: |
+          node --test --test-concurrency=1 spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/capability-raster.test.cjs
+      - name: Compatibility + paired rollback gates
+        shell: pwsh
+        run: node spec/tools/verify-compat-gates.cjs
+      - name: Runtime benchmark (same machine/asset/workload, 3-run median vs handwritten baseline)
+        shell: pwsh
+        run: node spec/tools/bench-gate.cjs --runs 3 --out spec/reports/performance-report.json
+      - name: Release package + placement + size hard cap
+        shell: pwsh
+        run: |
+          .\tools\build.ps1
+          node spec/tools/check-size-gate.cjs --out spec/reports/size-gate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spec-nightly-deep
+          path: |
+            spec/reports/conformance-full.json
+            spec/reports/compatibility-report.json
+            spec/reports/performance-report.json
+            spec/reports/size-gate.json
+            dist/native/build-manifest.json

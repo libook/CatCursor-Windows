@@ -1,0 +1,281 @@
+{
+  "ticket": 32,
+  "generatedAt": "2026-12-30T16:05:03.100Z",
+  "batchPack": {
+    "path": "spec/generated/batch3.ccpack",
+    "rawBytes": 2739928,
+    "deflateBytes": 183607,
+    "rawBudget": 2800000,
+    "deflateBudget": 700000,
+    "rawOk": true,
+    "deflateOk": true,
+    "pool": {
+      "frames": 9160,
+      "clips": 104,
+      "tailRefs": 0,
+      "uniqueTailCurves": 0,
+      "hookPrograms": 13,
+      "capabilities": 3
+    },
+    "clips": 104,
+    "hooks": 13
+  },
+  "embeddedResources": {
+    "batch1": {
+      "file": "spec/generated/embedded/batch1.ccpack.deflate",
+      "bytes": 192297
+    },
+    "batch2": {
+      "file": "spec/generated/embedded/batch2.ccpack.deflate",
+      "bytes": 139002
+    },
+    "batch3": {
+      "file": "spec/generated/embedded/batch3.ccpack.deflate",
+      "bytes": 179720
+    }
+  },
+  "conformance": {
+    "report": "spec/reports/batch3-conformance.json",
+    "ok": true,
+    "summary": {
+      "pass": 593,
+      "fail": 0,
+      "skipped": 0,
+      "degradedPass": 0,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "pack": {
+      "path": "C:\\Users\\liboo\\Downloads\\软件\\CatCursor\\spec\\generated\\batch3.ccpack",
+      "bytes": 2739928,
+      "sha256": "cc5f84d6cd6650f323623d67a370b61f321ad8c38b0ea577289d71e66b244f3f"
+    },
+    "l1": {
+      "pass": true,
+      "total": 116
+    },
+    "l2": {
+      "sampleCount": 476,
+      "skippedCount": 0,
+      "pass": true,
+      "avgMae": 0.8058451839544124,
+      "avgPsnr": 37.65011290200855,
+      "worstMae": 1.841484268125855,
+      "limits": {
+        "avgMae": 1.5,
+        "avgPsnr": 34,
+        "worstMae": 3
+      }
+    },
+    "categories": {
+      "classic": 432,
+      "capability": 4,
+      "push": 20,
+      "rest": 20
+    },
+    "capabilities": {
+      "cc.raster.coat-calico.v1": {
+        "declared": true,
+        "pass": 2,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.coat-mask.v1": {
+        "declared": true,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.fur-shade.v1": {
+        "declared": true,
+        "pass": 2,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.leg-shade.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.ear-lining.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.raster.tail-material.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      },
+      "cc.vector.canine-paint.v1": {
+        "declared": true,
+        "pass": 0,
+        "fail": 0,
+        "skipped": 0,
+        "degradedPass": 0,
+        "degradedFail": 0
+      }
+    }
+  },
+  "capabilityDegrade": {
+    "report": "spec/reports/batch3-capability-degrade.json",
+    "ok": true,
+    "summary": {
+      "pass": 0,
+      "fail": 0,
+      "skipped": 4,
+      "degradedPass": 4,
+      "degradedFail": 0,
+      "stageFailures": []
+    },
+    "entries": [
+      {
+        "id": "capability.cc.raster.coat-calico.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.coat-calico.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.coat-mask.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.coat-mask.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.fur-shade.v1",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.fur-shade.v1"
+        ]
+      },
+      {
+        "id": "capability.cc.raster.coat-mask.v1.maodie",
+        "status": "skipped",
+        "capabilityMode": "degrade",
+        "degradeOk": true,
+        "skippedCapabilities": [
+          "cc.raster.coat-mask.v1"
+        ]
+      }
+    ]
+  },
+  "performance": {
+    "bench": {
+      "engine": {
+        "name": "catcursor-cpp",
+        "stack": "cpp",
+        "version": "1.9.0"
+      },
+      "packBytes": 2739928,
+      "summary": {
+        "evalTotalMs": 16.55079984664917,
+        "firstFrameMs": 0.41050001978874207,
+        "fps": 3352.3298912300147,
+        "memoryMiB": 14.81640625,
+        "singleFrameMsP50": 0.29829999804496765,
+        "singleFrameMsP95": 0.42650002241134644,
+        "skinSwitchMs": 0.42650002241134644,
+        "steadyCpuPercent": 91.56127858158817
+      },
+      "workloads": [
+        {
+          "iterations": 60,
+          "metrics": {
+            "evalTotalMs": 16.55079984664917,
+            "firstFrameMs": 0.41050001978874207,
+            "fps": 3352.3298912300147,
+            "memoryMiB": 14.81640625,
+            "singleFrameMsP50": 0.29829999804496765,
+            "singleFrameMsP95": 0.42650002241134644,
+            "skinSwitchMs": 0.42650002241134644,
+            "steadyCpuPercent": 91.56127858158817
+          },
+          "name": "eval-pack"
+        }
+      ]
+    },
+    "coldRender": {
+      "p50": 133.8437,
+      "p95": 143.6226,
+      "samples": 30,
+      "perCase": [
+        {
+          "id": "classic.calico.idle.y4.f3",
+          "p50": 122.7132,
+          "p95": 126.8444
+        },
+        {
+          "id": "classic.panda.pawLeft.y0.f7",
+          "p50": 135.0726,
+          "p95": 139.6214
+        },
+        {
+          "id": "classic.maodie.sit.y0.f2",
+          "p50": 141.8817,
+          "p95": 142.4168
+        },
+        {
+          "id": "classic.retriever.idle.y4.f3",
+          "p50": 133.4187,
+          "p95": 133.8437
+        },
+        {
+          "id": "push.calico.nk.pushWalk.y4.f10",
+          "p50": 141.0903,
+          "p95": 142.3751
+        },
+        {
+          "id": "rest.retriever.nk.roll.y2.f13",
+          "p50": 133.4967,
+          "p95": 139.2885
+        }
+      ]
+    }
+  },
+  "engine": {
+    "source": {
+      "files": 8,
+      "lines": 2729,
+      "bytes": 144312
+    },
+    "adapterExeBytes": 1284608,
+    "hostNote": "three embedded deflated RCDATA CatPack resources (900=batch1, 901=batch2, 902=batch3) inflated at load; default switch enables 12 skins (batch1..3); batch4 silver/devon/longhair stay legacy",
+    "appcheckExe": {
+      "bytes": 7105536,
+      "deflateBytes": 3862819
+    },
+    "sizeNote": "batch3 pack satisfies 2.8 MB raw / 0.7 MB DEFLATE; transitional three-pack appcheck exe is superseded by the #33 full 15-skin consolidated pack to restore the 3.5 MB target / 3.8 MB hard cap"
+  },
+  "validation": {
+    "l0l1l2": "spec/reports/batch3-conformance.json: all stages pass (116 L1 vectors + 476 L2 goldens; 432 classic + 40 new rest/push + 4 capability)",
+    "capabilityMatrix": "enabled pass 8/8 checks; disabled skip/degrade 4/4 skipped+degradedPass; every toggle emits capability_skipped warning and keeps remaining layers non-empty",
+    "placement": "tests/native/placement_test.exe: all 15 skins PASS with batch1+batch2+batch3 embedded and default switch",
+    "localBake": "bake probe: calico/panda/maodie/retriever vector bake wrote 4 PNG cache records with 0 failures and baked-mode reader returned valid sprites",
+    "hostProbe": "embedded 3-pack probe: 12 skins enabled+evaluateFrame ok; silver/devon/longhair legacy (enabled=0, eval=0); retriever nk.pushWalk and panda nk.idle eval ok",
+    "build": "tests/native/build appcheck build succeeds with resource ids 900, 901, 902",
+    "nodeTests": "spec/tests/batch3.test.cjs (5 tests) + full spec/tests suite"
+  }
+}

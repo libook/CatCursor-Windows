@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 1,
+  "formatVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "converter": {
+    "name": "cc-animal-converter",
+    "version": "0.2.0"
+  },
+  "hookCompiler": {
+    "version": "0.2.0"
+  },
+  "upstream": {
+    "commit": "bd5ee05331306d9ee756cff795179d7a9453f1e2",
+    "files": [
+      {
+        "path": "Resources/upstream/breed_rest.cjs",
+        "sha256": "46ad28c0c09539def51dfea2a3d5090249d7aa433304389ba3351895d77ccedd"
+      },
+      {
+        "path": "Resources/upstream/calico.js",
+        "sha256": "0958c9cb2d5c9088985dc57045a5177616715731fb24a216f8770d7521cabff5"
+      },
+      {
+        "path": "Resources/upstream/cat_models.cjs",
+        "sha256": "e6d1c1dd58a94179bcb916a0e7fbe9f0e695007e32630bd318a8ea30b81e9014"
+      },
+      {
+        "path": "Resources/upstream/cat.js",
+        "sha256": "2537c9e4adf93a461a7621a97929c4d0274c49e7c53da93d4899126900aadc62"
+      },
+      {
+        "path": "Resources/upstream/golden.js",
+        "sha256": "45dce2b40682cc52f47aa12fb472270298dcccd80415c17b8299ba16ee07c2c4"
+      },
+      {
+        "path": "Resources/upstream/silver_rest.cjs",
+        "sha256": "588085de5855db0984f8ff539097028be7e67002bff94aae8c70ce0174fa1310"
+      },
+      {
+        "path": "src/animation_contract.h",
+        "sha256": "a5a035f34a0c9c6e2d5fbd03da4d47e4deeb52ee6ba2eb2dc221377ad7f6b103"
+      },
+      {
+        "path": "src/rig/pose_clips.h",
+        "sha256": "71e172a7af7ad79005619d2c819d99130326cd189bdb78739a575e0bf91bda4b"
+      },
+      {
+        "path": "src/rig/skins.json",
+        "sha256": "07388834189d5b337783162c82e33fb9e113b857b3b80eb8b7719f19befb22a3"
+      },
+      {
+        "path": "tools/rig/skins.cjs",
+        "sha256": "6f3d1c52d024e8a2fbf499876fff530a122987ecc8cd35ac3eb15264bc1464e9"
+      }
+    ]
+  },
+  "pack": {
+    "file": "black-orange.ccpack",
+    "sha256": "4d8bbe0e5469dcdd45def3bb896a71949a39ffd019561b2b3722124c0a674f52",
+    "sizeBytes": 1600640,
+    "sectionCount": 13
+  },
+  "pool": {
+    "frames": 5225,
+    "clips": 78,
+    "tailRefs": 604,
+    "uniqueTailCurves": 290,
+    "hookPrograms": 0,
+    "capabilities": 0
+  },
+  "skins": [
+    {
+      "key": "black",
+      "coat": "black",
+      "hookFamily": "standard",
+      "contentHash": "92e7f515a33e59a77f526532437022588c97ce8f3633669e4986c9e8b9dfe792",
+      "capabilities": [],
+      "hooks": [],
+      "clips": [
+        {
+          "id": "black.clip.idle",
+          "contentHash": "b7184c0d91411602ba7859af81326d730f205cf35fc5de550bc82e808ffdd9bf",
+          "contract": "clip.idle"
+        },
+        {
+          "id": "black.clip.walk",
+          "contentHash": "5ee88481a5fb9650616728a879981f33b6c61995eaae4d3498e62d6ff56741fa",
+          "contract": "clip.walk"
+        },
+        {
+          "id": "black.clip.run",
+          "contentHash": "6e4822639973cd9a9a24115fec4dc0a95a4d500ac69fd180639270da9012ec97",
+          "contract": "clip.run"
+        },
+        {
+          "id": "black.clip.sit",
+          "contentHash": "361193e6bda6e6c49bca90273709ec289c40a3f6bcc1a570f7114704c8d6c42b",
+          "contract": "clip.sit"
+        },
+        {
+          "id": "black.clip.loading",
+          "contentHash": "76aab0565fd6ea8d428711e035205b8505940b5bebe4cbbf6f684330ef6160e9",
+          "contract": "clip.loading"
+        },
+        {
+          "id": "black.clip.lieDown",
+          "contentHash": "7a2b2edbc2fc2fa6beb94e24bf37c64f72742adc39012ef252afed07737c7fc5",
+          "contract": "clip.lieDown"
+        },
+        {
+          "id": "black.clip.sleep",
+          "contentHash": "75495fa62d2c6b8eefdd6de75a37ae755ad83c274e807984bb15e6ef12efeaaf",
+          "contract": "clip.sleep"
+        },
+        {
+          "id": "black.clip.wake",
+          "contentHash": "61acf66339be33245053388092486839fcfdc6902be99e984dfa3a7941220e90",
+          "contract": "clip.wake"
+        },
+        {
+          "id": "black.clip.pawLeft",
+          "contentHash": "ad8ee6b774c8727fb5a527f17533acf0ff2694d5b0a304493ae82a138cf64624",
+          "contract": "clip.pawLeft"
+        },
+        {
+          "id": "black.clip.pawRight",
+          "contentHash": "5a1547e187059d53a79c16dee24ebb3e612af9e386c5eeed4f8cb8cb212a8853",
+          "contract": "clip.pawRight"
+        },
+        {
+          "id": "black.clip.pawBoth",
+          "contentHash": "a0002c93a160b16d381a8f78d5b9722999aa52506b82e3fcab77f43fcf1ef32d",
+          "contract": "clip.pawBoth"
+        },
+        {
+          "id": "black.clip.spinFall",
+          "contentHash": "126db4e5d1b15c5e37c0d77fb381a80da07ff595d3775f38167dbeebe0c15dad",
+          "contract": "clip.spinFall"
+        },
+        {
+          "id": "black.clip.purr360",
+          "contentHash": "55ad92cac585a10a35e4c703aa44f15a81583ca4889076b40ce43e69011419d7",
+          "contract": "clip.purr360"
+        },
+        {
+          "id": "black.clip.stretch",
+          "contentHash": "2f975e855cb273f12bf5b8d1af0df8f3bb1dd271e8430ceecb1ac675dc0abe01",
+          "contract": "clip.stretch"
+        },
+        {
+          "id": "black.clip.meow",
+          "contentHash": "a64ac21a145fdf3dfa1e317ea8a707276335c9d819a7476a2d7c86d6469864ca",
+          "contract": "clip.meow"
+        },
+        {
+          "id": "black.clip.roll",
+          "contentHash": "ca0b05108a9f5945d4c56be6022c0aa01e73c2df0d660ac320f2c0458420207c",
+          "contract": "clip.roll"
+        },
+        {
+          "id": "black.nk.pushIdle",
+          "contentHash": "08b071c2c7a3fa4590d96c1daa96047456f3d8af4224c7e582bde3877c3fb80a",
+          "contract": "nk.pushIdle"
+        },
+        {
+          "id": "black.nk.idle",
+          "contentHash": "312fe3541d2e3e72310310fff98d550282085038e13ecea01247e33a04405392",
+          "contract": "nk.idle"
+        },
+        {
+          "id": "black.nk.slowWalk",
+          "contentHash": "c9bf58442bfb84cede601c1c469beca667ef87f04d901e565a45fcf4b6d9af96",
+          "contract": "nk.slowWalk"
+        },
+        {
+          "id": "black.nk.lastStep",
+          "contentHash": "0b4973bbf50ab68bf4644893fd75da73b73372fa64e467f6ee65dfeb0b3028f8",
+          "contract": "nk.lastStep"
+        },
+        {
+          "id": "black.nk.pushLastStep",
+          "contentHash": "9ccac9b9805fc61224675df96cfcdbf719dbd581abd65b9c8ff8a6b1d42760db",
+          "contract": "nk.pushLastStep"
+        },
+        {
+          "id": "black.nk.pushSlowWalk",
+          "contentHash": "15345cb7dbba1574bb26628801d3f1623052fab5512358dd82496d46dc761f64",
+          "contract": "nk.pushSlowWalk"
+        },
+        {
+          "id": "black.nk.pushWalk",
+          "contentHash": "c8df0d55272f6ecaa758f38fe036290281ccb188720d43ed9f6330c76fb2e5ba",
+          "contract": "nk.pushWalk"
+        },
+        {
+          "id": "black.nk.pushRun",
+          "contentHash": "f84605da5336cea654115f2df116f648935dd88f0fd8f6a0f9000f034a07c331",
+          "contract": "nk.pushRun"
+        },
+        {
+          "id": "black.nk.circle",
+          "contentHash": "1fab4b0a9f7e589230dc36e87a657e3bd6031e85c2bc63c8376ed6b1333e990f",
+          "contract": "nk.circle"
+        },
+        {
+          "id": "black.nk.sitDown",
+          "contentHash": "23a6f5b59c938241ae029aedd5e2a34ef9ae797ed8cb93fd348faa414234f5b4",
+          "contract": "nk.sitDown"
+        },
+        {
+          "id": "black.nk.sit",
+          "contentHash": "73b4f322a4f5475854b46b62e1c7775afd03a0890a9b3513e04b2b27db8b419d",
+          "contract": "nk.sit"
+        },
+        {
+          "id": "black.nk.lieDown",
+          "contentHash": "7ccca2bd31d826cbf9803f23a5b5a98cb440cfc622015995e3ae2b9fddbd052e",
+          "contract": "nk.lieDown"
+        },
+        {
+          "id": "black.nk.earFlickLeft",
+          "contentHash": "97a66616794b993d3eba464bf6ca2b450f3a80fd7998c28c6f31769ac4f11c00",
+          "contract": "nk.earFlickLeft"
+        },
+        {
+          "id": "black.nk.earFlickRight",
+          "contentHash": "c2de183fa791ea9433ed9f5234418345c7218a49f53ef66738aba53f969f1f33",
+          "contract": "nk.earFlickRight"
+        },
+        {
+          "id": "black.nk.doze",
+          "contentHash": "dc61b5d96c8850e9f08957249c557fc91d750c56b4ab047aa5277fe90e407aa9",
+          "contract": "nk.doze"
+        },
+        {
+          "id": "black.nk.sleep",
+          "contentHash": "f6a778c961e644a50bf9550e259bf2d7605cd1503df9045e59927764704914c4",
+          "contract": "nk.sleep"
+        },
+        {
+          "id": "black.nk.sleepTurn",
+          "contentHash": "f80e3281e97c6654e5092549946e3c007816acb08fb886e011bbefc838292e20",
+          "contract": "nk.sleepTurn"
+        },
+        {
+          "id": "black.nk.sleepOnBack",
+          "contentHash": "0c504cce3ccfe5dcef58a0f6ec08dff9807329f6d4691b3b06721e97694cf5cb",
+          "contract": "nk.sleepOnBack"
+        },
+        {
+          "id": "black.nk.wake",
+          "contentHash": "25c0a4bc78099c05dbd7b7f35521b197975a0bd40b391489cca49fa1dd2b5dbe",
+          "contract": "nk.wake"
+        },
+        {
+          "id": "black.nk.wakeFromBack",
+          "contentHash": "ceffdcf1b23c25c047e4211d72b94dcab46e91232aac8fcc541810350a5177ba",
+          "contract": "nk.wakeFromBack"
+        },
+        {
+          "id": "black.nk.wakeRearStretch",
+          "contentHash": "035e772c66348aa54d2f139d1ad59383aec41e5ccadb0a73a2199a2c9ce359bf",
+          "contract": "nk.wakeRearStretch"
+        },
+        {
+          "id": "black.nk.roll",
+          "contentHash": "7844eaea7b3966325e8cf68ef697a44cbf46cf16aadbc7ddbf9e11464b3f9fe2",
+          "contract": "nk.roll"
+        },
+        {
+          "id": "black.nk.spinFall",
+          "contentHash": "5355d15cde8227e467d955bb5feed1fc9b6841f6e879fc6c6b1e20ca078aaea2",
+          "contract": "nk.spinFall"
+        }
+      ]
+    },
+    {
+      "key": "orange",
+      "coat": "orange",
+      "hookFamily": "standard",
+      "contentHash": "decb466ad83674b4908205720b13911ecbb631101f00cd09251fa07b9762b99a",
+      "capabilities": [],
+      "hooks": [],
+      "clips": [
+        {
+          "id": "orange.clip.idle",
+          "contentHash": "b7184c0d91411602ba7859af81326d730f205cf35fc5de550bc82e808ffdd9bf",
+          "contract": "clip.idle"
+        },
+        {
+          "id": "orange.clip.walk",
+          "contentHash": "5ee88481a5fb9650616728a879981f33b6c61995eaae4d3498e62d6ff56741fa",
+          "contract": "clip.walk"
+        },
+        {
+          "id": "orange.clip.run",
+          "contentHash": "6e4822639973cd9a9a24115fec4dc0a95a4d500ac69fd180639270da9012ec97",
+          "contract": "clip.run"
+        },
+        {
+          "id": "orange.clip.sit",
+          "contentHash": "361193e6bda6e6c49bca90273709ec289c40a3f6bcc1a570f7114704c8d6c42b",
+          "contract": "clip.sit"
+        },
+        {
+          "id": "orange.clip.loading",
+          "contentHash": "76aab0565fd6ea8d428711e035205b8505940b5bebe4cbbf6f684330ef6160e9",
+          "contract": "clip.loading"
+        },
+        {
+          "id": "orange.clip.lieDown",
+          "contentHash": "7a2b2edbc2fc2fa6beb94e24bf37c64f72742adc39012ef252afed07737c7fc5",
+          "contract": "clip.lieDown"
+        },
+        {
+          "id": "orange.clip.sleep",
+          "contentHash": "75495fa62d2c6b8eefdd6de75a37ae755ad83c274e807984bb15e6ef12efeaaf",
+          "contract": "clip.sleep"
+        },
+        {
+          "id": "orange.clip.wake",
+          "contentHash": "61acf66339be33245053388092486839fcfdc6902be99e984dfa3a7941220e90",
+          "contract": "clip.wake"
+        },
+        {
+          "id": "orange.clip.pawLeft",
+          "contentHash": "ad8ee6b774c8727fb5a527f17533acf0ff2694d5b0a304493ae82a138cf64624",
+          "contract": "clip.pawLeft"
+        },
+        {
+          "id": "orange.clip.pawRight",
+          "contentHash": "5a1547e187059d53a79c16dee24ebb3e612af9e386c5eeed4f8cb8cb212a8853",
+          "contract": "clip.pawRight"
+        },
+        {
+          "id": "orange.clip.pawBoth",
+          "contentHash": "a0002c93a160b16d381a8f78d5b9722999aa52506b82e3fcab77f43fcf1ef32d",
+          "contract": "clip.pawBoth"
+        },
+        {
+          "id": "orange.clip.spinFall",
+          "contentHash": "126db4e5d1b15c5e37c0d77fb381a80da07ff595d3775f38167dbeebe0c15dad",
+          "contract": "clip.spinFall"
+        },
+        {
+          "id": "orange.clip.purr360",
+          "contentHash": "55ad92cac585a10a35e4c703aa44f15a81583ca4889076b40ce43e69011419d7",
+          "contract": "clip.purr360"
+        },
+        {
+          "id": "orange.clip.stretch",
+          "contentHash": "2f975e855cb273f12bf5b8d1af0df8f3bb1dd271e8430ceecb1ac675dc0abe01",
+          "contract": "clip.stretch"
+        },
+        {
+          "id": "orange.clip.meow",
+          "contentHash": "a64ac21a145fdf3dfa1e317ea8a707276335c9d819a7476a2d7c86d6469864ca",
+          "contract": "clip.meow"
+        },
+        {
+          "id": "orange.clip.roll",
+          "contentHash": "ca0b05108a9f5945d4c56be6022c0aa01e73c2df0d660ac320f2c0458420207c",
+          "contract": "clip.roll"
+        },
+        {
+          "id": "orange.nk.pushIdle",
+          "contentHash": "08b071c2c7a3fa4590d96c1daa96047456f3d8af4224c7e582bde3877c3fb80a",
+          "contract": "nk.pushIdle"
+        },
+        {
+          "id": "orange.nk.idle",
+          "contentHash": "312fe3541d2e3e72310310fff98d550282085038e13ecea01247e33a04405392",
+          "contract": "nk.idle"
+        },
+        {
+          "id": "orange.nk.slowWalk",
+          "contentHash": "c9bf58442bfb84cede601c1c469beca667ef87f04d901e565a45fcf4b6d9af96",
+          "contract": "nk.slowWalk"
+        },
+        {
+          "id": "orange.nk.lastStep",
+          "contentHash": "0b4973bbf50ab68bf4644893fd75da73b73372fa64e467f6ee65dfeb0b3028f8",
+          "contract": "nk.lastStep"
+        },
+        {
+          "id": "orange.nk.pushLastStep",
+          "contentHash": "9ccac9b9805fc61224675df96cfcdbf719dbd581abd65b9c8ff8a6b1d42760db",
+          "contract": "nk.pushLastStep"
+        },
+        {
+          "id": "orange.nk.pushSlowWalk",
+          "contentHash": "15345cb7dbba1574bb26628801d3f1623052fab5512358dd82496d46dc761f64",
+          "contract": "nk.pushSlowWalk"
+        },
+        {
+          "id": "orange.nk.pushWalk",
+          "contentHash": "c8df0d55272f6ecaa758f38fe036290281ccb188720d43ed9f6330c76fb2e5ba",
+          "contract": "nk.pushWalk"
+        },
+        {
+          "id": "orange.nk.pushRun",
+          "contentHash": "f84605da5336cea654115f2df116f648935dd88f0fd8f6a0f9000f034a07c331",
+          "contract": "nk.pushRun"
+        },
+        {
+          "id": "orange.nk.circle",
+          "contentHash": "1fab4b0a9f7e589230dc36e87a657e3bd6031e85c2bc63c8376ed6b1333e990f",
+          "contract": "nk.circle"
+        },
+        {
+          "id": "orange.nk.sitDown",
+          "contentHash": "23a6f5b59c938241ae029aedd5e2a34ef9ae797ed8cb93fd348faa414234f5b4",
+          "contract": "nk.sitDown"
+        },
+        {
+          "id": "orange.nk.sit",
+          "contentHash": "73b4f322a4f5475854b46b62e1c7775afd03a0890a9b3513e04b2b27db8b419d",
+          "contract": "nk.sit"
+        },
+        {
+          "id": "orange.nk.lieDown",
+          "contentHash": "5ff14d0ad64de44cb7b1c2536e5f93fa209c5b296cf595bd4477f8084ed9fa33",
+          "contract": "nk.lieDown"
+        },
+        {
+          "id": "orange.nk.earFlickLeft",
+          "contentHash": "388bdbeb5c18f2e8cbd8aa150810a44fdbd0ab4e1f474b9b7efaee28bfba37d1",
+          "contract": "nk.earFlickLeft"
+        },
+        {
+          "id": "orange.nk.earFlickRight",
+          "contentHash": "b6b0f02d8117c227e30060772a4529d851ed979b0a7310c1ae936a98e99eee1d",
+          "contract": "nk.earFlickRight"
+        },
+        {
+          "id": "orange.nk.doze",
+          "contentHash": "46e695a35af3af80eef29812c92e1769d20b6a6a14ba89b880931b06c2764a43",
+          "contract": "nk.doze"
+        },
+        {
+          "id": "orange.nk.sleep",
+          "contentHash": "f6a778c961e644a50bf9550e259bf2d7605cd1503df9045e59927764704914c4",
+          "contract": "nk.sleep"
+        },
+        {
+          "id": "orange.nk.sleepTurn",
+          "contentHash": "f80e3281e97c6654e5092549946e3c007816acb08fb886e011bbefc838292e20",
+          "contract": "nk.sleepTurn"
+        },
+        {
+          "id": "orange.nk.sleepOnBack",
+          "contentHash": "0c504cce3ccfe5dcef58a0f6ec08dff9807329f6d4691b3b06721e97694cf5cb",
+          "contract": "nk.sleepOnBack"
+        },
+        {
+          "id": "orange.nk.wake",
+          "contentHash": "25c0a4bc78099c05dbd7b7f35521b197975a0bd40b391489cca49fa1dd2b5dbe",
+          "contract": "nk.wake"
+        },
+        {
+          "id": "orange.nk.wakeFromBack",
+          "contentHash": "ceffdcf1b23c25c047e4211d72b94dcab46e91232aac8fcc541810350a5177ba",
+          "contract": "nk.wakeFromBack"
+        },
+        {
+          "id": "orange.nk.wakeRearStretch",
+          "contentHash": "035e772c66348aa54d2f139d1ad59383aec41e5ccadb0a73a2199a2c9ce359bf",
+          "contract": "nk.wakeRearStretch"
+        },
+        {
+          "id": "orange.nk.roll",
+          "contentHash": "7844eaea7b3966325e8cf68ef697a44cbf46cf16aadbc7ddbf9e11464b3f9fe2",
+          "contract": "nk.roll"
+        },
+        {
+          "id": "orange.nk.spinFall",
+          "contentHash": "5355d15cde8227e467d955bb5feed1fc9b6841f6e879fc6c6b1e20ca078aaea2",
+          "contract": "nk.spinFall"
+        }
+      ]
+    }
+  ]
+}
