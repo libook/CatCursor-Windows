@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install conversion dependencies
+        shell: pwsh
+        run: npm ci --prefix tools
       - name: Converter --check (cold recompute)
         shell: pwsh
         run: |
@@ -64,6 +67,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install conversion dependencies
+        shell: pwsh
+        run: npm ci --prefix tools
       - name: Converter --check (cold recompute)
         shell: pwsh
         run: node spec/tools/convert-assets.cjs --skins all --classic-variants rabbit,dog,pug,dachshund,hamster,panda,maodie,retriever --out spec/generated --name animals --check
