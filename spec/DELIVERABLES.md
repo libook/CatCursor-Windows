@@ -34,5 +34,5 @@ node spec/tools/verify-compat-gates.cjs
 node spec/tools/bench-gate.cjs --runs 3
 node spec/tools/check-size-gate.cjs --exe tests/native/build/appcheck/CatCursor.exe --zip tests/native/build/appcheck/CatCursor-Windows-x64.zip
 node spec/tools/audit-v1.cjs
-node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
+node --test --test-concurrency=1 spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
 ```

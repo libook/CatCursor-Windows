@@ -72,7 +72,7 @@ tests\rig\build\ccpack_adapter.exe packinfo --embedded
 node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --suite spec/fixtures/conformance/all-skins.suite.json --mode pr --stages l1 --out tests/rig/build/l1-report.json
 
 # 运行规范工具测试
-node --test spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
+node --test --test-concurrency=1 spec/tests/conformance.test.cjs spec/tests/validator.test.cjs spec/tests/converter.test.cjs spec/tests/hook-compiler.test.cjs spec/tests/hook-coverage.test.cjs spec/tests/pool-budget.test.cjs spec/tests/conformance-fixtures.test.cjs spec/tests/cpp-engine.test.cjs spec/tests/batch1.test.cjs spec/tests/capability-raster.test.cjs spec/tests/batch2.test.cjs spec/tests/batch3.test.cjs spec/tests/batch4.test.cjs spec/tests/retirement.test.cjs spec/tests/finalization.test.cjs
 node spec/tools/audit-v1.cjs
 node spec/tools/make-batch1-report.cjs
 node spec/tools/make-batch2-report.cjs
