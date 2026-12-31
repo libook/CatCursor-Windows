@@ -2,8 +2,20 @@ name: Spec Gates
 
 on:
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'README.en.md'
+      - 'LICENSE'
+      - 'NOTICE.md'
   push:
-    branches: [main, master, 'feat/cross-stack-animal-assets']
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'README.en.md'
+      - 'LICENSE'
+      - 'NOTICE.md'
   schedule:
     - cron: '0 18 * * *'
   workflow_dispatch:
@@ -15,6 +27,9 @@ jobs:
   pr-gates:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: windows-latest
+    concurrency:
+      group: spec-gates-pr-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,8 +76,40 @@ jobs:
             spec/reports/v1.0-audit.md
             dist/native/build-manifest.json
 
+  nightly-check:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - name: Skip unchanged main
+        id: gate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = 'true'
+          if ('${{ github.event_name }}' -eq 'schedule') {
+            try {
+              $last = gh run list --repo '${{ github.repository }}' --workflow spec-gates.yml --event schedule --branch main --status success --limit 1 --json headSha | ConvertFrom-Json
+              $lastSha = if ($last) { $last[0].headSha } else { '' }
+              Write-Host "Current HEAD: $env:GITHUB_SHA; last successful scheduled run: $lastSha"
+              if ($lastSha -eq $env:GITHUB_SHA) {
+                $run = 'false'
+                Write-Host 'No new commits on main since the last successful nightly; skipping deep gates.'
+              }
+            } catch {
+              Write-Warning "Nightly history lookup failed; running deep gates anyway. $_"
+            }
+          }
+          "run=$run" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
   nightly-deep:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/spec-v')
+    needs: nightly-check
+    if: needs.nightly-check.outputs.run == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

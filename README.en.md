@@ -118,7 +118,7 @@ The repository includes `.github/workflows/release.yml`, which uses a GitHub-hos
 
 - Pushing a `v*` tag (for example `v1.6.0`) runs `tools\build.ps1`, verifies that the tag matches the `ProductVersion` of `CatCursor.exe`, uploads `CatCursor-Windows-x64.zip`, `CatCursor.exe` and `checksums.txt` as artifacts, and creates a GitHub Release whose notes come from `docs/releases/<tag>.md` (falling back to GitHub's automatically generated notes when that file is missing).
 - Running the `workflow_dispatch` workflow manually builds and uploads the Actions artifact only; it does not create a Release.
-- Before publishing a new version, update `FILEVERSION` in `src/app.rc` to the new version, add the release notes at `docs/releases/<tag>.md` and commit both, then push a tag:
+- Before publishing a new version, update `FILEVERSION` in `src/app.rc` to the new version, add the release notes at `docs/releases/<tag>.md` and commit both. Push the commit to `main` and wait for the Spec Gates workflow to pass on that commit before pushing the tag (`release.yml` first verifies that the tagged commit is in `main`'s history and fails otherwise):
 
 ```powershell
 git tag v1.6.0

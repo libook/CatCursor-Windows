@@ -22,6 +22,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify tag commit is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tagCommit = (git rev-parse HEAD).Trim()
+          git merge-base --is-ancestor $tagCommit origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tag $env:GITHUB_REF_NAME points to $tagCommit, which is not on origin/main. Tag a commit that is already on main."
+          }
+          Write-Host "Tag $env:GITHUB_REF_NAME points to $tagCommit on origin/main."
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
