@@ -48,7 +48,7 @@ const workflows = {
 const workflowCheck = {
     prHasCheck: /--check/.test(workflows.specGates),
     prHasL1: /--stages l0,l1/.test(workflows.specGates),
-    nightlyHasL2: /--stages l0,l1,l2/.test(workflows.specGates),
+    nightlyHasL2: /--stages l0,l2/.test(workflows.specGates),
     nightlyHasBench3: /bench-gate\.cjs --runs 3/.test(workflows.specGates),
     sizeGateWired: /check-size-gate\.cjs/.test(workflows.specGates) && /check-size-gate\.cjs/.test(workflows.release),
     releaseHasDeepGates: /conformance-runner\.cjs/.test(workflows.release) && /bench-gate\.cjs --runs 3/.test(workflows.release),

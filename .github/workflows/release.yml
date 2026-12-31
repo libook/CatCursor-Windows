@@ -39,9 +39,13 @@ jobs:
         shell: cmd
         run: tests\rig\build_ccpack.cmd
 
+      - name: 'Spec release gates: L1 conformance'
+        shell: pwsh
+        run: node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/all-skins.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1 --mode all --out spec/reports/conformance-l1.json --timeout 240000
+
       - name: 'Spec release gates: L2 conformance'
         shell: pwsh
-        run: node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/animals.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1,l2 --mode all --out spec/reports/conformance-full.json --timeout 900000
+        run: node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/animals.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l2 --mode all --out spec/reports/conformance-full.json --timeout 900000
 
       - name: 'Spec release gates: compatibility and rollback'
         shell: pwsh

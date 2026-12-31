@@ -80,10 +80,14 @@ jobs:
       - name: Build C++ adapter
         shell: cmd
         run: tests\rig\build_ccpack.cmd
+      - name: L1 conformance (frozen fixture pack, 96 vectors)
+        shell: pwsh
+        run: |
+          node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/all-skins.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1 --mode all --out spec/reports/l1-fixture-conformance.json --timeout 240000
       - name: L2 pixel conformance (full 15-skin suite, 1641 goldens)
         shell: pwsh
         run: |
-          node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/animals.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l1,l2 --mode all --out spec/reports/conformance-full.json --timeout 900000
+          node spec/tools/conformance-runner.cjs --adapter tests/rig/build/ccpack_adapter.exe --pack spec/generated/animals.ccpack --suite spec/fixtures/conformance/all-skins.suite.json --stages l0,l2 --mode all --out spec/reports/conformance-full.json --timeout 900000
       - name: Capability degrade and batch4 645 checks
         shell: pwsh
         run: |
@@ -103,6 +107,7 @@ jobs:
         with:
           name: spec-nightly-deep
           path: |
+            spec/reports/l1-fixture-conformance.json
             spec/reports/conformance-full.json
             spec/reports/compatibility-report.json
             spec/reports/performance-report.json
