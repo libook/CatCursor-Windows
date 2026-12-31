@@ -54,8 +54,8 @@ test('CI workflows gate PR on --check/L0/L1/size and nightly/release on L2/media
     const wf = read('.github/workflows/spec-gates.yml');
     assert.ok(/pull_request:/.test(wf));
     assert.ok(/--check/.test(wf));
-    assert.ok(/--stages l0,l1/.test(wf));
-    assert.ok(/--stages l0,l1,l2/.test(wf));
+    assert.ok(/--pack spec\/generated\/all-skins\.ccpack[^\n]*--stages l0,l1/.test(wf), 'L1 fixture gate must use all-skins pack');
+    assert.ok(/--pack spec\/generated\/animals\.ccpack[^\n]*--stages l0,l2/.test(wf), 'L2 gate must use production animals pack');
     assert.ok(/bench-gate\.cjs --runs 3/.test(wf));
     assert.ok(/check-size-gate\.cjs/.test(wf));
     assert.ok(/schedule:/.test(wf));
@@ -64,6 +64,8 @@ test('CI workflows gate PR on --check/L0/L1/size and nightly/release on L2/media
     assert.ok(/node --test --test-concurrency=1/.test(wf), 'spec-gates tests must build shared adapter serially');
     const release = read('.github/workflows/release.yml');
     assert.ok(/spec-release-gates|conformance-runner|bench-gate/.test(release), 'release workflow must run deep spec gates');
+    assert.ok(/--pack spec\/generated\/all-skins\.ccpack[^\n]*--stages l0,l1/.test(release), 'release L1 gate must use all-skins pack');
+    assert.ok(/--pack spec\/generated\/animals\.ccpack[^\n]*--stages l0,l2/.test(release), 'release L2 gate must use production animals pack');
     assert.ok(/npm ci --prefix tools/.test(release), 'release workflow must install conversion dependencies');
     assert.ok(/fetch-depth: 0/.test(release), 'release workflow needs full git history for upstream.commit');
 });
