@@ -1,0 +1,3 @@
+# Keep generated asset manifests byte-stable across Windows checkouts; their pinned
+# SHA-256 values are verified from raw bytes.
+spec/generated/*.json text eol=lf

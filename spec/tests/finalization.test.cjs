@@ -122,6 +122,7 @@ test('v1.0 audit report is green and lock values match generated pack/manifest',
     assert.ok(audit.checks.every(c => c.ok), 'all audit checks must pass');
     const pack = fs.readFileSync(P('spec', 'generated', 'animals.ccpack'));
     const manifestBuf = fs.readFileSync(P('spec', 'generated', 'animals.manifest.json'));
+    assert.ok(exists('.gitattributes') && readText('.gitattributes').includes('spec/generated/*.json text eol=lf'), '.gitattributes must keep generated manifests LF for byte-stable hashes');
     assert.equal(sha256(pack), PINNED_PACK_SHA);
     assert.equal(sha256(manifestBuf), PINNED_MANIFEST_SHA);
     assert.equal(fs.statSync(P('spec', 'generated', 'embedded', 'animals.ccpack.deflate')).size, 413437);
