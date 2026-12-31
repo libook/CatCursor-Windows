@@ -140,6 +140,9 @@ void App::refreshSettings(){
             EnableWindow(GetDlgItem(dialog,id),tightAvailable&&tightFollow);
         SetDlgItemTextW(dialog,CtlPause,paused?tr(L"恢复",L"Resume"):tr(L"暂停",L"Pause"));
         SetDlgItemTextW(dialog,CtlHint,bakeHint().c_str());
+        const std::wstring rawVersion=updates::executableVersion();
+        const std::wstring version=rawVersion.empty()?std::wstring():updates::versionLabel(rawVersion);
+        SetDlgItemTextW(dialog,CtlVersion,version.c_str());
         suppress=false;
     }
 

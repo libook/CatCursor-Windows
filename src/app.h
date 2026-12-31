@@ -41,7 +41,7 @@ enum SettingsControl {
     CtlLanguage, CtlLblLanguage, CtlLblCoat, CtlLblSize, CtlLblOpacity, CtlLblPointer,
     CtlUpdates, CtlRate, CtlLblRate, CtlAutoQuiet,
     CtlTightFollow=1030, CtlTightSit, CtlTightProne, CtlTightWake,
-    CtlTightRest, CtlTightDizzy, CtlTightBoard, CtlCheckUpdates
+    CtlTightRest, CtlTightDizzy, CtlTightBoard, CtlCheckUpdates, CtlVersion
 };
 enum FpsMode { FpsAuto=0, Fps60=1, Fps30=2 };
 constexpr UINT kRateAuto=140,kRate60=141,kRate30=142;

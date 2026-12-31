@@ -64,6 +64,11 @@ void App::menu(){
         add(kAutoQuietMenu,tr(L"全屏/游戏自动静默",L"Auto-Quiet in Fullscreen/Games"),autoQuiet);
         add(8,tr(L"开机静默自启",L"Launch Silently at Login"),startupOn());
         add(30,tr(L"检查更新…",L"Check for Updates…"));
+        const std::wstring version=updates::executableVersion();
+        if(!version.empty()){
+            const std::wstring label=tr(L"当前版本 ",L"Current version ")+updates::versionLabel(version);
+            AppendMenuW(m,MF_STRING|MF_GRAYED,0,label.c_str());
+        }
         if(!elevated){
             AppendMenu(m,MF_SEPARATOR,0,nullptr);
             add(6,tr(L"以管理员身份重启（可响应管理员窗口）",
