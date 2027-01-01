@@ -1,5 +1,8 @@
 # CatCursor · Native Windows Edition (CatCursor-Windows)
 
+> [!IMPORTANT]
+> This project is no longer maintained. Future updates and maintenance continue at [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust).
+
 **English** · [简体中文](README.md)
 
 Windows 10 2004+ / 11 x64 · C++ / Win32 native · MIT · ~3 MB package
@@ -28,7 +31,7 @@ CatCursor started as the [SpaceX-Vision/CatCursor](https://github.com/SpaceX-Vis
 
 - **This repository, CatCursor-Windows**: an independent native Windows implementation (C++ / Win32) that contains only Windows code.
 - **[ICLiuLi/CatCursor4Win](https://github.com/ICLiuLi/CatCursor4Win)**: another independently maintained Windows implementation. v1.8.0's three new cats (Silver Shaded Cat, Devon Rex Calico, Blue-Gray British Longhair), reworked rest cycle, four yarn-push gaits and Closely Follow are ported from it.
-- **[snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust)**: a downstream Rust port derived from this project, syncing this project's updates from time to time.
+- **[snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust)**: a downstream Rust port derived from this project; maintenance and updates continue there now that this project is discontinued.
 
 ## Download and install
 
@@ -174,4 +177,4 @@ MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 CatCursor contributor
 - The updater unpacks archives with the [miniz](https://github.com/richgel999/miniz) `tinfl` single-file decoder (MIT License, see `src/third_party/miniz-LICENSE.txt`).
 - [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust) is a downstream Rust port derived from this project.
 
-Please report issues in this repository.
+This project is no longer maintained; please report issues in [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust).

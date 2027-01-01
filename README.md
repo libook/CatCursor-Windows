@@ -1,5 +1,8 @@
 # 猫猫光标 · Windows 原生版（CatCursor-Windows）
 
+> [!IMPORTANT]
+> 本项目已停止维护。后续更新与维护请前往 [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust)。
+
 **简体中文** · [English](README.en.md)
 
 Windows 10 2004+ / 11 x64 · C++ / Win32 原生 · MIT · 单包约 3 MB
@@ -28,7 +31,7 @@ Windows 10 2004+ / 11 x64 · C++ / Win32 原生 · MIT · 单包约 3 MB
 
 - **本仓库 CatCursor-Windows**：独立的 Windows 原生实现（C++ / Win32），只包含 Windows 相关代码。
 - **[ICLiuLi/CatCursor4Win](https://github.com/ICLiuLi/CatCursor4Win)**：另一个独立接手的 Windows 实现。本项目从中移植了 v1.8.0 的三只新猫（银渐层、三花德文、蓝灰英长）、重做休息周期、推球四档步态与紧密跟随等新特性。
-- **[snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust)**：参考本项目移植的 Rust 下游衍生版，不定期同步本项目的更新。
+- **[snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust)**：参考本项目移植的 Rust 下游衍生版，本项目停止维护后由它继续维护和更新。
 
 ## 下载和安装
 
@@ -174,4 +177,4 @@ Windows 10 2004+ / 11 x64 · C++ / Win32 原生 · MIT · 单包约 3 MB
 - 更新包解压使用 [miniz](https://github.com/richgel999/miniz) 的 `tinfl` 单文件解码器（MIT 许可，见 `src/third_party/miniz-LICENSE.txt`）。
 - [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust) 是参考本项目移植的 Rust 下游衍生版。
 
-问题反馈请前往本仓库 Issues。
+本项目已停止维护，问题反馈请前往 [snowmanwa/CatCursor-Windows-rust](https://github.com/snowmanwa/CatCursor-Windows-rust) 的 Issues。
